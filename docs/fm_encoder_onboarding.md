@@ -48,9 +48,10 @@ report status and pathology group: the notebook **`notebooks/fm_encoder_summary.
     69.3 M weights against 5.8 M.
   - **Not shown yet.** One fold only: whether REVE is better on the other folds, and how a
     5-fold REVE ensemble compares with the 5-fold P4 ensemble, needs the other four folds.
-    **They are running since 28 Nov, 11:20 UTC** (folds 1 and 4 on the local GPU one after the
-    other, folds 2 and 3 on SageMaker; Table 7.2): folds 1 to 3 end about 30 Nov, 03:00 UTC,
-    fold 4 about 1 Dec, 19:00 UTC.
+    **They started on 28 Nov, 11:20 UTC** (folds 1 and 4 on the local GPU one after the other,
+    folds 2 and 3 on SageMaker; Table 7.2). Folds 1 and 3 train and end about 30 Nov, 04:00 UTC,
+    fold 4 about 1 Dec, 20:00 UTC. The fold-2 job hung after its first step and was stopped; it
+    has not been restarted (Section 7.10).
 
 The target of every comparison is the best single model on the same split: **P4_L1 fold 0,
 validation 6.59 years, test 6.06 years** (`docs/mil_stage1_results.md`, Table 13.14).
@@ -621,9 +622,9 @@ All on fold 0 with P4's schedule of 17 epochs (8 window epochs, 1 epoch that tra
 | `RV4DP_L1` | local A10G, systemd unit `labram-rv4dp-l1-f0` | `/data/runs/heedb/fm_encoders/heedb_mil_RV4DP_L1_fold0_local_cv5/fold_0`; [ClearML](https://app.clear.ml/projects/e76a506be53e426aa0d95e90ad79855c/experiments/b2b8c98e12c044a59710f37372e5815c) | finished 27 Nov, 14:15 UTC after 40.8 h (2.9 h per window epoch, 1.9 h per joint epoch); best epoch 12 (Tables 7.7 and 7.12) |
 | `CB5_L1` | SageMaker, on-demand `ml.g5.4xlarge`, 24 loader workers | `labram-mil-cb5-l1-f0-fold-0-2026-11-26-19-26-48-628`; ClearML task `heedb_mil_CB5_L1_fold0` | finished: all 17 epochs trained and scored by 27 Nov, 08:30 UTC (59 min per window epoch, 33 min per joint epoch); the job then spent 2.7 h in SageMaker's final upload, 15.7 h billed; results in `/data/runs/heedb/fm_encoders/CB5_L1/fold_0` (Table 7.13). A first job on `ml.g5.2xlarge` (`…-12-51-19-517`) was killed for host memory after 1.3 h, before the end of epoch 0 |
 | `RV5_L1` | SageMaker, on-demand `ml.g5.8xlarge`, for epochs 1–6; then local A10G, systemd unit `labram-rv5-l1-f0` | SageMaker `labram-mil-rv5-l1-f0-fold-0-2026-11-26-19-05-37-271` (ClearML task `heedb_mil_RV5_L1_fold0`); local `/data/runs/heedb/fm_encoders/heedb_mil_RV5_L1_fold0_local_cv5/fold_0` (ClearML task `heedb_mil_RV5_L1_fold0_local`), log `/data/runs/heedb/fm_encoders/RV5_L1_fold0.log` | finished 28 Nov, 08:34 UTC; best epoch 10 (Table 7.18). About 39 h of training in total: the head-only epoch 0 on `ml.g5.2xlarge` (1.6 h), epochs 1–6 on `ml.g5.8xlarge` (19.4 h billed), epochs 7–16 on the local GPU (18.1 h; moved at the start of epoch 7 from the SageMaker job's epoch-6 checkpoint with `scripts/mil_runs/resume_local_from_sagemaker.sh`, same step time on both). The first job on `ml.g5.2xlarge` (`…-12-51-36-446`) was killed for host memory in epoch 1 |
-| `RV5_L1` fold 1, then fold 4 | local A10G, one systemd unit `labram-rv5-l1-f1f4` (`ENCODER=reve5 FOLD=k scripts/mil_runs/run_local_fm.sh`) | `/data/runs/heedb/fm_encoders/heedb_mil_RV5_L1_fold<k>_local_cv5/fold_<k>`, logs `/data/runs/heedb/fm_encoders/RV5_L1_fold<k>.log` | fold 1 started 28 Nov, 11:24 UTC, about 40 h; fold 4 starts when fold 1 has finished, about 40 h more |
-| `RV5_L1` fold 2 | SageMaker, on-demand `ml.g5.8xlarge`, 16 loader workers | `labram-mil-rv5-l1-f2-fold-2-2026-11-28-11-18-59-818` | started 28 Nov, 11:19 UTC, about 40 h |
-| `RV5_L1` fold 3 | SageMaker, on-demand `ml.g5.4xlarge`, 10 loader workers | `labram-mil-rv5-l1-f3-fold-3-2026-11-28-11-19-16-501` | started 28 Nov, 11:19 UTC, about 40 h |
+| `RV5_L1` fold 1, then fold 4 | local A10G, one systemd unit `labram-rv5-l1-f1f4` (`ENCODER=reve5 FOLD=k scripts/mil_runs/run_local_fm.sh`) | `/data/runs/heedb/fm_encoders/heedb_mil_RV5_L1_fold<k>_local_cv5/fold_<k>`, logs `/data/runs/heedb/fm_encoders/RV5_L1_fold<k>.log` | fold 1 started 28 Nov, 11:24 UTC; in epoch 4 of 0–16 on 28 Nov, 23:30 UTC (Table 7.21); end expected about 30 Nov, 04:00 UTC; fold 4 then starts, end about 1 Dec, 20:00 UTC |
+| `RV5_L1` fold 2 | SageMaker, on-demand `ml.g5.8xlarge`, 16 loader workers | `labram-mil-rv5-l1-f2-fold-2-2026-11-28-11-18-59-818` | **hung**: logged its first training step at 11:28 UTC, then nothing; GPU at 0 % and CPU at about 1.4 % for 12 hours, no checkpoint saved. Stopped on 28 Nov, 23:35 UTC after 12.2 h billed. Not resubmitted (needs a decision, Section 7.10) |
+| `RV5_L1` fold 3 | SageMaker, on-demand `ml.g5.4xlarge`, 10 loader workers | `labram-mil-rv5-l1-f3-fold-3-2026-11-28-11-19-16-501` | started 28 Nov, 11:19 UTC; in epoch 4 of 0–16 on 28 Nov, 23:30 UTC (Table 7.21); host memory 41–48 % of 64 GB, steady; end expected about 30 Nov, 04:00 UTC |
 
 - The CBraMod run was stopped from outside on 25 Nov at 04:19 UTC, in epoch 5: the nightly Claude
   Code update restarted the service the run had been started from, and systemd stopped the run
@@ -1495,6 +1496,59 @@ Reading Table 7.20:
 4. **Later, if step 1 holds:** which settings of the authors' protocol carry the gain
    (Table 7.9), the protocol with stochastic depth added, and LoRA (`RV5L_L1`) as a cheaper
    way to adapt REVE.
+
+### 7.10 Cross-validation of REVE with its authors' protocol (interim)
+
+`RV5_L1` on folds 1 to 4 of P4's split, with the same recipe and the same evaluation as fold 0
+(Table 7.2). Each fold is compared with P4 on the same fold: its validation recordings are that
+fold's, the test recordings and the external cohorts are shared by all folds.
+
+### Table 7.21. `RV5_L1` against P4 per fold at the same epoch (interim)
+
+Validation / test MAE in years (Eq. (6.4)) after each epoch, as in Table 7.7; TrainEval = MAE on
+the scored sample of training recordings (Table 7.6); LEMON as scored during training (first
+5 minutes). State of 28 Nov, 23:30 UTC; folds 1 and 3 are in epoch 4 of 0–16, so **no row is
+final**. Fold 0 is the finished run of Section 7.9, shown for the shape of the curve. Epoch 0
+trains REVE's head only. "–": not scored at that epoch.
+
+| Fold | Epoch | `RV5_L1` val / test | P4 val / test | `RV5_L1` TrainEval | P4 TrainEval | `RV5_L1` LEMON | P4 LEMON |
+|---|---|---|---|---|---|---|---|
+| 0 | 0 | 13.04 / 13.37 | 9.52 / 9.48 | – | – | 18.38 | 9.35 |
+| 0 | 1 | 8.51 / 8.30 | 8.85 / 8.84 | – | – | 8.24 | 8.30 |
+| 0 | 2 | 8.54 / 8.47 | 8.60 / 8.50 | – | – | – | 7.81 |
+| 0 | 3 | 8.07 / 7.95 | 8.59 / 8.54 | 6.46 | 7.56 | 8.81 | 7.97 |
+| 0 | best (10 / 15) | 6.43 / 5.81 | 6.59 / 6.06 | – | – | 4.97 | 4.87 |
+| 1 | 0 | 13.06 / 13.44 | 9.29 / 9.15 | – | – | 17.84 | 9.17 |
+| 1 | 1 | 9.43 / 9.39 | 8.97 / 8.85 | – | – | 8.79 | 8.74 |
+| 1 | 2 | 9.31 / 9.29 | 8.91 / 8.80 | – | – | 11.05 | 8.98 |
+| 1 | 3 | 8.52 / 8.41 | 8.21 / 7.94 | 7.00 | 7.11 | 8.51 | 6.75 |
+| 1 | P4 best (13) | – | 6.66 / 6.05 | – | – | – | – |
+| 3 | 0 | 12.98 / 13.37 | 10.02 / 10.19 | – | – | 18.41 | 10.55 |
+| 3 | 1 | 9.09 / 9.03 | 8.83 / 8.91 | – | – | 9.91 | 7.92 |
+| 3 | 2 | 9.97 / 9.92 | 8.71 / 8.70 | – | – | – | 8.39 |
+| 3 | 3 | 8.42 / 8.51 | 7.83 / 7.71 | 7.24 | 6.68 | 8.03 | 6.65 |
+| 3 | P4 best (16) | – | 6.50 / 6.12 | – | – | – | – |
+
+- **After epoch 3, REVE is behind P4 on folds 1 and 3**, by 0.3 to 0.6 years on validation and
+  0.5 to 0.8 on test, where on fold 0 it was 0.5 years ahead (Table 7.21). On fold 0 the order
+  flipped during this phase (REVE behind at epoch 5, ahead from epoch 6 to the end, Table 7.7),
+  and P4's own epoch-3 error varies by 0.8 years across the three folds, so these epochs do not
+  decide a fold. The first comparison that counts is the end of the window phase (epoch 7) and
+  the bag phase.
+- **The early LEMON error of REVE is high on every fold** (8.0 to 11.1 years at epochs 1 to 3,
+  against 6.7 to 9.0 for P4), as on fold 0, where it fell to the level of P4 in the bag phase.
+- **No NaN loss.** The mixed-precision loss scale fell to 128 once on each fold (fold 3 in epoch 1,
+  fold 1 early in epoch 2: a run of overflowing steps, each skipped) and grew back to 8,192 within
+  about one epoch; the error kept falling afterwards, so no harm is visible.
+
+**Fold 2.** The SageMaker job (`ml.g5.8xlarge`, 16 loader workers) logged its first training step
+at 11:28 UTC and then nothing more: for 12 hours its GPU use was 0 % and its CPU use about 1.4 %,
+with the job still in the "Training" state and billed. It saved no checkpoint. The cause is not
+visible from outside the container; the pattern (everything idle after the first step) fits a
+data read that never returned on the streamed (FastFile) input or a deadlocked data-loader
+worker. The same instance type with 16 workers ran fold 0's epochs 1 to 6 without trouble, so it
+is not systematic. The job was stopped after 12.2 hours billed and has not been restarted; that
+needs a decision (resubmit on SageMaker, or run it locally after fold 4, about 3 Dec).
 
 ## 8. How to run
 
