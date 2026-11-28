@@ -1,0 +1,693 @@
+#!/usr/bin/env python
+"""Four-slide brain-age deck for clinicians: one layout spec, two renderers.
+
+* PowerPoint (python-pptx): native, editable charts and tables, editable text, speaker notes.
+* PDF (reportlab): the same boxes, fonts and data, drawn directly (no LibreOffice here).
+
+Fonts: Arial in the deck; the PDF uses Liberation Sans, which is metric-compatible with Arial,
+so line breaks match. Every text box is checked to fit before anything is written.
+
+Sources (main branch): docs/tech_report/brain_age_tech_report (Table 13; Figure 8(b); Section 6.2),
+docs/data/external_eval/tdbrain/pathology_brain_age.csv (P4 ensemble, Harvard test split),
+notebooks/fm_encoder_summary (Tables 1.1, 1.2), docs/fm_encoder_onboarding.md (Table 1.2).
+"""
+import os
+import sys
+from dataclasses import dataclass, field
+
+HERE = os.path.dirname(os.path.abspath(__file__))   # fig8b_clean.png: report Figure 8 panel (b), cropped
+OUT = sys.argv[1] if len(sys.argv) > 1 else HERE
+W, H = 13.333, 7.5                                     # inches, 16:9
+
+# ------------------------------------------------------------------ palette and type
+NAVY, TEAL, CORAL = "13294B", "0F7B7D", "C8433D"
+SLATE, INK, MUTED = "5C6B7A", "1F2A37", "6B7785"
+CARD, LINE, GREYBAR, TEAL_LT = "EEF3F6", "D5DEE5", "AEB9C3", "8DBFC0"
+WHITE = "FFFFFF"
+FONT = "Arial"
+
+
+@dataclass
+class Run:
+    text: str
+    size: float = 14
+    bold: bool = False
+    color: str = INK
+    italic: bool = False
+
+
+@dataclass
+class Para:
+    runs: list
+    align: str = "left"
+    space_after: float = 0          # points
+    line: float = 1.15
+
+
+@dataclass
+class Text:
+    x: float
+    y: float
+    w: float
+    h: float
+    paras: list
+    valign: str = "top"
+    margin: float = 0.0
+    name: str = "text"
+
+
+@dataclass
+class Box:
+    x: float
+    y: float
+    w: float
+    h: float
+    fill: str
+    radius: float = 0.0             # inches; 0 = square corners; >= min(w,h)/2 = pill / circle
+    line: str = None
+    name: str = "box"
+
+
+@dataclass
+class Image:
+    x: float
+    y: float
+    w: float
+    h: float
+    path: str
+    name: str = "image"
+
+
+@dataclass
+class Bars:
+    x: float
+    y: float
+    w: float
+    h: float
+    categories: list                # top to bottom
+    series: list                    # [(name, values, color or [colors per point])]
+    xmax: float
+    ticks: list
+    fmt: str = "{:.1f}"
+    xfmt_pptx: str = "0.0"
+    axis_title: str = ""
+    legend: bool = True
+    label_w: float = 2.4            # inches reserved for category labels (PDF; PowerPoint lays out itself)
+    cat_size: float = 13
+    val_size: float = 12
+    name: str = "chart"
+
+
+@dataclass
+class Table:
+    x: float
+    y: float
+    col_w: list
+    row_h: list
+    rows: list                      # list of rows; cell = (text, dict(style))
+    name: str = "table"
+
+
+@dataclass
+class Slide:
+    title: str
+    takeaway: str
+    elements: list = field(default_factory=list)
+    source: str = ""
+    notes: str = ""
+
+
+def P(text, size=14, bold=False, color=INK, align="left", space_after=0, italic=False, line=1.15):
+    return Para([Run(text, size, bold, color, italic)], align, space_after, line)
+
+
+# ------------------------------------------------------------------ content
+def slide1():
+    cats = ["Temple, normal EEG", "Temple, abnormal EEG", "TDBRAIN (zero-shot)", "LEMON (zero-shot)"]
+    published = [6.60, 12.85, 5.96, 7.75]
+    ours = [4.52, 7.50, 4.92, 4.67]
+    e = [Bars(0.6, 1.95, 7.7, 4.55, cats, [("Best published model", published, GREYBAR), ("Our model", ours, TEAL)],
+              xmax=14, ticks=[0, 2, 4, 6, 8, 10, 12, 14], axis_title="Mean absolute error in years (lower is better)",
+              label_w=2.35)]
+    cards = [("−42 %", "error on abnormal EEGs:", "7.5 vs 12.9 years (Temple)"),
+             ("4.7 y", "on LEMON, never seen in training;", "best published 7.8 y, trained on LEMON"),
+             ("7,338", "Harvard clinical recordings at 5.9 y,", "the largest evaluation; no published benchmark")]
+    y = 1.95
+    for big, l1, l2 in cards:
+        e.append(Box(8.75, y, 3.98, 1.35, CARD, radius=0.12, name="stat card"))
+        e.append(Text(9.0, y + 0.14, 3.6, 0.62, [P(big, 30, True, TEAL)], name="stat value"))
+        e.append(Text(9.0, y + 0.74, 3.6, 0.55, [P(l1, 12, False, INK), P(l2, 12, False, MUTED)], name="stat label"))
+        y += 1.6
+    return Slide(
+        "Our model sets a new benchmark for EEG brain age",
+        "17–42 % lower error than the best published models, on external cohorts without ever training on them",
+        e,
+        source=("Adults; mean absolute error per recording (TDBRAIN: per session); ours = 5-model ensemble. Published: "
+                "Gemein et al. 2024 (Temple; trained on Temple normal EEGs), Khayretdinova et al. 2022 (TDBRAIN) and "
+                "Engemann et al. 2022 (LEMON), both trained within the cohort. In-cohort models stay ahead on Dortmund "
+                "(2.2 y, conference abstract) and CHBP (6.5 vs our 8.0 y, a different recording device). Report Table 13."),
+        notes=("Table 13 of the technical report. Our model is a 5-model ensemble (one model per cross-validation fold), "
+               "trained on Temple and Harvard routine clinical EEG. Temple: held-out patients; Gemein et al. trained on "
+               "Temple normal EEGs and report 6.60 y on normal and 12.85 y on abnormal recordings. TDBRAIN and LEMON were "
+               "never used for training (zero-shot); the published models were trained and tested inside each cohort "
+               "(5.96 y TDBRAIN, 7.75 y LEMON). Published zero-shot results are worse still (8.36 y TDBRAIN, 9.91 y LEMON). "
+               "Harvard: 7,338 held-out recordings, MAE 5.94 y, R2 0.84; no published benchmark exists. Honest exceptions: "
+               "Dortmund (an in-cohort deep model reached 2.24 y in a conference abstract; ours 4.53 y zero-shot) and "
+               "CHBP (6.48 y in-cohort; ours 7.95 y; CHBP was recorded with a narrower band and lower amplitude)."))
+
+
+def slide2():
+    # P4 ensemble, Harvard held-out test split, adjusted gap (years) vs reference (normal EEG, no diagnosis)
+    groups = [("Dementia", 2.97), ("Multiple sclerosis", 2.68), ("Stroke", 2.49), ("Electrographic seizures", 1.92),
+              ("Movement disorders", 1.86), ("CNS tumours", 1.58), ("Depression", 1.46), ("Sleep disorders", 1.08),
+              ("Headache, migraine", 1.05), ("Clinical seizures", 0.69), ("Epilepsy", 0.67)]
+    colors = [CORAL if g in ("Dementia", "Stroke") else SLATE if g == "Epilepsy" else TEAL_LT for g, _ in groups]
+    e = [Bars(0.6, 1.95, 7.9, 4.6, [g for g, _ in groups], [("Brain-age gap", [v for _, v in groups], colors)],
+              xmax=3.5, ticks=[0, 0.5, 1, 1.5, 2, 2.5, 3, 3.5], fmt="+{:.1f}", xfmt_pptx='+0.0;-0.0;0.0',
+              axis_title="Predicted older than true age, years (adjusted for age and sex)", legend=False, label_w=2.25,
+              cat_size=12, val_size=11)]
+    cards = [("+2.5 y", CORAL, "Stroke", ["737 recordings", "95 % CI 1.3 to 3.7"]),
+             ("+3.0 y", CORAL, "Dementia", ["517 recordings", "95 % CI 1.5 to 4.5"]),
+             ("+0.7 y", SLATE, "Epilepsy", ["2,355 recordings", "not significant (CI −0.2 to 1.6)"])]
+    y = 1.95
+    for big, col, name, detail in cards:
+        e.append(Box(8.95, y, 3.78, 1.05, CARD, radius=0.12, name="group card"))
+        e.append(Text(9.15, y + 0.17, 1.5, 0.7, [P(big, 26, True, col)], valign="middle", name="gap value"))
+        e.append(Text(10.6, y + 0.1, 2.05, 0.85, [P(name, 14, True, INK)] + [P(d, 11, False, MUTED) for d in detail],
+                      valign="middle", name="group label"))
+        y += 1.2
+    e.append(Box(8.95, 5.6, 3.78, 0.95, NAVY, radius=0.12, name="insight card"))
+    e.append(Text(9.15, 5.68, 3.4, 0.8, [P("The shift travels with an abnormal EEG: with a normal EEG report, stroke and "
+                                          "dementia patients are within 0.7 y of the reference.", 12, False, WHITE)],
+                  valign="middle", name="insight"))
+    return Slide(
+        "Brain disease shifts the predicted age upward",
+        "Stroke and dementia make the EEG look 2.5 to 3 years older; epilepsy barely moves it",
+        e,
+        source=("Our model (5-model ensemble) on Harvard held-out test patients. Gap = predicted minus true age, adjusted for "
+                "age, age² and sex, against patients with a normal EEG and no diagnosis; diagnoses from ICD-10 codes in the "
+                "record (a patient can be in several groups). Layout of report Figure 15(b)."),
+        notes=("Based on Figure 15(b) and Section 6.2 of the report, with our deployed model: the 5-model ensemble on Harvard "
+               "patients never used for training or model selection. Every group is compared with the reference group "
+               "(normal EEG report, no diagnosis), adjusted for age, age squared and sex. Stroke +2.5 y (95 % CI 1.3 to "
+               "3.7), dementia +3.0 y (1.5 to 4.5), epilepsy +0.7 y (-0.2 to 1.6, not significant after false-discovery "
+               "correction). The out-of-fold predictions of the five fold models on 51,527 Harvard recordings give the "
+               "same picture: stroke +2.8, dementia +2.0, epilepsy +0.7 y. The gap goes with an abnormal EEG: with a "
+               "normal report stroke is +0.7 and dementia +0.4 y; with an abnormal report +3.1 and +3.9 y. Caveat: "
+               "diagnoses are codes anywhere in the record, not the reason for the EEG."))
+
+
+def slide3():
+    img = os.path.join(HERE, "fig8b_clean.png")
+    iw = 12.1
+    from PIL import Image as PILImage
+    with PILImage.open(img) as im:
+        ih = iw * im.size[1] / im.size[0]
+    e = [Image(0.6, 1.72, iw, ih, img, name="EEG with attention")]
+    ly = 1.72 + ih + 0.1
+    for k, (col, lab) in enumerate([("D9534F", "down-weighted (w < 1)"), ("FFF3B0", "average (w ≈ 1)"),
+                                    ("A6D96A", "trusted more (w > 1)")]):
+        x = 0.6 + k * 3.1
+        e.append(Box(x, ly + 0.04, 0.32, 0.22, col, line=LINE, name="legend swatch"))
+        e.append(Text(x + 0.42, ly, 2.6, 0.3, [P(lab, 11, False, MUTED)], valign="middle", name="legend label"))
+    e.append(Text(9.35, ly, 3.35, 0.3, [P("labels: window age · weight w", 11, False, MUTED, align="right")],
+                  valign="middle", name="legend note"))
+    steps = [("1", "An age for every window", "Each 10-s window gets its own estimate: 64, 60, 61 … years."),
+             ("2", "A self-assigned confidence", "Weight w: 1.15 for clean EEG, 0.25 for the movement artifact at 500 s."),
+             ("3", "A weighted verdict", "Predicted 62.6 (true age 60–65): the artifact windows barely count.")]
+    cy, ch, cw, gap = 5.36, 1.24, 2.85, 0.233
+    for k, (num, head, body) in enumerate(steps):
+        x = 0.6 + k * (cw + gap)
+        e.append(Box(x, cy, cw, ch, CARD, radius=0.12, name="step card"))
+        e.append(Box(x + 0.18, cy + 0.18, 0.42, 0.42, TEAL, radius=0.21, name="step badge"))
+        e.append(Text(x + 0.18, cy + 0.18, 0.42, 0.42, [P(num, 14, True, WHITE, align="center")], valign="middle",
+                      name="step number"))
+        e.append(Text(x + 0.72, cy + 0.15, cw - 0.85, 0.5, [P(head, 13, True, INK)], valign="middle", name="step title"))
+        e.append(Text(x + 0.18, cy + 0.68, cw - 0.32, 0.55, [P(body, 11, False, INK)], name="step text"))
+    x = 0.6 + 3 * (cw + gap)
+    e.append(Box(x, cy, cw, ch, NAVY, radius=0.12, name="stat card"))
+    e.append(Text(x + 0.2, cy + 0.1, cw - 0.4, 0.55, [P("0.7 y", 28, True, WHITE)], name="stat value"))
+    e.append(Text(x + 0.2, cy + 0.66, cw - 0.4, 0.5,
+                  [P("less error than a plain average of the windows (Harvard)", 11, False, "DCE6EE")],
+                  name="stat label"))
+    return Slide(
+        "The model decides which seconds of EEG to trust",
+        "Every 10-second window gets an age estimate and a self-assigned confidence; artifacts are down-weighted automatically",
+        e,
+        source=("90 s of one LEMON recording (open data), 8 of 19 channels; background = the window's attention weight, mean of "
+                "our five models (1 = average share). Report Figure 8(b); the 0.7 y is from report Table 17."),
+        notes=("Figure 8(b) of the report. The model reads the recording as a sequence of 10-second windows. For each window "
+               "it produces an age estimate and, through attention pooling, a weight: how much this window should count. "
+               "The weights are learned from the age labels alone; nobody told the model what an artifact is. In this "
+               "healthy person aged 60 to 65 the clean windows predict 60 to 66 years with weights near or above 1, while "
+               "the two windows with a large movement artifact (490 to 510 s) predict 53 years and get weights 0.58 and 0.25. "
+               "The recording's age is the weighted average: 62.6 years. Over the 7,338 Harvard test recordings, this "
+               "weighting lowers the error by 0.7 years compared with a plain average of the windows (0.4 y on LEMON); "
+               "on short, clean research recordings it adds little, because there is little to down-weight."))
+
+
+def slide4():
+    hdr = {"bold": True, "color": WHITE, "fill": NAVY, "size": 13, "align": "center"}
+    lab = {"color": INK, "size": 13, "align": "left"}
+    grp = {"bold": True, "color": TEAL, "size": 11, "align": "left", "fill": "F6F8FA"}
+    num = {"color": INK, "size": 13, "align": "center"}
+    best = {"color": INK, "size": 13, "align": "center", "bold": True}
+    ours = {"color": TEAL, "size": 13, "align": "center", "bold": True}
+    rows = [[("", hdr), ("Ours", hdr), ("CBraMod", hdr), ("REVE", hdr)],
+            [("SIZE", grp), ("", grp), ("", grp), ("", grp)],
+            [("Parameters", lab), ("5.8 M", ours), ("12.5 M", num), ("69.3 M", num)],
+            [("Pretraining data", lab), ("≈ 2,500 h", ours), ("≈ 9,000 h", num), ("> 60,000 h", num)],
+            [("RESULTS", grp), ("", grp), ("", grp), ("", grp)],
+            [("Brain age error, years (our data)", lab), ("6.06", ours), ("6.72", num), ("5.81", best)],
+            [("Abnormal EEG detection (TUAB)", lab), ("0.814", ours), ("0.829", num), ("0.832", best)],
+            [("Sleep staging (ISRUC)", lab), ("0.763", ours), ("0.787", best), ("0.782", num)],
+            [("Motor imagery (PhysioNet)", lab), ("0.617", ours), ("0.642", num), ("0.648", best)]]
+    e = [Table(0.6, 1.95, [3.25, 1.45, 1.45, 1.45], [0.5, 0.34, 0.5, 0.5, 0.34, 0.5, 0.5, 0.5, 0.5], rows)]
+    e.append(Text(0.6, 6.25, 7.6, 0.35, [P("×12 parameters and ×24 data: +1.5 to +3 points of accuracy, 0.25 y of "
+                                          "brain-age error.", 13, True, CORAL)], name="scaling note"))
+    e.append(Box(8.55, 1.95, 4.18, 2.85, NAVY, radius=0.12, name="hypothesis card"))
+    e.append(Text(8.8, 2.08, 3.7, 2.62, [
+        P("OUR HYPOTHESIS", 11, True, "9FC9CB", space_after=6),
+        P("Today's EEG foundation models copy the language-model recipe: cut the signal into tokens, mask, predict.",
+          14, False, WHITE, space_after=10),
+        P("EEG is not text. It is oscillatory, multi-scale and non-stationary: a mathematically richer object.",
+          14, False, WHITE, space_after=10),
+        P("So scaling hits a ceiling, and no true EEG foundation model exists yet.", 14, True, WHITE)],
+        name="hypothesis"))
+    e.append(Box(8.55, 5.0, 4.18, 1.6, TEAL, radius=0.12, name="proposal card"))
+    e.append(Text(8.8, 5.1, 3.7, 1.4, [
+        P("OUR PROPOSAL", 11, True, "D4ECEC", space_after=4),
+        P("A foundation model built on multi-scale wavelet representations of the EEG signal.", 16, True, WHITE)],
+        valign="middle", name="proposal"))
+    return Slide(
+        "Bigger EEG foundation models buy little",
+        "The three leading models: 12× the parameters bring only marginal gains",
+        e,
+        source=("Ours = our 5.8 M-parameter encoder. Brain age: one model per encoder, same training fold and test patients "
+                "(7,612 recordings; fm_encoder_summary Tables 1.1 and 1.2). Tasks: balanced accuracy as published by the "
+                "CBraMod (ICLR 2025) and REVE (NeurIPS 2025) authors for the three encoders. Bold: best of the row."),
+        notes=("Table 1.1 (first rows: model size and pretraining data) and Table 1.2 of the encoder comparison. CBraMod and "
+               "REVE are the strongest published EEG foundation models after ours; REVE has 69 M parameters and over "
+               "60,000 hours of pretraining, about 12 times our size and 24 times our data. On brain age, trained the same "
+               "way on the same patients, REVE is 0.25 years better on the test split and CBraMod 0.7 years worse. On the "
+               "authors' own benchmarks the larger models gain 1.5 to 3 points of balanced accuracy on abnormal-EEG "
+               "detection, sleep staging and motor imagery. Our reading: the language-model recipe (tokens, masking, "
+               "prediction) saturates on EEG. Our hypothesis is that EEG needs a mathematically richer representation; "
+               "our proposal is a foundation model on multi-scale wavelet representations. Note: independent benchmarks "
+               "(EEG-FM-Bench, OmniEEG-Bench) do not confirm a uniform win of the larger models either."))
+
+
+SLIDES = [slide1, slide2, slide3, slide4]
+
+
+# ------------------------------------------------------------------ fit check (reportlab metrics = Arial metrics)
+def _register_fonts():
+    from reportlab.pdfbase import pdfmetrics
+    from reportlab.pdfbase.ttfonts import TTFont
+    base = "/usr/share/fonts/truetype/liberation/"
+    for name, f in (("Arial", "LiberationSans-Regular.ttf"), ("Arial-Bold", "LiberationSans-Bold.ttf"),
+                    ("Arial-Italic", "LiberationSans-Italic.ttf"), ("Arial-BoldItalic", "LiberationSans-BoldItalic.ttf")):
+        pdfmetrics.registerFont(TTFont(name, base + f))
+    from reportlab.lib.fonts import addMapping
+    addMapping("Arial", 0, 0, "Arial")
+    addMapping("Arial", 1, 0, "Arial-Bold")
+    addMapping("Arial", 0, 1, "Arial-Italic")
+    addMapping("Arial", 1, 1, "Arial-BoldItalic")
+
+
+def _para_xml(p):
+    from xml.sax.saxutils import escape
+    out = []
+    for r in p.runs:
+        t = escape(r.text)
+        if r.bold:
+            t = f"<b>{t}</b>"
+        if r.italic:
+            t = f"<i>{t}</i>"
+        out.append(f'<font color="#{r.color}" size="{r.size}">{t}</font>')
+    return "".join(out)
+
+
+def _rl_paragraphs(t):
+    from reportlab.lib.styles import ParagraphStyle
+    from reportlab.platypus import Paragraph
+    from reportlab.lib.enums import TA_LEFT, TA_CENTER, TA_RIGHT
+    al = {"left": TA_LEFT, "center": TA_CENTER, "right": TA_RIGHT}
+    ps = []
+    for p in t.paras:
+        size = max(r.size for r in p.runs)
+        st = ParagraphStyle("p", fontName=FONT, fontSize=size, leading=size * p.line * 1.04, alignment=al[p.align],
+                            spaceAfter=p.space_after)
+        ps.append(Paragraph(_para_xml(p), st))
+    return ps
+
+
+def text_height(t):
+    """Height in points the text needs inside its box (width minus margins)."""
+    avail_w = (t.w - 2 * t.margin) * 72
+    h = 0
+    for i, para in enumerate(_rl_paragraphs(t)):
+        _, ph = para.wrap(avail_w, 10000)
+        h += ph + (para.style.spaceAfter if i < len(t.paras) - 1 else 0)
+    return h
+
+
+def check_fit(slides):
+    bad = []
+    for si, s in enumerate(slides, 1):
+        for el in s.elements + chrome(s, si):
+            if isinstance(el, Text):
+                need, have = text_height(el), (el.h - 2 * el.margin) * 72
+                if need > have + 0.5:
+                    bad.append(f"slide {si} {el.name}: needs {need:.0f} pt, box {have:.0f} pt: "
+                               f"{el.paras[0].runs[0].text[:50]!r}")
+    if bad:
+        raise SystemExit("text does not fit:\n  " + "\n  ".join(bad))
+
+
+def chrome(s, n):
+    """Title, takeaway, source line and page number: the same position on every slide."""
+    return [Text(0.6, 0.42, 12.1, 0.62, [P(s.title, 30, True, NAVY)], name="title"),
+            Text(0.6, 1.08, 12.1, 0.62, [P(s.takeaway, 16, False, SLATE)], name="takeaway"),
+            Text(0.6, 6.86, 11.6, 0.5, [P(s.source, 10, False, MUTED, line=1.1)], name="source"),
+            Text(12.3, 7.0, 0.43, 0.3, [P(str(n), 10, False, MUTED, align="right")], name="page number")]
+
+
+# ------------------------------------------------------------------ PowerPoint renderer
+def build_pptx(slides, path):
+    from pptx import Presentation
+    from pptx.chart.data import CategoryChartData
+    from pptx.dml.color import RGBColor
+    from pptx.enum.chart import XL_CHART_TYPE, XL_LEGEND_POSITION, XL_LABEL_POSITION, XL_TICK_LABEL_POSITION
+    from pptx.enum.shapes import MSO_SHAPE
+    from pptx.enum.text import PP_ALIGN, MSO_ANCHOR
+    from pptx.oxml.ns import qn
+    from pptx.util import Inches, Pt, Emu
+
+    prs = Presentation()
+    prs.slide_width, prs.slide_height = Inches(W), Inches(H)
+    # theme fonts -> Arial, so new text typed in PowerPoint matches
+    from pptx.opc.constants import RELATIONSHIP_TYPE as RT
+    theme = prs.slide_masters[0].part.part_related_by(RT.THEME)
+    from lxml import etree
+    root = etree.fromstring(theme.blob)
+    ns = {"a": "http://schemas.openxmlformats.org/drawingml/2006/main"}
+    for tag in ("a:majorFont", "a:minorFont"):
+        for latin in root.findall(f".//{tag}/a:latin", ns):
+            latin.set("typeface", FONT)
+    theme._blob = etree.tostring(root, xml_declaration=True, encoding="UTF-8", standalone=True)
+    prs.core_properties.title = "EEG brain age with our model"
+    prs.core_properties.subject = "Four-slide summary for clinicians"
+    blank = prs.slide_layouts[6]
+    AL = {"left": PP_ALIGN.LEFT, "center": PP_ALIGN.CENTER, "right": PP_ALIGN.RIGHT}
+    VA = {"top": MSO_ANCHOR.TOP, "middle": MSO_ANCHOR.MIDDLE, "bottom": MSO_ANCHOR.BOTTOM}
+
+    def rgb(h):
+        return RGBColor.from_string(h)
+
+    def add_text(sl, t):
+        tb = sl.shapes.add_textbox(Inches(t.x), Inches(t.y), Inches(t.w), Inches(t.h))
+        tb.name = t.name
+        tf = tb.text_frame
+        tf.word_wrap = True
+        tf.auto_size = None
+        for side in ("left", "right", "top", "bottom"):
+            setattr(tf, f"margin_{side}", Inches(t.margin))
+        tf.vertical_anchor = VA[t.valign]
+        for i, p in enumerate(t.paras):
+            para = tf.paragraphs[0] if i == 0 else tf.add_paragraph()
+            para.alignment = AL[p.align]
+            para.space_after = Pt(p.space_after)
+            para.line_spacing = p.line
+            for r in p.runs:
+                run = para.add_run()
+                run.text = r.text
+                f = run.font
+                f.name, f.size, f.bold, f.italic = FONT, Pt(r.size), r.bold, r.italic
+                f.color.rgb = rgb(r.color)
+
+    def add_box(sl, b):
+        if b.radius > 0:
+            shp = sl.shapes.add_shape(MSO_SHAPE.ROUNDED_RECTANGLE if b.radius < min(b.w, b.h) / 2 else MSO_SHAPE.OVAL,
+                                      Inches(b.x), Inches(b.y), Inches(b.w), Inches(b.h))
+            if b.radius < min(b.w, b.h) / 2:
+                shp.adjustments[0] = b.radius / min(b.w, b.h)
+        else:
+            shp = sl.shapes.add_shape(MSO_SHAPE.RECTANGLE, Inches(b.x), Inches(b.y), Inches(b.w), Inches(b.h))
+        shp.name = b.name
+        shp.fill.solid()
+        shp.fill.fore_color.rgb = rgb(b.fill)
+        if b.line:
+            shp.line.color.rgb = rgb(b.line)
+            shp.line.width = Pt(0.75)
+        else:
+            shp.line.fill.background()
+        shp.shadow.inherit = False
+        shp.text_frame.text = ""
+
+    def add_bars(sl, c):
+        data = CategoryChartData()
+        data.categories = list(reversed(c.categories))        # bar charts draw the first category at the bottom
+        for name, vals, _ in c.series:
+            data.add_series(name, list(reversed(vals)))
+        gf = sl.shapes.add_chart(XL_CHART_TYPE.BAR_CLUSTERED, Inches(c.x), Inches(c.y), Inches(c.w), Inches(c.h), data)
+        gf.name = c.name
+        ch = gf.chart
+        ch.font.name, ch.font.size = FONT, Pt(c.val_size)
+        ch.font.color.rgb = rgb(INK)
+        ch.has_legend = c.legend and len(c.series) > 1
+        if ch.has_legend:
+            ch.legend.position = XL_LEGEND_POSITION.TOP
+            ch.legend.include_in_layout = False
+            ch.legend.font.size = Pt(c.val_size)
+        plot = ch.plots[0]
+        plot.gap_width = 55
+        plot.overlap = -10 if len(c.series) > 1 else 0
+        for si, (name, vals, col) in enumerate(c.series):
+            s = plot.series[si]
+            cols = list(reversed(col)) if isinstance(col, list) else None
+            s.format.fill.solid()
+            s.format.fill.fore_color.rgb = rgb(col if cols is None else cols[0])
+            s.invert_if_negative = False
+            if cols:
+                for k, cc in enumerate(cols):
+                    pt = s.points[k]
+                    pt.format.fill.solid()
+                    pt.format.fill.fore_color.rgb = rgb(cc)
+            s.data_labels.show_value = True
+            s.data_labels.number_format = c.xfmt_pptx
+            s.data_labels.number_format_is_linked = False
+            s.data_labels.position = XL_LABEL_POSITION.OUTSIDE_END
+            s.data_labels.font.size = Pt(c.val_size)
+            s.data_labels.font.bold = True
+            s.data_labels.font.color.rgb = rgb(INK)
+        va, ca = ch.value_axis, ch.category_axis
+        va.minimum_scale, va.maximum_scale = 0, c.xmax
+        va.major_unit = c.ticks[1] - c.ticks[0]
+        va.has_major_gridlines = True
+        va.major_gridlines.format.line.color.rgb = rgb("E3E8EC")
+        va.major_gridlines.format.line.width = Pt(0.75)
+        va.format.line.fill.background()
+        va.tick_labels.font.size = Pt(c.val_size - 1)
+        va.tick_labels.font.color.rgb = rgb(MUTED)
+        va.tick_labels.number_format = "0" if all(float(t).is_integer() for t in c.ticks) else "0.0"
+        va.tick_labels.number_format_is_linked = False
+        if c.axis_title:
+            va.has_title = True
+            va.axis_title.text_frame.text = c.axis_title
+            r = va.axis_title.text_frame.paragraphs[0].runs[0]
+            r.font.size, r.font.bold, r.font.name = Pt(c.val_size), False, FONT
+            r.font.color.rgb = rgb(MUTED)
+        ca.tick_labels.font.size = Pt(c.cat_size)
+        ca.tick_labels.font.color.rgb = rgb(INK)
+        ca.format.line.color.rgb = rgb(LINE)
+        ca.has_major_gridlines = False
+        ca.tick_label_position = XL_TICK_LABEL_POSITION.LOW
+
+    def add_table(sl, t):
+        nr, nc = len(t.rows), len(t.col_w)
+        gf = sl.shapes.add_table(nr, nc, Inches(t.x), Inches(t.y), Inches(sum(t.col_w)), Inches(sum(t.row_h)))
+        gf.name = t.name
+        tbl = gf.table
+        tbl.first_row = False
+        tbl.horz_banding = False
+        for j, cw in enumerate(t.col_w):
+            tbl.columns[j].width = Inches(cw)
+        for i, rh in enumerate(t.row_h):
+            tbl.rows[i].height = Inches(rh)
+        for i, row in enumerate(t.rows):
+            for j, (txt, st) in enumerate(row):
+                cell = tbl.cell(i, j)
+                cell.fill.solid()
+                cell.fill.fore_color.rgb = rgb(st.get("fill", WHITE))
+                cell.margin_left = cell.margin_right = Inches(0.12)
+                cell.margin_top = cell.margin_bottom = Inches(0.03)
+                cell.vertical_anchor = MSO_ANCHOR.MIDDLE
+                tf = cell.text_frame
+                tf.word_wrap = True
+                p = tf.paragraphs[0]
+                p.alignment = AL[st.get("align", "left")]
+                r = p.add_run()
+                r.text = txt
+                r.font.name, r.font.size = FONT, Pt(st.get("size", 13))
+                r.font.bold = st.get("bold", False)
+                r.font.color.rgb = rgb(st.get("color", INK))
+                # thin horizontal rule under each row, no vertical lines
+                tcPr = cell._tc.get_or_add_tcPr()
+                for tag, show in (("a:lnL", False), ("a:lnR", False), ("a:lnT", False), ("a:lnB", True)):
+                    ln = etree.SubElement(tcPr, qn(tag), w=str(Pt(0.75)) if show else "0")
+                    if show:
+                        sf = etree.SubElement(ln, qn("a:solidFill"))
+                        etree.SubElement(sf, qn("a:srgbClr"), val=LINE)
+                    else:
+                        etree.SubElement(ln, qn("a:noFill"))
+
+    for n, s in enumerate(slides, 1):
+        sl = prs.slides.add_slide(blank)
+        for el in s.elements:
+            {Text: add_text, Box: add_box, Bars: add_bars, Table: add_table,
+             Image: lambda sl_, im: setattr(sl_.shapes.add_picture(im.path, Inches(im.x), Inches(im.y), Inches(im.w),
+                                                                   Inches(im.h)), "name", im.name)}[type(el)](sl, el)
+        for el in chrome(s, n):
+            add_text(sl, el)
+        sl.notes_slide.notes_text_frame.text = s.notes
+    prs.save(path)
+    return path
+
+
+# ------------------------------------------------------------------ PDF renderer
+def half_up(v, nd=1):
+    """Round half away from zero, as PowerPoint's number formats do (12.85 -> 12.9)."""
+    from decimal import Decimal, ROUND_HALF_UP
+    return float(Decimal(str(v)).quantize(Decimal(1).scaleb(-nd), rounding=ROUND_HALF_UP))
+
+
+def build_pdf(slides, path):
+    from reportlab.pdfgen import canvas
+    from reportlab.lib.colors import HexColor
+    from reportlab.platypus import Frame
+
+    c = canvas.Canvas(path, pagesize=(W * 72, H * 72))
+    c.setTitle("EEG brain age with our model")
+    c.setAuthor("")
+
+    def Y(y, h=0):                       # top-left inches -> reportlab bottom-left points
+        return (H - y - h) * 72
+
+    def draw_text(t):
+        ps = _rl_paragraphs(t)
+        need = text_height(t)
+        box_h = (t.h - 2 * t.margin) * 72
+        top = Y(t.y) - t.margin * 72
+        off = {"top": 0, "middle": (box_h - need) / 2, "bottom": box_h - need}[t.valign]
+        y = top - max(off, 0)
+        for i, p in enumerate(ps):
+            _, ph = p.wrap((t.w - 2 * t.margin) * 72, 10000)
+            p.drawOn(c, (t.x + t.margin) * 72, y - ph)
+            y -= ph + (p.style.spaceAfter if i < len(ps) - 1 else 0)
+
+    def draw_box(b):
+        c.setFillColor(HexColor("#" + b.fill))
+        if b.line:
+            c.setStrokeColor(HexColor("#" + b.line))
+            c.setLineWidth(0.75)
+        stroke = 1 if b.line else 0
+        if b.radius >= min(b.w, b.h) / 2:
+            c.ellipse(b.x * 72, Y(b.y, b.h), (b.x + b.w) * 72, Y(b.y), stroke=stroke, fill=1)
+        elif b.radius > 0:
+            c.roundRect(b.x * 72, Y(b.y, b.h), b.w * 72, b.h * 72, b.radius * 72, stroke=stroke, fill=1)
+        else:
+            c.rect(b.x * 72, Y(b.y, b.h), b.w * 72, b.h * 72, stroke=stroke, fill=1)
+
+    def draw_image(im):
+        c.drawImage(im.path, im.x * 72, Y(im.y, im.h), im.w * 72, im.h * 72, preserveAspectRatio=True, mask="auto")
+
+    def draw_bars(ch):
+        top_pad = 0.42 if (ch.legend and len(ch.series) > 1) else 0.08
+        bottom_pad = 0.62
+        px0, px1 = ch.x + ch.label_w, ch.x + ch.w - 0.45
+        py0, py1 = ch.y + top_pad, ch.y + ch.h - bottom_pad
+        n, ns = len(ch.categories), len(ch.series)
+        band = (py1 - py0) / n
+        bar = band * (0.62 if ns == 1 else 0.33)
+        sx = lambda v: px0 + (px1 - px0) * v / ch.xmax
+        c.setLineWidth(0.75)
+        for t in ch.ticks:                                   # grid + tick labels
+            c.setStrokeColor(HexColor("#E3E8EC"))
+            c.line(sx(t) * 72, Y(py0), sx(t) * 72, Y(py1))
+            c.setFillColor(HexColor("#" + MUTED))
+            c.setFont(FONT, ch.val_size - 1)
+            lab = f"{t:g}" if float(t).is_integer() else f"{t:.1f}"
+            c.drawCentredString(sx(t) * 72, Y(py1 + 0.22), lab)
+        c.setStrokeColor(HexColor("#" + LINE))
+        c.line(sx(0) * 72, Y(py0), sx(0) * 72, Y(py1))
+        for i, cat in enumerate(ch.categories):
+            yc = py0 + band * (i + 0.5)
+            c.setFillColor(HexColor("#" + INK))
+            c.setFont(FONT, ch.cat_size)
+            c.drawRightString((px0 - 0.12) * 72, Y(yc) - ch.cat_size * 0.35, cat)
+            for si, (name, vals, col) in enumerate(ch.series):
+                colr = col[i] if isinstance(col, list) else col
+                yb = yc - ns * bar / 2 - (ns - 1) * 0.02 + si * (bar + 0.04) if ns > 1 else yc - bar / 2
+                c.setFillColor(HexColor("#" + colr))
+                c.rect(sx(0) * 72, Y(yb, bar), (sx(vals[i]) - sx(0)) * 72, bar * 72, stroke=0, fill=1)
+                c.setFillColor(HexColor("#" + INK))
+                c.setFont(FONT + "-Bold", ch.val_size)
+                c.drawString((sx(vals[i]) + 0.07) * 72, Y(yb + bar / 2) - ch.val_size * 0.35, ch.fmt.format(half_up(vals[i])))
+        if ch.axis_title:
+            c.setFillColor(HexColor("#" + MUTED))
+            c.setFont(FONT, ch.val_size)
+            c.drawCentredString((px0 + px1) / 2 * 72, Y(py1 + 0.52), ch.axis_title)
+        if ch.legend and ns > 1:                             # legend, top centre
+            items = [(name, col) for name, _, col in ch.series]
+            from reportlab.pdfbase.pdfmetrics import stringWidth
+            widths = [0.22 + 0.08 + stringWidth(nm, FONT, ch.val_size) / 72 + 0.35 for nm, _ in items]
+            x = (px0 + px1) / 2 - sum(widths) / 2
+            for (nm, col), wdt in zip(items, widths):
+                c.setFillColor(HexColor("#" + col))
+                c.rect(x * 72, Y(ch.y + 0.1, 0.18), 0.22 * 72, 0.18 * 72, stroke=0, fill=1)
+                c.setFillColor(HexColor("#" + INK))
+                c.setFont(FONT, ch.val_size)
+                c.drawString((x + 0.3) * 72, Y(ch.y + 0.1 + 0.15), nm)
+                x += wdt
+
+    def draw_table(t):
+        y = t.y
+        for row, rh in zip(t.rows, t.row_h):
+            x = t.x
+            for (txt, st), cw in zip(row, t.col_w):
+                c.setFillColor(HexColor("#" + st.get("fill", WHITE)))
+                c.rect(x * 72, Y(y, rh), cw * 72, rh * 72, stroke=0, fill=1)
+                tt = Text(x + 0.12, y, cw - 0.24, rh, [P(txt, st.get("size", 13), st.get("bold", False),
+                                                           st.get("color", INK), align=st.get("align", "left"))],
+                          valign="middle")
+                draw_text(tt)
+                x += cw
+            c.setStrokeColor(HexColor("#" + LINE))
+            c.setLineWidth(0.75)
+            c.line(t.x * 72, Y(y + rh), (t.x + sum(t.col_w)) * 72, Y(y + rh))
+            y += rh
+
+    for n, s in enumerate(slides, 1):
+        c.setFillColor(HexColor("#FFFFFF"))
+        c.rect(0, 0, W * 72, H * 72, stroke=0, fill=1)
+        for el in s.elements:
+            {Text: draw_text, Box: draw_box, Bars: draw_bars, Table: draw_table, Image: draw_image}[type(el)](el)
+        for el in chrome(s, n):
+            draw_text(el)
+        c.showPage()
+    c.save()
+    return path
+
+
+def main():
+    _register_fonts()
+    slides = [f() for f in SLIDES]
+    check_fit(slides)
+    os.makedirs(OUT, exist_ok=True)
+    print(build_pptx(slides, os.path.join(OUT, "brain_age_eeg_deck.pptx")))
+    print(build_pdf(slides, os.path.join(OUT, "brain_age_eeg_deck.pdf")))
+
+
+if __name__ == "__main__":
+    main()
