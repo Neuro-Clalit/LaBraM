@@ -517,14 +517,14 @@ def slide4():
     e = [Table(0.6, 1.95, [3.25, 1.45, 1.45, 1.45], [0.5, 0.3, 0.44, 0.44, 0.5, 0.3] + [0.44] * 4, rows)]
     e.append(Text(0.6, 6.42, 7.6, 0.35, [P("×12 parameters, ×24 data: only +1.5 to +3 accuracy points.", 13, True, CORAL)],
                   name="scaling note"))
-    e.append(Box(8.55, 1.95, 4.18, 2.85, NAVY, radius=0.12, name="hypothesis card"))
+    e.append(Box(8.55, 1.95, 4.18, 2.85, NAVY, radius=0.12, name="current state card"))
     e.append(Text(8.8, 2.08, 3.7, 2.62, [
-        P("OUR HYPOTHESIS", 11, True, "9FC9CB", space_after=6),
+        P("CURRENT STATE", 11, True, "9FC9CB", space_after=6),
         P("Current models copy the LLM recipe.", 14, False, WHITE, space_after=10),
         P("EEG is not text: it is oscillatory and multi-scale.", 14, False, WHITE, space_after=10),
         P("Scaling alone hits a ceiling.", 14, False, WHITE, space_after=10),
         P("No true EEG foundation model yet.", 14, True, WHITE)],
-        valign="middle", name="hypothesis"))
+        valign="middle", name="current state"))
     e.append(Box(8.55, 5.0, 4.18, 1.6, TEAL, radius=0.12, name="proposal card"))
     e.append(Text(8.8, 5.1, 3.7, 1.4, [
         P("OUR PROPOSAL", 11, True, "D4ECEC", space_after=4),
