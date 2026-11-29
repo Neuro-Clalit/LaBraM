@@ -214,7 +214,7 @@ def slide_cohorts():
                                            "Shares: EEG reports (rest: no report).  NA: not available.", 11, False, MUTED)],
                   valign="middle", name="legend"))
     return Slide(
-        "Seven cohorts, one model: where we stand",
+        "Our model sets a new benchmark for EEG brain age",
         "Ours leads wherever a result is published, except two models trained inside their cohort",
         e,
         source=("MAE in years, adults · test: held-out or never-seen EEGs, 5-model ensemble · CV: 5-fold validation · "
