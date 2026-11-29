@@ -192,6 +192,8 @@ def slide_cohorts():
         if pub is None:
             return (t, num)
         pb = pub if isinstance(pub, tuple) else (pub,)
+        if len(pb) == 1 and len(o) > 1:
+            pb = pb * len(o)
         return (t, won if all(a <= b + 0.1 for a, b in zip(o, pb)) else num)
 
     def pubc(pub):
@@ -204,7 +206,7 @@ def slide_cohorts():
     data = [("Temple", "Temple Univ. Hospital, USA; clinical", 31312, 13978, (12263, 16591), (4.52, 7.50), (6.68, 7.88), (6.60, 12.85),
              "Gemein 2024; trained on Temple"),
             ("Harvard", "4 Boston hospitals (HEEDB); clinical", 71805, 57678, (14462, 21986), (5.69, 6.49), 6.17, None, "none published"),
-            ("TDBRAIN", "Brainclinics, Netherlands; psychiatry", 1357, 1299, (179, 1178, "¹"), 4.92, None, 5.96,
+            ("TDBRAIN", "Brainclinics, Netherlands; psychiatry", 1357, 1299, (179, 1178), (4.96, 4.92), None, 5.96,
              "Khayretdinova 2022; in-cohort"),
             ("LEMON", "MPI Leipzig, Germany; research", 215, 215, "healthy control", 4.67, None, 7.75, "Engemann 2022; in-cohort"),
             ("Dortmund", "IfADo, Germany; research", 816, 608, "healthy control", 4.53, None, 7.69, "Hajhassani 2026; zero-shot"),
@@ -218,22 +220,23 @@ def slide_cohorts():
                      cell(test, pub), pubc(pub), (who, mut)])
     e = [Table(0.6, 1.85, [1.3, 3.0, 1.4, 1.6, 1.05, 1.25, 2.5], [0.62] + [0.55] * 6, rows, name="cohort table")]
     e.append(Box(0.6, 5.97, 0.32, 0.22, MARK, line=LINE, name="legend swatch"))
-    e.append(Text(1.02, 5.92, 11.6, 0.32, [P("ours better than the best published result, or within 0.1 y.  Temple, Harvard: normal / abnormal EEG reports (rest: no report).  "
-                                           "NA: not available.", 11, False, MUTED)],
-                  valign="middle", name="legend"))
+    e.append(Text(1.02, 5.95, 11.6, 0.52, [P("ours better than the best published result, or within 0.1 y.  NA: not available.", 11, False, MUTED),
+                                          P("Normal / abnormal: EEG report for Temple and Harvard (rest: no report); healthy control / "
+                                            "patients for TDBRAIN.", 11, False, MUTED)],
+                  name="legend"))
     return Slide(
         "Our model sets a new benchmark for EEG brain age",
         "Ours leads on every cohort with a published result, even against models trained on that cohort",
         e,
-        source=("MAE in years, adults · ours: 5-model ensemble on held-out or never-seen EEGs · ¹ healthy control / "
-                "patients · report Tables 2, 6, 13"),
+        source="MAE in years, adults · ours: 5-model ensemble on held-out or never-seen EEGs · report Tables 2, 6, 13",
         notes=("Full sizes are the whole cohorts, not only the test part. Temple: 31,312 recordings of 13,978 patients "
                "(TUEG + TUAB), 12,263 with a normal and 16,591 with an abnormal EEG report. Harvard: 71,805 routine "
                "recordings of 57,678 patients from four Boston hospitals, 14,462 normal, 21,986 abnormal, the rest without "
                "a report. TDBRAIN release 3.1: 1,357 sessions of 1,299 people, ages 5 to 88, 179 healthy-control and 1,178 "
                "patient sessions; we score the 1,113 adult sessions (179 healthy controls, 934 patients). LEMON: 215 EEGs; Dortmund: 816 sessions of 608 people; SRM: 153 EEGs of 111 people. Ours: the "
                "5-model ensemble on held-out (Temple, Harvard) or never-seen (external) recordings; for Temple and Harvard, "
-               "normal / abnormal EEG reports (Harvard: 5.69 / 6.49 years; all 7,338 recordings including those without a "
+               "normal / abnormal EEG reports (Harvard: 5.69 / 6.49 years; TDBRAIN healthy controls / patients: 4.96 / 4.92; all "
+               "7,338 Harvard recordings including those without a "
                "report: 5.94). Published: Gemein et al. 2024 trained on Temple normal EEGs and report 6.60 (normal) "
                "and 12.85 (abnormal) years; the other published models were trained and tested inside their cohort. Marked "
                "cells: ours better or within 0.1 year. Dortmund: Hajhassani et al. 2026 (arXiv 2609.31195, full paper) "
