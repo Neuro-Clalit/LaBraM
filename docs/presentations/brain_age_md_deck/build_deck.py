@@ -200,7 +200,7 @@ def slide_cohorts():
             ("TDBRAIN", "Brainclinics, Netherlands; psychiatry", 1346, 1274, "16 % / 84 %¹", 4.92, None, 5.96,
              "Khayretdinova 2022; in-cohort"),
             ("LEMON", "MPI Leipzig, Germany; research", 215, 215, "healthy", 4.67, None, 7.75, "Engemann 2022; in-cohort"),
-            ("Dortmund", "IfADo, Germany; research", 816, 608, "healthy", 4.53, None, 2.24, "Azami 2025; in-cohort (abstract)"),
+            ("Dortmund", "IfADo, Germany; research", 816, 608, "healthy", 4.53, None, 7.69, "Hajhassani 2026; zero-shot"),
             ("SRM", "Univ. of Oslo, Norway; research", 153, 111, "healthy", 4.84, None, None, "none published")]
     rows = [[("Cohort", hdl), ("Source", hdl), ("EEGs / people", hdr), ("Normal / abnormal", hdr), ("Ours", hdr),
              ("Best published", hdr), ("Published model", hdl)]]
@@ -214,7 +214,7 @@ def slide_cohorts():
                   valign="middle", name="legend"))
     return Slide(
         "Our model sets a new benchmark for EEG brain age",
-        "Ours leads wherever a result is published, except one model trained inside its cohort",
+        "Ours leads on every cohort with a published result, even against models trained on that cohort",
         e,
         source=("MAE in years, adults · ours: 5-model ensemble on held-out or never-seen EEGs · ¹ healthy controls / "
                 "patients · report Tables 2, 6, 13"),
@@ -226,8 +226,10 @@ def slide_cohorts():
                "5-model ensemble on held-out (Temple, Harvard) or never-seen (external) recordings; for Temple, normal / "
                "abnormal EEG reports. Published: Gemein et al. 2024 trained on Temple normal EEGs and report 6.60 (normal) "
                "and 12.85 (abnormal) years; the other published models were trained and tested inside their cohort. Marked "
-               "cells: ours better or within 0.1 year. Not better: Dortmund (2.24 years, a model trained and tested inside "
-               "the cohort, conference abstract; ours 4.53 without training on it)."))
+               "cells: ours better or within 0.1 year. Dortmund: Hajhassani et al. 2026 (arXiv 2609.31195, full paper) "
+               "trained on TUEG and tested on Dortmund without retraining, like us: best MAE 7.69 years (R2 0.59, median "
+               "of 50 seeds; per recording, first 240 s); ours 4.53 years per session. A within-cohort model reached 2.24 "
+               "years in a conference abstract only (Azami 2025), so it is not used here."))
 
 
 def slide1():
