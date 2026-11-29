@@ -131,7 +131,7 @@ def slide0():
     cards = [("1", "THE PROBLEM", "Brain age from routine EEG",
               "Estimate a person's brain age from a standard clinical EEG."),
              ("2", "OUR APPROACH", "Hybrid AI",
-              "A large public EEG foundation model fused with mathematically designed signal features."),
+              "A large public EEG foundation model fused with mathematically designed EEG features."),
              ("3", "OUR RESULT", "A new benchmark",
               "17–42 % lower error than the best published models."),
              ("4", "NEXT STEP", "A wavelet foundation model",
