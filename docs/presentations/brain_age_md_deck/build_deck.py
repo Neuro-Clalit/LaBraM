@@ -194,35 +194,37 @@ def slide_cohorts():
         return (" / ".join(f"{half_up(v):.1f}" for v in pb), num)
 
     #        cohort,    source,                                   EEGs,  people, normal / abnormal,           test,          CV,            published,      who
-    data = [("Temple", "Temple Univ. Hospital, USA; clinical", 31312, 13978, "39 % / 53 %", (4.52, 7.50), (6.68, 7.88), (6.60, 12.85),
+    data = [("Temple", "Temple Univ. Hospital, USA; clinical", 31312, 13978, (12263, 16591), (4.52, 7.50), (6.68, 7.88), (6.60, 12.85),
              "Gemein 2024; trained on Temple"),
-            ("Harvard", "4 Boston hospitals (HEEDB); clinical", 71805, 57678, "20 % / 31 %", (5.69, 6.49), 6.17, None, "none published"),
-            ("TDBRAIN", "Brainclinics, Netherlands; psychiatry", 1346, 1274, "16 % / 84 %¹", 4.92, None, 5.96,
+            ("Harvard", "4 Boston hospitals (HEEDB); clinical", 71805, 57678, (14462, 21986), (5.69, 6.49), 6.17, None, "none published"),
+            ("TDBRAIN", "Brainclinics, Netherlands; psychiatry", 1357, 1299, (179, 1178, "¹"), 4.92, None, 5.96,
              "Khayretdinova 2022; in-cohort"),
-            ("LEMON", "MPI Leipzig, Germany; research", 215, 215, "healthy", 4.67, None, 7.75, "Engemann 2022; in-cohort"),
-            ("Dortmund", "IfADo, Germany; research", 816, 608, "healthy", 4.53, None, 7.69, "Hajhassani 2026; zero-shot"),
-            ("SRM", "Univ. of Oslo, Norway; research", 153, 111, "healthy", 4.84, None, None, "none published")]
+            ("LEMON", "MPI Leipzig, Germany; research", 215, 215, "healthy control", 4.67, None, 7.75, "Engemann 2022; in-cohort"),
+            ("Dortmund", "IfADo, Germany; research", 816, 608, "healthy control", 4.53, None, 7.69, "Hajhassani 2026; zero-shot"),
+            ("SRM", "Univ. of Oslo, Norway; research", 153, 111, "healthy control", 4.84, None, None, "none published")]
     rows = [[("Cohort", hdl), ("Source", hdl), ("EEGs / people", hdr), ("Normal / abnormal", hdr), ("Ours", hdr),
              ("Best published", hdr), ("Published model", hdl)]]
     for c, src, n_eeg, n_ppl, na_share, test, cv, pub, who in data:
-        rows.append([(c, name), (src, txt), (f"{k(n_eeg)} / {k(n_ppl)}", num), (na_share, dict(txt, align="center")),
+        if isinstance(na_share, tuple):                # normal / abnormal recordings, K format
+            na_share = f"{k(na_share[0])} / {k(na_share[1])}" + (na_share[2] if len(na_share) > 2 else "")
+        rows.append([(c, name), (src, txt), (f"{k(n_eeg)} / {k(n_ppl)}", num), (na_share, num),
                      cell(test, pub), pubc(pub), (who, mut)])
     e = [Table(0.6, 1.85, [1.3, 3.0, 1.4, 1.6, 1.05, 1.25, 2.5], [0.62] + [0.55] * 6, rows, name="cohort table")]
     e.append(Box(0.6, 5.97, 0.32, 0.22, MARK, line=LINE, name="legend swatch"))
-    e.append(Text(1.02, 5.92, 11.6, 0.32, [P("ours better than the best published result, or within 0.1 y.  Temple, Harvard: normal / abnormal EEG.  "
-                                           "Shares: EEG reports (rest: no report).  NA: not available.", 11, False, MUTED)],
+    e.append(Text(1.02, 5.92, 11.6, 0.32, [P("ours better than the best published result, or within 0.1 y.  Temple, Harvard: normal / abnormal EEG reports (rest: no report).  "
+                                           "NA: not available.", 11, False, MUTED)],
                   valign="middle", name="legend"))
     return Slide(
         "Our model sets a new benchmark for EEG brain age",
         "Ours leads on every cohort with a published result, even against models trained on that cohort",
         e,
-        source=("MAE in years, adults · ours: 5-model ensemble on held-out or never-seen EEGs · ¹ healthy controls / "
+        source=("MAE in years, adults · ours: 5-model ensemble on held-out or never-seen EEGs · ¹ healthy control / "
                 "patients · report Tables 2, 6, 13"),
         notes=("Full sizes are the whole cohorts, not only the test part. Temple: 31,312 recordings of 13,978 patients "
-               "(TUEG + TUAB), 39 % normal and 53 % abnormal EEG reports. Harvard: 71,805 routine recordings of 57,678 "
-               "patients from four Boston hospitals, 20 % normal, 31 % abnormal, 49 % without a report. TDBRAIN: 1,346 "
-               "sessions of 1,274 people, ages 5 to 88; we score the 1,113 adult sessions (179 healthy controls, 934 "
-               "patients). LEMON: 215 EEGs; Dortmund: 816 sessions of 608 people; SRM: 153 EEGs of 111 people. Ours: the "
+               "(TUEG + TUAB), 12,263 with a normal and 16,591 with an abnormal EEG report. Harvard: 71,805 routine "
+               "recordings of 57,678 patients from four Boston hospitals, 14,462 normal, 21,986 abnormal, the rest without "
+               "a report. TDBRAIN release 3.1: 1,357 sessions of 1,299 people, ages 5 to 88, 179 healthy-control and 1,178 "
+               "patient sessions; we score the 1,113 adult sessions (179 healthy controls, 934 patients). LEMON: 215 EEGs; Dortmund: 816 sessions of 608 people; SRM: 153 EEGs of 111 people. Ours: the "
                "5-model ensemble on held-out (Temple, Harvard) or never-seen (external) recordings; for Temple and Harvard, "
                "normal / abnormal EEG reports (Harvard: 5.69 / 6.49 years; all 7,338 recordings including those without a "
                "report: 5.94). Published: Gemein et al. 2024 trained on Temple normal EEGs and report 6.60 (normal) "
