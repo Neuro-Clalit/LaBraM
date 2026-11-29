@@ -237,7 +237,7 @@ E1020 = {"Fp1": (-0.31, 0.95), "Fp2": (0.31, 0.95), "F7": (-0.81, 0.59), "F3": (
 
 
 # Proposal slide layout (slide inches): three columns, a top row and a bottom row, U-shaped flow
-PROP = dict(x0=0.6, y0=1.72, cw=3.25, gap=1.19, top_h=2.02, cap_h=0.32, bot_y=4.56, bot_h=1.58)
+PROP = dict(x0=0.6, y0=1.8, cw=2.1, gap=0.72, top_h=1.62, cap_h=0.3, bot_y=4.2, bot_h=1.42)
 
 
 def make_proposal_graphic(outdir, L=PROP):
@@ -284,14 +284,14 @@ def make_proposal_graphic(outdir, L=PROP):
     bot_mid = bot_top + L["bot_h"] / 2
 
     def arrow(p0, p1):
-        over.add_patch(FancyArrowPatch(p0, p1, arrowstyle="-|>", mutation_scale=18, lw=2.0, color="#2F6FA8"))
+        over.add_patch(FancyArrowPatch(p0, p1, arrowstyle="-|>", mutation_scale=15, lw=1.8, color="#2F6FA8"))
 
-    arrow((col[0] + L["cw"] + 0.15, top_mid), (col[1] - 0.15, top_mid))
-    arrow((col[1] + L["cw"] + 0.15, top_mid), (col[2] - 0.15, top_mid))
+    arrow((col[0] + L["cw"] + 0.1, top_mid), (col[1] - 0.1, top_mid))
+    arrow((col[1] + L["cw"] + 0.1, top_mid), (col[2] - 0.1, top_mid))
     xd = col[2] + L["cw"] / 2
     arrow((xd, L["top_h"] + L["cap_h"] + 0.06), (xd, bot_top - 0.06))
-    arrow((col[2] - 0.15, bot_mid), (col[1] + L["cw"] + 0.15, bot_mid))
-    arrow((col[1] - 0.15, bot_mid), (col[0] + L["cw"] + 0.15, bot_mid))
+    arrow((col[2] - 0.1, bot_mid), (col[1] + L["cw"] + 0.1, bot_mid))
+    arrow((col[1] - 0.1, bot_mid), (col[0] + L["cw"] + 0.1, bot_mid))
 
     def panel(k, l, t, w, h):                                      # axes in inches from the top-left
         return fig.add_axes([(col[k] + l) / Wd, 1 - (t + h) / Hd, w / Wd, h / Hd])
@@ -362,25 +362,25 @@ def make_proposal_graphic(outdir, L=PROP):
         strong = r >= n_edges - n_strong
         ax.plot(p[[a, b], 0], p[[a, b], 1], color=coral if strong else "#2B3A4A", lw=1.0 if strong else 0.55,
                 alpha=0.95 if strong else 0.75, zorder=2, solid_capstyle="round")
-    ax.scatter(p[:, 0], p[:, 1], s=40, color="#1F4E9A", edgecolor="#13294B", linewidth=0.5, zorder=3)
-    ax.scatter(p[:, 0] - 0.03, p[:, 1] + 0.035, s=6, color="#9DB8E6", linewidth=0, zorder=4)
+    ax.scatter(p[:, 0], p[:, 1], s=26, color="#1F4E9A", edgecolor="#13294B", linewidth=0.5, zorder=3)
+    ax.scatter(p[:, 0] - 0.03, p[:, 1] + 0.035, s=4, color="#9DB8E6", linewidth=0, zorder=4)
 
     # 4. feature matrix (bottom middle): time windows x features, with labelled brackets
     ax = panel(1, 0.38, bot_top + 0.22, L["cw"] - 0.5, L["bot_h"] - 0.3)
-    ax.set_xlim(0, 8)
-    ax.set_ylim(7, 0)
+    ax.set_xlim(0, 6)
+    ax.set_ylim(6, 0)
     ax.axis("off")
-    feats = ["λ1", "λ2", "λ3", "α-GFT", "MST", "flow", "eff.", "…"]
+    feats = ["λ1", "λ2", "λ3", "MST", "flow", "…"]
     for j, f in enumerate(feats):
         ax.text(j + 0.5, 0.45, f, ha="center", va="center", fontsize=4.6, color=navy, fontweight="bold")
-    for i in range(6):
+    for i in range(5):
         ax.text(-0.08, i + 1.5, f"w{i + 1}", ha="right", va="center", fontsize=4.3, color=slate)
-        for j in range(8):
-            val = "…" if j == 7 else f"{rng.random():.2f}"
+        for j in range(6):
+            val = "…" if j == 5 else f"{rng.random():.2f}"
             ax.text(j + 0.5, i + 1.5, val, ha="center", va="center", fontsize=4.3, color="#33404D")
-    for yy in np.arange(1, 8):
-        ax.plot([0, 8], [yy, yy], color="#D5DEE5", lw=0.4)
-    ax.plot([0, 8], [1, 1], color=slate, lw=0.6)
+    for yy in np.arange(1, 7):
+        ax.plot([0, 6], [yy, yy], color="#D5DEE5", lw=0.4)
+    ax.plot([0, 6], [1, 1], color=slate, lw=0.6)
     bx = col[1] + 0.38
     over.plot([bx, bx + L["cw"] - 0.5], [bot_top + 0.12] * 2, color=coral, lw=0.9)
     for xx in (bx, bx + L["cw"] - 0.5):
@@ -388,7 +388,7 @@ def make_proposal_graphic(outdir, L=PROP):
     over.text(bx + (L["cw"] - 0.5) / 2, bot_top + 0.07, "features", ha="center", va="bottom", fontsize=6.5,
               color=coral)
     lx = col[1] + 0.12
-    yb0, yb1 = bot_top + 0.22 + (L["bot_h"] - 0.3) / 7, bot_top + L["bot_h"] - 0.08
+    yb0, yb1 = bot_top + 0.22 + (L["bot_h"] - 0.3) / 6, bot_top + L["bot_h"] - 0.08
     over.plot([lx, lx], [yb0, yb1], color=teal, lw=0.9)
     for yy in (yb0, yb1):
         over.plot([lx, lx + 0.06], [yy, yy], color=teal, lw=0.9)
@@ -736,28 +736,46 @@ def slide5():
     e = [Image(L["x0"], L["y0"], 3 * cw + 2 * L["gap"], by + bh + ch - L["y0"], img, name="proposal pipeline")]
     # bottom right: the graph-derived features (outlined box, as in the reference figure)
     e.append(Box(xs[2], by, cw, bh, WHITE, line=NAVY, name="features box"))
-    e.append(Text(xs[2] + 0.15, by + 0.1, cw - 0.3, bh - 0.2, [
-        P("Graph spectrum per frequency band", 13, False, INK, align="center", space_after=7),
-        P("Distances, minimum spanning tree", 13, False, INK, align="center", space_after=7),
-        P("Flow between brain regions", 13, False, INK, align="center")], valign="middle", name="features"))
+    e.append(Text(xs[2] + 0.1, by + 0.08, cw - 0.2, bh - 0.16, [
+        P("Graph spectrum per band", 11, False, INK, align="center", space_after=6),
+        P("Distances, spanning tree", 11, False, INK, align="center", space_after=6),
+        P("Flow between regions", 11, False, INK, align="center")], valign="middle", name="features"))
     # bottom left: the foundation model and what it delivers
     e.append(Box(xs[0], by, cw, bh, NAVY, radius=0.12, name="model card"))
-    e.append(Text(xs[0] + 0.2, by + 0.1, cw - 0.4, bh - 0.2, [
-        P("Foundation model", 17, True, WHITE, align="center", space_after=8),
-        P("brain age · abnormal EEG ·", 13, False, PALE, align="center"),
-        P("diagnosis support", 13, False, PALE, align="center")], valign="middle", name="model outputs"))
+    e.append(Text(xs[0] + 0.12, by + 0.08, cw - 0.24, bh - 0.16, [
+        P("Foundation model", 15, True, WHITE, align="center", space_after=6),
+        P("brain age · abnormal EEG ·", 11, False, PALE, align="center"),
+        P("diagnosis support", 11, False, PALE, align="center")], valign="middle", name="model outputs"))
     caps = [(xs[0], L["y0"] + L["top_h"], "Routine EEG"), (xs[1], L["y0"] + L["top_h"], "Synchronization matrix"),
             (xs[2], L["y0"] + L["top_h"], "Brain network (graph)"), (xs[0], by + bh, "Clinically oriented model"),
             (xs[1], by + bh, "Feature matrix"), (xs[2], by + bh, "Spectral-graph-derived features")]
-    for x, y, cap in caps:
-        e.append(Text(x - 0.2, y + 0.02, cw + 0.4, ch, [P(cap, 14, True, NAVY, align="center")], valign="middle",
-                      name="step caption"))
+    for x, y, cap in caps:                                         # bottom captions may take two lines
+        e.append(Text(x - 0.3, y + 0.03, cw + 0.6, ch if y < by else 0.45, [P(cap, 12, True, NAVY, align="center")],
+                      valign="top", name="step caption"))
+    # right: why a new generation, and what we expect from it
+    e.append(Box(8.75, L["y0"], 3.98, 4.77, NAVY, radius=0.12, name="motivation card"))
+    item = dict(size=14, bold=False, color=WHITE, space_after=9)
+    e.append(Text(9.05, L["y0"] + 0.18, 3.45, 4.41, [
+        P("WHY A NEW GENERATION", 12, True, ICE, space_after=8),
+        P("Today's EEG models borrow the language-model recipe: tokens and masking.", **item),
+        P("Scaling them buys little: ×12 size, ×24 data, +1.5 to 3 points.", **item),
+        P("EEG is a network of oscillating brain regions, not a sentence.", **dict(item, space_after=16)),
+        P("WHAT WE EXPECT", 12, True, ICE, space_after=8),
+        P("Brain rhythms and networks built into the input.", **item),
+        P("Same accuracy with less data and smaller models.", **item),
+        P("Features clinicians can read: bands, regions, connectivity.", **dict(item, space_after=0))],
+        valign="middle", name="motivation"))
     return Slide(
         "Our proposal: read the EEG as a brain network",
         "A foundation model built on spectral-graph-derived EEG features",
         e,
         source="Illustration on synthetic signals; layout after published graph-derived EEG feature pipelines",
-        notes=("Our proposal, in development (no results yet). Pipeline, following the published graph-derived EEG "
+        notes=("Our proposal, in development (no results yet). Motivation (right card): today's EEG foundation "
+               "models borrow the language-model recipe (tokens, masking, prediction); scaling them buys little (REVE "
+               "has 12 times our parameters and 24 times our pretraining data for 1.5 to 3 points of balanced accuracy, "
+               "and the large version of our model, 8 times the parameters on the same data, gains 0.9 points on TUAB); "
+               "the EEG is a network of oscillating brain regions, a structure the input should carry. Expected, to be "
+               "tested: the same accuracy with less data and smaller models, and features clinicians can read. Pipeline, following the published graph-derived EEG "
                "feature pipelines (e.g. Zhu et al., Computers in Biology and Medicine 2023, 153:106498): (1) the routine "
                "clinical EEG, 19 electrodes of the 10-20 system, in 10-second windows; (2) for every window and frequency "
                "band, a synchronization (connectivity) matrix: how strongly each pair of electrodes oscillates together "
