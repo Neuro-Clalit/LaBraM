@@ -505,7 +505,7 @@ def slide4():
     rows = [[("", hdr), ("Ours", hdr), ("CBraMod", hdr), ("REVE", hdr)],
             [("SIZE", grp), ("", grp), ("", grp), ("", grp)],
             [("Parameters", lab), ("5.8 M", ours), ("12.5 M", num), ("69.3 M", num)],
-            [("Pretraining data", lab), ("≈ 2,500 h", ours), ("> 9,000 h", num), ("> 60,000 h", num)],
+            [("Training duration", lab), ("≈ 2,500 h", ours), ("> 9,000 h", num), ("> 60,000 h", num)],
             # verified against each paper: LaBraM abstract; CBraMod Section 3.1 (TUEG, 14,987 subjects); REVE abstract
             [("Training source", lab), ("≈ 20 datasets", dict(ours, size=11)), ("TUEG: 15.0K people", dict(num, size=11)),
              ("92 datasets: 25.0K people", dict(num, size=11))],
@@ -534,7 +534,7 @@ def slide4():
         "Bigger EEG foundation models buy little",
         "12× the parameters bring only marginal gains",
         e,
-        source=("Pretraining: as published by each model · brain age: one model each, same data and test patients · tasks: "
+        source=("Training: as published by each model · brain age: one model each, same data and test patients · tasks: "
                 "balanced accuracy from the CBraMod and REVE papers · bold: best"),
         notes=("Table 1.1 (first rows: model size and pretraining data) and Table 1.2 of the encoder comparison. Pretraining data, as "
                "published: ours (LaBraM, ICLR 2024) about 2,500 hours (2,534.78) from about 20 datasets; CBraMod (ICLR 2025, "
