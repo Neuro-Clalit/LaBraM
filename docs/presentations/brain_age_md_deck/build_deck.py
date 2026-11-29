@@ -201,38 +201,33 @@ def slide_cohorts():
              "Khayretdinova 2022; in-cohort"),
             ("LEMON", "MPI Leipzig, Germany; research", 215, 215, "healthy", 4.67, None, 7.75, "Engemann 2022; in-cohort"),
             ("Dortmund", "IfADo, Germany; research", 816, 608, "healthy", 4.53, None, 2.24, "Azami 2025; in-cohort (abstract)"),
-            ("SRM", "Univ. of Oslo, Norway; research", 153, 111, "healthy", 4.84, None, None, "none published"),
-            ("CHBP", "Cuban Neuroscience Center; population", 250, 282, "healthy", 7.95, None, 6.48, "Engemann 2022; in-cohort")]
-    rows = [[("Cohort", hdl), ("Source", hdl), ("EEGs / people", hdr), ("Normal / abnormal", hdr), ("Ours: test MAE", hdr),
-             ("Ours: CV MAE", hdr), ("Best published", hdr), ("Published model", hdl)]]
+            ("SRM", "Univ. of Oslo, Norway; research", 153, 111, "healthy", 4.84, None, None, "none published")]
+    rows = [[("Cohort", hdl), ("Source", hdl), ("EEGs / people", hdr), ("Normal / abnormal", hdr), ("Ours", hdr),
+             ("Best published", hdr), ("Published model", hdl)]]
     for c, src, n_eeg, n_ppl, na_share, test, cv, pub, who in data:
         rows.append([(c, name), (src, txt), (f"{k(n_eeg)} / {k(n_ppl)}", num), (na_share, dict(txt, align="center")),
-                     cell(test, pub), cell(cv, pub), pubc(pub), (who, mut)])
-    e = [Table(0.6, 1.85, [1.15, 2.6, 1.3, 1.45, 1.15, 1.1, 1.1, 2.25], [0.62] + [0.5] * 7, rows, name="cohort table")]
-    e.append(Box(0.6, 6.12, 0.32, 0.22, MARK, line=LINE, name="legend swatch"))
-    e.append(Text(1.02, 6.07, 11.6, 0.32, [P("ours better than the best published result, or within 0.1 y.  Temple: normal / abnormal EEG.  "
+                     cell(test, pub), pubc(pub), (who, mut)])
+    e = [Table(0.6, 1.85, [1.3, 3.0, 1.4, 1.6, 1.05, 1.25, 2.5], [0.62] + [0.55] * 6, rows, name="cohort table")]
+    e.append(Box(0.6, 5.97, 0.32, 0.22, MARK, line=LINE, name="legend swatch"))
+    e.append(Text(1.02, 5.92, 11.6, 0.32, [P("ours better than the best published result, or within 0.1 y.  Temple: normal / abnormal EEG.  "
                                            "Shares: EEG reports (rest: no report).  NA: not available.", 11, False, MUTED)],
                   valign="middle", name="legend"))
     return Slide(
         "Our model sets a new benchmark for EEG brain age",
-        "Ours leads wherever a result is published, except two models trained inside their cohort",
+        "Ours leads wherever a result is published, except one model trained inside its cohort",
         e,
-        source=("MAE in years, adults · test: held-out or never-seen EEGs, 5-model ensemble · CV: 5-fold validation · "
-                "¹ healthy controls / patients · report Tables 2, 6, 13"),
+        source=("MAE in years, adults · ours: 5-model ensemble on held-out or never-seen EEGs · ¹ healthy controls / "
+                "patients · report Tables 2, 6, 13"),
         notes=("Full sizes are the whole cohorts, not only the test part. Temple: 31,312 recordings of 13,978 patients "
                "(TUEG + TUAB), 39 % normal and 53 % abnormal EEG reports. Harvard: 71,805 routine recordings of 57,678 "
                "patients from four Boston hospitals, 20 % normal, 31 % abnormal, 49 % without a report. TDBRAIN: 1,346 "
                "sessions of 1,274 people, ages 5 to 88; we score the 1,113 adult sessions (179 healthy controls, 934 "
-               "patients). LEMON: 215 EEGs; Dortmund: 816 sessions of 608 people; SRM: 153 EEGs of 111 people; CHBP: 282 "
-               "people, 250 with an EEG. Test MAE: our 5-model ensemble on held-out (Temple, Harvard) or never-seen "
-               "(external) recordings. CV MAE: the five fold models, each on its own validation fold (patients it never "
-               "trained on), at the end of training; Temple's validation folds hold all Temple corpora, the test split is "
-               "the TUAB evaluation set, so CV and test differ there. External cohorts have no CV because we never train "
-               "on them. Published: Gemein et al. 2024 trained on Temple normal EEGs and report 6.60 (normal) and 12.85 "
-               "(abnormal) years; the other published models were trained and tested inside their cohort. Marked cells: "
-               "ours better or within 0.1 year. The Temple CV cell (6.7 against 6.6) is marked by that rule, but it sets "
-               "our cross-validation against a published test result. Not better: Dortmund (2.24, conference abstract) "
-               "and CHBP (6.48)."))
+               "patients). LEMON: 215 EEGs; Dortmund: 816 sessions of 608 people; SRM: 153 EEGs of 111 people. Ours: the "
+               "5-model ensemble on held-out (Temple, Harvard) or never-seen (external) recordings; for Temple, normal / "
+               "abnormal EEG reports. Published: Gemein et al. 2024 trained on Temple normal EEGs and report 6.60 (normal) "
+               "and 12.85 (abnormal) years; the other published models were trained and tested inside their cohort. Marked "
+               "cells: ours better or within 0.1 year. Not better: Dortmund (2.24 years, a model trained and tested inside "
+               "the cohort, conference abstract; ours 4.53 without training on it)."))
 
 
 def slide1():
