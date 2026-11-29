@@ -522,6 +522,8 @@ def slide4():
         P("CURRENT STATE", 11, True, "9FC9CB", space_after=6),
         P("Current models copy the LLM recipe.", 14, False, WHITE, space_after=10),
         P("EEG is not text: it is oscillatory and multi-scale.", 14, False, WHITE, space_after=10),
+        # LaBraM paper, Section 3.2 + Table 1: Large 46 M vs Base 5.8 M, same ~2,500 h; TUAB balanced accuracy 0.8226 vs 0.8140
+        P("Large model, same data: ×8 parameters, only +0.9 points.", 14, False, WHITE, space_after=10),
         P("Scaling alone hits a ceiling.", 14, False, WHITE, space_after=10),
         P("No true EEG foundation model yet.", 14, True, WHITE)],
         valign="middle", name="current state"))
@@ -534,8 +536,8 @@ def slide4():
         "Bigger EEG foundation models buy little",
         "12× the parameters bring only marginal gains",
         e,
-        source=("Training: as published by each model · brain age: one model each, same data and test patients · tasks: "
-                "balanced accuracy from the CBraMod and REVE papers · bold: best"),
+        source=("Training: as published by each model · brain age: one model each, same data and test patients · tasks and "
+                "large model: published balanced accuracy · bold: best"),
         notes=("Table 1.1 (first rows: model size and pretraining data) and Table 1.2 of the encoder comparison. Pretraining data, as "
                "published: ours (LaBraM, ICLR 2024) about 2,500 hours (2,534.78) from about 20 datasets; CBraMod (ICLR 2025, "
                "Section 3.1) the TUEG corpus only, 69,652 recordings of 14,987 subjects (27,062 hours raw), of which 1,109,545 "
@@ -546,7 +548,10 @@ def slide4():
                "60,000 hours of pretraining, about 12 times our size and 24 times our data. On brain age, trained the same "
                "way on the same patients, REVE is 0.25 years better on the test split and CBraMod 0.7 years worse. On the "
                "authors' own benchmarks the larger models gain 1.5 to 3 points of balanced accuracy on abnormal-EEG "
-               "detection, sleep staging and motor imagery. Our reading: the language-model recipe (tokens, masking, "
+               "detection, sleep staging and motor imagery. The same holds with the data held fixed: the large version of our model "
+               "(LaBraM-Large, 46 M parameters, about 8 times ours), pre-trained on the same 2,500 hours, reaches 0.8226 balanced "
+               "accuracy on TUAB against 0.8140 for ours, +0.9 points; the huge version (369 M, 64 times) 0.8258, +1.2 points "
+               "(LaBraM paper, Table 1). Our reading: the language-model recipe (tokens, masking, "
                "prediction) saturates on EEG. Our hypothesis is that EEG needs a mathematically richer representation; "
                "our proposal is a foundation model built on spectral-graph-derived EEG features. Note: independent benchmarks "
                "(EEG-FM-Bench, OmniEEG-Bench) do not confirm a uniform win of the larger models either."))
