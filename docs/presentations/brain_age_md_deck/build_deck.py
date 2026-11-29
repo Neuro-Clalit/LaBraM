@@ -308,52 +308,72 @@ def slide2():
 
 
 def slide3():
+    """Self-confidence from attention: (1) time-window selection inside a recording (report Figure 8(b)),
+    (2) rejection of low-quality recordings with a threshold fixed on validation (report Table 43)."""
     img = os.path.join(HERE, "fig8b_clean.png")
-    iw = 12.1
+    lx, lw = 0.6, 7.85
     from PIL import Image as PILImage
     with PILImage.open(img) as im:
-        ih = iw * im.size[1] / im.size[0]
-    e = [Image(0.6, 1.72, iw, ih, img, name="EEG with attention")]
-    ly = 1.72 + ih + 0.1
-    for k, (col, lab) in enumerate([("D9534F", "down-weighted (w < 1)"), ("FFF3B0", "average (w ≈ 1)"),
-                                    ("A6D96A", "trusted more (w > 1)")]):
-        x = 0.6 + k * 3.1
-        e.append(Box(x, ly + 0.04, 0.32, 0.22, col, line=LINE, name="legend swatch"))
-        e.append(Text(x + 0.42, ly, 2.6, 0.3, [P(lab, 11, False, MUTED)], valign="middle", name="legend label"))
-    e.append(Text(9.35, ly, 3.35, 0.3, [P("labels: window age · weight w", 11, False, MUTED, align="right")],
-                  valign="middle", name="legend note"))
-    steps = [("1", "An age per window", "Each 10-s window gets its own estimate."),
-             ("2", "A confidence per window", "Clean EEG: w 1.15. Artifact: w 0.25."),
-             ("3", "A weighted verdict", "62.6 y for a person aged 60–65.")]
-    cy, ch, cw, gap = 5.36, 1.24, 2.85, 0.233
-    for k, (num, head, body) in enumerate(steps):
-        x = 0.6 + k * (cw + gap)
-        e.append(Box(x, cy, cw, ch, CARD, radius=0.12, name="step card"))
-        e.append(Box(x + 0.18, cy + 0.18, 0.42, 0.42, TEAL, radius=0.21, name="step badge"))
-        e.append(Text(x + 0.18, cy + 0.18, 0.42, 0.42, [P(num, 14, True, WHITE, align="center")], valign="middle",
-                      name="step number"))
-        e.append(Text(x + 0.72, cy + 0.15, cw - 0.85, 0.5, [P(head, 13, True, INK)], valign="middle", name="step title"))
-        e.append(Text(x + 0.18, cy + 0.68, cw - 0.32, 0.55, [P(body, 11, False, INK)], name="step text"))
-    x = 0.6 + 3 * (cw + gap)
-    e.append(Box(x, cy, cw, ch, NAVY, radius=0.12, name="stat card"))
-    e.append(Text(x + 0.2, cy + 0.1, cw - 0.4, 0.55, [P("0.7 y", 28, True, WHITE)], name="stat value"))
-    e.append(Text(x + 0.2, cy + 0.66, cw - 0.4, 0.5,
-                  [P("less error than a plain average (Harvard)", 11, False, "DCE6EE")],
-                  name="stat label"))
-    return Slide(
-        "The model decides which seconds of EEG to trust",
-        "Each 10-second window gets an age and a confidence; artifacts count less",
-        e,
-        source="One LEMON recording (open data), 8 of 19 channels · colour = attention weight · report Figure 8(b), Table 17",
-        notes=("Figure 8(b) of the report. The model reads the recording as a sequence of 10-second windows. For each window "
-               "it produces an age estimate and, through attention pooling, a weight: how much this window should count. "
-               "The weights are learned from the age labels alone; nobody told the model what an artifact is. In this "
-               "healthy person aged 60 to 65 the clean windows predict 60 to 66 years with weights near or above 1, while "
-               "the two windows with a large movement artifact (490 to 510 s) predict 53 years and get weights 0.58 and 0.25. "
-               "The recording's age is the weighted average: 62.6 years. Over the 7,338 Harvard test recordings, this "
-               "weighting lowers the error by 0.7 years compared with a plain average of the windows (0.4 y on LEMON); "
-               "on short, clean research recordings it adds little, because there is little to down-weight."))
+        ih = lw * im.size[1] / im.size[0]
 
+    def header(x, num, label):
+        out = [Box(x, 1.74, 0.36, 0.36, TEAL, radius=0.18, name="section badge"),
+               Text(x, 1.74, 0.36, 0.36, [P(num, 13, True, WHITE, align="center")], valign="middle", name="section number"),
+               Text(x + 0.48, 1.74, 3.6, 0.36, [P(label, 12, True, TEAL)], valign="middle", name="section label")]
+        return out
+
+    # (1) time-window selection
+    e = header(lx, "1", "TIME-WINDOW SELECTION")
+    e.append(Image(lx, 2.2, lw, ih, img, name="EEG with attention"))
+    ly = 2.2 + ih + 0.08
+    for k, (col, lab) in enumerate([("D9534F", "down-weighted"), ("FFF3B0", "average"), ("A6D96A", "trusted more")]):
+        x = lx + k * 1.9
+        e.append(Box(x, ly + 0.05, 0.3, 0.2, col, line=LINE, name="legend swatch"))
+        e.append(Text(x + 0.38, ly, 1.45, 0.3, [P(lab, 10, False, MUTED)], valign="middle", name="legend label"))
+    e.append(Text(lx + 5.6, ly, lw - 5.6, 0.3, [P("labels: age · weight w", 10, False, MUTED, align="right")],
+                  valign="middle", name="legend note"))
+    steps = [("Age per window", "Each 10-s time window gets its own age estimate."),
+             ("Weight per window", "Clean EEG: w 1.15. Movement artifact: w 0.25."),
+             ("Weighted verdict", "62.6 y for a person aged 60–65; 0.7 y less error than a plain average.")]
+    cy, ch, gap = 5.12, 1.4, 0.2
+    cw = (lw - 2 * gap) / 3
+    for k, (head, body) in enumerate(steps):
+        x = lx + k * (cw + gap)
+        e.append(Box(x, cy, cw, ch, CARD, radius=0.12, name="step card"))
+        e.append(Text(x + 0.18, cy + 0.15, cw - 0.36, 0.5, [P(head, 13, True, INK)], name="step title"))
+        e.append(Text(x + 0.18, cy + 0.62, cw - 0.36, 0.7, [P(body, 11, False, INK)], name="step text"))
+
+    # (2) low-quality recording rejection: validation-fixed threshold, P4 ensemble, first 5 minutes
+    rx, rw = 8.85, 3.88
+    e += header(rx, "2", "LOW-QUALITY RECORDING REJECTION")
+    cats = ["Harvard (81 %)", "Temple (83 %)", "TDBRAIN (91 %)", "LEMON (87 %)"]
+    e.append(Bars(rx, 2.2, rw, 2.75, cats, [("All EEGs", [5.94, 5.87, 4.92, 4.80], GREYBAR),
+                                            ("Confident EEGs", [5.29, 5.53, 4.71, 4.10], TEAL)],
+                  xmax=8, ticks=[0, 2, 4, 6, 8], axis_title="MAE in years (share kept)", label_w=1.45,
+                  cat_size=11, val_size=11, name="rejection chart"))
+    e.append(Box(rx, 5.1, rw, 1.42, NAVY, radius=0.12, name="stat card"))
+    e.append(Text(rx + 0.22, 5.2, rw - 0.44, 0.58, [P("−11 %", 28, True, WHITE)], name="stat value"))
+    e.append(Text(rx + 0.22, 5.8, rw - 0.44, 0.62,
+                  [P("Harvard error once the 19 % least-confident EEGs are set aside", 11, False, PALE)], name="stat label"))
+    return Slide(
+        "Self-confidence: time-window selection and record rejection",
+        "Transformer attention weights every 10-second time window and flags low-quality recordings",
+        e,
+        source=("LEMON EEG (open data), 8 of 19 channels · rejection: confidence score, threshold fixed on validation, first "
+                "5 min · report Fig. 8(b), Tables 17, 43"),
+        notes=("Two uses of the same self-confidence. (1) Time-window selection, report Figure 8(b): the model reads a "
+               "recording as 10-second time windows; each window gets an age estimate and, through transformer attention "
+               "pooling, a weight w (1 = average share). The weights are learned from the age labels alone; nobody told the "
+               "model what an artifact is. In this healthy person aged 60 to 65, clean windows predict 60 to 66 years with "
+               "weights near or above 1, the two windows with a movement artifact (490 to 510 s) predict 53 years and get "
+               "weights 0.58 and 0.25; the weighted age is 62.6. Over 7,338 Harvard test recordings the weighting lowers "
+               "the error by 0.7 years against a plain average (0.4 on LEMON). (2) Low-quality recording rejection, report "
+               "Table 43: a confidence score computed from the attention pattern (how much the window ages disagree, how "
+               "concentrated the attention is) predicts each recording's error; recordings above a threshold fixed once "
+               "on validation patients are set aside, never tuned on the test cohorts. Harvard: 5.94 to 5.29 years with "
+               "81 % kept (-11 %); Temple 5.87 to 5.53 (83 %); TDBRAIN 4.92 to 4.71 (91 %); LEMON 4.80 to 4.10 (87 %). "
+               "Same protocol for every cohort (first 5 minutes). Caveat: on CHBP, a different recording device, the score "
+               "keeps 80 % but does not flag the device shift."))
 
 def slide4():
     hdr = {"bold": True, "color": WHITE, "fill": NAVY, "size": 13, "align": "center"}
