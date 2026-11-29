@@ -207,19 +207,22 @@ def make_overview_icons(outdir, w=2.36, h=0.8):
     fig.savefig(paths["result"], transparent=True)
     plt.close(fig)
 
-    # 4. next step: a time-frequency (spectral) map of the EEG
+    # 4. next step: spectral-graph-derived features - an electrode graph and its spectrum
     fig, ax = canvas()
-    from matplotlib.colors import LinearSegmentedColormap
-    cmap = LinearSegmentedColormap.from_list("spec", ["#1F3B66", "#2E6E8E", "#4FB3B5", "#DCE6EE"])
-    tt, ff = np.meshgrid(np.linspace(0, 1, 120), np.linspace(0, 1, 40))
-    alpha = np.exp(-((ff - 0.32) / 0.07) ** 2) * (0.6 + 0.4 * np.sin(2 * np.pi * 3 * tt) ** 2)
-    beta = 0.35 * np.exp(-((ff - 0.62) / 0.06) ** 2) * (0.5 + 0.5 * np.cos(2 * np.pi * 5 * tt + 1) ** 2)
-    pink = 0.5 * np.exp(-ff / 0.18)
-    z = alpha + beta + pink + 0.06 * rng.random(tt.shape)
-    ax.imshow(z, origin="lower", extent=[0.5, 9.5, 0.25, 2.85], aspect="auto", cmap=cmap, interpolation="bilinear")
-    ax.add_patch(Rectangle((0.5, 0.25), 9.0, 2.6, facecolor="none", edgecolor=pale, lw=0.6))
-    ax.text(0.25, 1.55, "Hz", color=pale, ha="center", va="center", fontsize=6, rotation=90)
-    ax.text(5.0, 0.08, "time", color=pale, ha="center", va="center", fontsize=6)
+    ang = np.linspace(0, 2 * np.pi, 9)[:-1] + np.pi / 8
+    nx, ny = 2.4 + 1.55 * np.cos(ang), 1.5 + 1.15 * np.sin(ang)
+    ax.add_patch(Ellipse((2.4, 1.5), 4.2, 3.0, facecolor="none", edgecolor=grey, lw=0.6))
+    for a in range(8):
+        for b in range(a + 1, 8):
+            wgt = rng.random()
+            if wgt > 0.45:
+                ax.plot([nx[a], nx[b]], [ny[a], ny[b]], color=teal if wgt > 0.8 else grey, lw=0.4 + 0.9 * wgt)
+    for xx, yy in zip(nx, ny):
+        circle(ax, xx, yy, 0.09, facecolor=ice, edgecolor="none")
+    arrow(ax, 4.9, 1.5, 6.0, 1.5)
+    for k, hb in enumerate([2.2, 1.6, 1.25, 0.95, 0.75, 0.6, 0.48, 0.38]):
+        ax.add_patch(Rectangle((6.35 + k * 0.42, 0.25), 0.3, hb, facecolor=teal if k < 3 else ice, edgecolor="none"))
+    ax.plot([6.25, 9.75], [0.25, 0.25], color=pale, lw=0.6)
     paths["next"] = os.path.join(outdir, "icon_next.png")
     fig.savefig(paths["next"], transparent=True)
     plt.close(fig)
@@ -239,7 +242,7 @@ def slide0():
              ("3", "OUR RESULT", "A new benchmark",
               "17–42 % lower error than the best published models."),
              ("4", "NEXT STEP", "Clinically oriented foundation model",
-              "In development: an EEG foundation model built on spectral representations.")]
+              "In development: an EEG foundation model built on spectral-graph-derived features.")]
     icons = make_overview_icons(os.path.join(HERE, "icons"))
     pics = [icons["problem"], icons["approach"], icons["result"], icons["next"]]
     x0, cw, gap, y, ch = 0.6, 2.84, 0.247, 1.42, 3.95
@@ -269,10 +272,10 @@ def slide0():
                "spectrum interpolation, common average reference) and confidence measures computed from the attention "
                "pattern (spread of the window ages, attention entropy, effective number of windows), which drive the "
                "rejection of low-quality recordings. Handcrafted spectral features were also tried as direct inputs to the "
-               "age predictor, without gain; the next-generation model makes this fusion native through wavelets. Result: a new benchmark, 17 to 42 % "
+               "age predictor, without gain; the next-generation model makes this fusion native through spectral-graph-derived features. Result: a new benchmark, 17 to 42 % "
                "lower error than the best published models on the four public cohorts where they report results, and "
                "5.9 years average error on 7,338 unseen Harvard recordings. Next step: a new generation of EEG foundation "
-               "model built on spectral (time-frequency, e.g. wavelet) representations of the signal (last slide)."))
+               "model built on spectral-graph-derived EEG features (last slide)."))
 
 
 def slide_cohorts():
@@ -525,7 +528,7 @@ def slide4():
     e.append(Box(8.55, 5.0, 4.18, 1.6, TEAL, radius=0.12, name="proposal card"))
     e.append(Text(8.8, 5.1, 3.7, 1.4, [
         P("OUR PROPOSAL", 11, True, "D4ECEC", space_after=4),
-        P("A foundation model built on wavelet representations of the EEG.", 15, True, WHITE)],
+        P("A foundation model built on spectral-graph-derived EEG features.", 15, True, WHITE)],
         valign="middle", name="proposal"))
     return Slide(
         "Bigger EEG foundation models buy little",
@@ -540,7 +543,7 @@ def slide4():
                "authors' own benchmarks the larger models gain 1.5 to 3 points of balanced accuracy on abnormal-EEG "
                "detection, sleep staging and motor imagery. Our reading: the language-model recipe (tokens, masking, "
                "prediction) saturates on EEG. Our hypothesis is that EEG needs a mathematically richer representation; "
-               "our proposal is a foundation model on multi-scale wavelet representations. Note: independent benchmarks "
+               "our proposal is a foundation model built on spectral-graph-derived EEG features. Note: independent benchmarks "
                "(EEG-FM-Bench, OmniEEG-Bench) do not confirm a uniform win of the larger models either."))
 
 
