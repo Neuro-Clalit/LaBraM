@@ -1,5 +1,5 @@
 #!/usr/bin/env python
-"""Four-slide brain-age deck for clinicians: one layout spec, two renderers.
+"""Five-slide brain-age deck for clinicians: one layout spec, two renderers.
 
 * PowerPoint (python-pptx): native, editable charts and tables, editable text, speaker notes.
 * PDF (reportlab): the same boxes, fonts and data, drawn directly (no LibreOffice here).
@@ -115,6 +115,7 @@ class Slide:
     elements: list = field(default_factory=list)
     source: str = ""
     notes: str = ""
+    dark: bool = False              # navy background, white title (opening slide)
 
 
 def P(text, size=14, bold=False, color=INK, align="left", space_after=0, italic=False, line=1.15):
@@ -122,6 +123,44 @@ def P(text, size=14, bold=False, color=INK, align="left", space_after=0, italic=
 
 
 # ------------------------------------------------------------------ content
+NAVY_CARD, ICE, PALE = "1F3B66", "9FC9CB", "DCE6EE"
+
+
+def slide0():
+    e = []
+    cards = [("1", "THE PROBLEM", "Brain age from routine EEG",
+              "An AI model built on large, public EEG foundation models."),
+             ("2", "OUR RESULT", "A new benchmark",
+              "17–42 % lower error than the best published models."),
+             ("3", "NEXT STEP", "A new-generation foundation model",
+              "Built on wavelet representations of the EEG.")]
+    x0, cw, gap, y, ch = 0.6, 3.85, 0.275, 2.2, 3.0
+    for k, (num, lab, head, body) in enumerate(cards):
+        x = x0 + k * (cw + gap)
+        e.append(Box(x, y, cw, ch, NAVY_CARD, radius=0.14, name="overview card"))
+        e.append(Box(x + 0.32, y + 0.32, 0.56, 0.56, TEAL, radius=0.28, name="card badge"))
+        e.append(Text(x + 0.32, y + 0.32, 0.56, 0.56, [P(num, 18, True, WHITE, align="center")], valign="middle",
+                      name="card number"))
+        e.append(Text(x + 1.05, y + 0.32, cw - 1.3, 0.56, [P(lab, 12, True, ICE)], valign="middle", name="card label"))
+        e.append(Text(x + 0.32, y + 1.15, cw - 0.64, 0.85, [P(head, 21, True, WHITE)], name="card headline"))
+        e.append(Text(x + 0.32, y + 2.05, cw - 0.64, 0.75, [P(body, 14, False, PALE)], name="card text"))
+    stats = [("103,117", "hospital EEGs for training and testing"), ("7", "test cohorts, 5 never seen in training"),
+             ("5.9 y", "average error on 7,338 unseen hospital EEGs")]
+    for k, (big, lab) in enumerate(stats):
+        x = x0 + k * (cw + gap)
+        e.append(Text(x, 5.6, cw, 0.62, [P(big, 30, True, WHITE)], name="key number"))
+        e.append(Text(x, 6.22, cw, 0.36, [P(lab, 13, False, PALE)], name="key number label"))
+    return Slide(
+        "EEG brain age: a new benchmark, and what comes next", "", e, dark=True,
+        notes=("Problem: estimate a person's brain age from a routine clinical EEG. Approach: start from large, publicly "
+               "available EEG foundation models and fine-tune them on 103,117 recordings of 71,656 patients from two "
+               "hospital archives (Temple University Hospital and the Harvard EEG Database), with a recording-level "
+               "objective, attention over 10-second windows and a 5-model ensemble. Result: a new benchmark, 17 to 42 % "
+               "lower error than the best published models on the four public cohorts where they report results, and "
+               "5.9 years average error on 7,338 unseen Harvard recordings. Next step: a new generation of EEG foundation "
+               "model built on wavelet (multi-scale time-frequency) representations of the signal (slide 5)."))
+
+
 def slide1():
     cats = ["Temple, normal EEG", "Temple, abnormal EEG", "TDBRAIN (zero-shot)", "LEMON (zero-shot)"]
     published = [6.60, 12.85, 5.96, 7.75]
@@ -131,7 +170,7 @@ def slide1():
               label_w=2.35)]
     cards = [("−42 %", "error on abnormal EEGs:", "7.5 vs 12.9 years (Temple)"),
              ("4.7 y", "on LEMON, never seen in training;", "best published 7.8 y, trained on LEMON"),
-             ("7,338", "Harvard clinical recordings at 5.9 y,", "the largest evaluation; no published benchmark")]
+             ("7,338", "Harvard EEGs at 5.9 y error;", "largest test set, no published benchmark")]
     y = 1.95
     for big, l1, l2 in cards:
         e.append(Box(8.75, y, 3.98, 1.35, CARD, radius=0.12, name="stat card"))
@@ -140,13 +179,11 @@ def slide1():
         y += 1.6
     return Slide(
         "Our model sets a new benchmark for EEG brain age",
-        "17–42 % lower error than the best published models, on external cohorts without ever training on them",
+        "17–42 % lower error than published models, even on cohorts never seen in training",
         e,
-        source=("Adults; mean absolute error per recording (TDBRAIN: per session); ours = 5-model ensemble. Published: "
-                "Gemein et al. 2024 (Temple; trained on Temple normal EEGs), Khayretdinova et al. 2022 (TDBRAIN) and "
-                "Engemann et al. 2022 (LEMON), both trained within the cohort. In-cohort models stay ahead on Dortmund "
-                "(2.2 y, conference abstract) and CHBP (6.5 vs our 8.0 y, a different recording device). Report Table 13."),
-        notes=("Table 13 of the technical report. Our model is a 5-model ensemble (one model per cross-validation fold), "
+        source=("Adults · ours: 5-model ensemble · published models trained within each cohort · in-cohort models still "
+                "lead on Dortmund and CHBP (notes) · report Table 13"),
+        notes=("Table 13 of the technical report (Gemein et al. 2024, Khayretdinova et al. 2022, Engemann et al. 2022). Our model is a 5-model ensemble (one model per cross-validation fold), "
                "trained on Temple and Harvard routine clinical EEG. Temple: held-out patients; Gemein et al. trained on "
                "Temple normal EEGs and report 6.60 y on normal and 12.85 y on abnormal recordings. TDBRAIN and LEMON were "
                "never used for training (zero-shot); the published models were trained and tested inside each cohort "
@@ -177,16 +214,15 @@ def slide2():
                       valign="middle", name="group label"))
         y += 1.2
     e.append(Box(8.95, 5.6, 3.78, 0.95, NAVY, radius=0.12, name="insight card"))
-    e.append(Text(9.15, 5.68, 3.4, 0.8, [P("The shift travels with an abnormal EEG: with a normal EEG report, stroke and "
-                                          "dementia patients are within 0.7 y of the reference.", 12, False, WHITE)],
+    e.append(Text(9.15, 5.68, 3.4, 0.8, [P("With a normal EEG report, the shift almost disappears (≤ 0.7 y).",
+                                          13, True, WHITE)],
                   valign="middle", name="insight"))
     return Slide(
         "Brain disease shifts the predicted age upward",
         "Stroke and dementia make the EEG look 2.5 to 3 years older; epilepsy barely moves it",
         e,
-        source=("Our model (5-model ensemble) on Harvard held-out test patients. Gap = predicted minus true age, adjusted for "
-                "age, age² and sex, against patients with a normal EEG and no diagnosis; diagnoses from ICD-10 codes in the "
-                "record (a patient can be in several groups). Layout of report Figure 15(b)."),
+        source=("Harvard patients never used for training · gap vs. normal EEG and no diagnosis, adjusted for age and sex "
+                "· ICD-10 codes · report Figure 15(b)"),
         notes=("Based on Figure 15(b) and Section 6.2 of the report, with our deployed model: the 5-model ensemble on Harvard "
                "patients never used for training or model selection. Every group is compared with the reference group "
                "(normal EEG report, no diagnosis), adjusted for age, age squared and sex. Stroke +2.5 y (95 % CI 1.3 to "
@@ -212,9 +248,9 @@ def slide3():
         e.append(Text(x + 0.42, ly, 2.6, 0.3, [P(lab, 11, False, MUTED)], valign="middle", name="legend label"))
     e.append(Text(9.35, ly, 3.35, 0.3, [P("labels: window age · weight w", 11, False, MUTED, align="right")],
                   valign="middle", name="legend note"))
-    steps = [("1", "An age for every window", "Each 10-s window gets its own estimate: 64, 60, 61 … years."),
-             ("2", "A self-assigned confidence", "Weight w: 1.15 for clean EEG, 0.25 for the movement artifact at 500 s."),
-             ("3", "A weighted verdict", "Predicted 62.6 (true age 60–65): the artifact windows barely count.")]
+    steps = [("1", "An age per window", "Each 10-s window gets its own estimate."),
+             ("2", "A confidence per window", "Clean EEG: w 1.15. Artifact: w 0.25."),
+             ("3", "A weighted verdict", "62.6 y for a person aged 60–65.")]
     cy, ch, cw, gap = 5.36, 1.24, 2.85, 0.233
     for k, (num, head, body) in enumerate(steps):
         x = 0.6 + k * (cw + gap)
@@ -228,14 +264,13 @@ def slide3():
     e.append(Box(x, cy, cw, ch, NAVY, radius=0.12, name="stat card"))
     e.append(Text(x + 0.2, cy + 0.1, cw - 0.4, 0.55, [P("0.7 y", 28, True, WHITE)], name="stat value"))
     e.append(Text(x + 0.2, cy + 0.66, cw - 0.4, 0.5,
-                  [P("less error than a plain average of the windows (Harvard)", 11, False, "DCE6EE")],
+                  [P("less error than a plain average (Harvard)", 11, False, "DCE6EE")],
                   name="stat label"))
     return Slide(
         "The model decides which seconds of EEG to trust",
-        "Every 10-second window gets an age estimate and a self-assigned confidence; artifacts are down-weighted automatically",
+        "Each 10-second window gets an age and a confidence; artifacts count less",
         e,
-        source=("90 s of one LEMON recording (open data), 8 of 19 channels; background = the window's attention weight, mean of "
-                "our five models (1 = average share). Report Figure 8(b); the 0.7 y is from report Table 17."),
+        source="One LEMON recording (open data), 8 of 19 channels · colour = attention weight · report Figure 8(b), Table 17",
         notes=("Figure 8(b) of the report. The model reads the recording as a sequence of 10-second windows. For each window "
                "it produces an age estimate and, through attention pooling, a weight: how much this window should count. "
                "The weights are learned from the age labels alone; nobody told the model what an artifact is. In this "
@@ -263,29 +298,27 @@ def slide4():
             [("Sleep staging (ISRUC)", lab), ("0.763", ours), ("0.787", best), ("0.782", num)],
             [("Motor imagery (PhysioNet)", lab), ("0.617", ours), ("0.642", num), ("0.648", best)]]
     e = [Table(0.6, 1.95, [3.25, 1.45, 1.45, 1.45], [0.5, 0.34, 0.5, 0.5, 0.34, 0.5, 0.5, 0.5, 0.5], rows)]
-    e.append(Text(0.6, 6.25, 7.6, 0.35, [P("×12 parameters and ×24 data: +1.5 to +3 points of accuracy, 0.25 y of "
-                                          "brain-age error.", 13, True, CORAL)], name="scaling note"))
+    e.append(Text(0.6, 6.25, 7.6, 0.35, [P("×12 parameters, ×24 data: only +1.5 to +3 accuracy points.", 13, True, CORAL)],
+                  name="scaling note"))
     e.append(Box(8.55, 1.95, 4.18, 2.85, NAVY, radius=0.12, name="hypothesis card"))
     e.append(Text(8.8, 2.08, 3.7, 2.62, [
         P("OUR HYPOTHESIS", 11, True, "9FC9CB", space_after=6),
-        P("Today's EEG foundation models copy the language-model recipe: cut the signal into tokens, mask, predict.",
-          14, False, WHITE, space_after=10),
-        P("EEG is not text. It is oscillatory, multi-scale and non-stationary: a mathematically richer object.",
-          14, False, WHITE, space_after=10),
-        P("So scaling hits a ceiling, and no true EEG foundation model exists yet.", 14, True, WHITE)],
-        name="hypothesis"))
+        P("Current models copy the LLM recipe.", 14, False, WHITE, space_after=10),
+        P("EEG is not text: it is oscillatory and multi-scale.", 14, False, WHITE, space_after=10),
+        P("Scaling alone hits a ceiling.", 14, False, WHITE, space_after=10),
+        P("No true EEG foundation model yet.", 14, True, WHITE)],
+        valign="middle", name="hypothesis"))
     e.append(Box(8.55, 5.0, 4.18, 1.6, TEAL, radius=0.12, name="proposal card"))
     e.append(Text(8.8, 5.1, 3.7, 1.4, [
         P("OUR PROPOSAL", 11, True, "D4ECEC", space_after=4),
-        P("A foundation model built on multi-scale wavelet representations of the EEG signal.", 16, True, WHITE)],
+        P("A foundation model built on wavelet representations of the EEG.", 15, True, WHITE)],
         valign="middle", name="proposal"))
     return Slide(
         "Bigger EEG foundation models buy little",
-        "The three leading models: 12× the parameters bring only marginal gains",
+        "12× the parameters bring only marginal gains",
         e,
-        source=("Ours = our 5.8 M-parameter encoder. Brain age: one model per encoder, same training fold and test patients "
-                "(7,612 recordings; fm_encoder_summary Tables 1.1 and 1.2). Tasks: balanced accuracy as published by the "
-                "CBraMod (ICLR 2025) and REVE (NeurIPS 2025) authors for the three encoders. Bold: best of the row."),
+        source=("Brain age: one model each, same data and test patients · tasks: balanced accuracy from the CBraMod and REVE "
+                "papers · bold: best"),
         notes=("Table 1.1 (first rows: model size and pretraining data) and Table 1.2 of the encoder comparison. CBraMod and "
                "REVE are the strongest published EEG foundation models after ours; REVE has 69 M parameters and over "
                "60,000 hours of pretraining, about 12 times our size and 24 times our data. On brain age, trained the same "
@@ -297,7 +330,7 @@ def slide4():
                "(EEG-FM-Bench, OmniEEG-Bench) do not confirm a uniform win of the larger models either."))
 
 
-SLIDES = [slide1, slide2, slide3, slide4]
+SLIDES = [slide0, slide1, slide2, slide3, slide4]
 
 
 # ------------------------------------------------------------------ fit check (reportlab metrics = Arial metrics)
@@ -367,10 +400,14 @@ def check_fit(slides):
 
 def chrome(s, n):
     """Title, takeaway, source line and page number: the same position on every slide."""
-    return [Text(0.6, 0.42, 12.1, 0.62, [P(s.title, 30, True, NAVY)], name="title"),
-            Text(0.6, 1.08, 12.1, 0.62, [P(s.takeaway, 16, False, SLATE)], name="takeaway"),
-            Text(0.6, 6.86, 11.6, 0.5, [P(s.source, 10, False, MUTED, line=1.1)], name="source"),
-            Text(12.3, 7.0, 0.43, 0.3, [P(str(n), 10, False, MUTED, align="right")], name="page number")]
+    out = [Text(0.6, 0.42, 12.1, 0.62, [P(s.title, 30, True, WHITE if s.dark else NAVY)], name="title")]
+    if s.takeaway:
+        out.append(Text(0.6, 1.08, 12.1, 0.62, [P(s.takeaway, 16, False, SLATE)], name="takeaway"))
+    if s.source:
+        out.append(Text(0.6, 6.86, 11.6, 0.5, [P(s.source, 10, False, MUTED, line=1.1)], name="source"))
+    if not s.dark:
+        out.append(Text(12.3, 7.0, 0.43, 0.3, [P(str(n), 10, False, MUTED, align="right")], name="page number"))
+    return out
 
 
 # ------------------------------------------------------------------ PowerPoint renderer
@@ -397,7 +434,7 @@ def build_pptx(slides, path):
             latin.set("typeface", FONT)
     theme._blob = etree.tostring(root, xml_declaration=True, encoding="UTF-8", standalone=True)
     prs.core_properties.title = "EEG brain age with our model"
-    prs.core_properties.subject = "Four-slide summary for clinicians"
+    prs.core_properties.subject = "Five-slide summary for clinicians"
     blank = prs.slide_layouts[6]
     AL = {"left": PP_ALIGN.LEFT, "center": PP_ALIGN.CENTER, "right": PP_ALIGN.RIGHT}
     VA = {"top": MSO_ANCHOR.TOP, "middle": MSO_ANCHOR.MIDDLE, "bottom": MSO_ANCHOR.BOTTOM}
@@ -544,6 +581,9 @@ def build_pptx(slides, path):
 
     for n, s in enumerate(slides, 1):
         sl = prs.slides.add_slide(blank)
+        if s.dark:
+            sl.background.fill.solid()
+            sl.background.fill.fore_color.rgb = rgb(NAVY)
         for el in s.elements:
             {Text: add_text, Box: add_box, Bars: add_bars, Table: add_table,
              Image: lambda sl_, im: setattr(sl_.shapes.add_picture(im.path, Inches(im.x), Inches(im.y), Inches(im.w),
@@ -669,7 +709,7 @@ def build_pdf(slides, path):
             y += rh
 
     for n, s in enumerate(slides, 1):
-        c.setFillColor(HexColor("#FFFFFF"))
+        c.setFillColor(HexColor("#" + (NAVY if s.dark else "FFFFFF")))
         c.rect(0, 0, W * 72, H * 72, stroke=0, fill=1)
         for el in s.elements:
             {Text: draw_text, Box: draw_box, Bars: draw_bars, Table: draw_table, Image: draw_image}[type(el)](el)
