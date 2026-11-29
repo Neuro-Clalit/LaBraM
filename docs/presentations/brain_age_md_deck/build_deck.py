@@ -131,12 +131,12 @@ def slide0():
     cards = [("1", "THE PROBLEM", "Brain age from routine EEG",
               "Estimate a person's brain age from a standard clinical EEG."),
              ("2", "OUR APPROACH", "Hybrid AI",
-              "A large public EEG foundation model fused with mathematically designed EEG features."),
+              "A large EEG foundation model fused with mathematically designed, clinically oriented EEG features."),
              ("3", "OUR RESULT", "A new benchmark",
               "17–42 % lower error than the best published models."),
              ("4", "NEXT STEP", "A wavelet foundation model",
               "A new-generation EEG foundation model built on wavelet representations.")]
-    x0, cw, gap, y, ch = 0.6, 2.84, 0.247, 2.1, 3.15
+    x0, cw, gap, y, ch = 0.6, 2.84, 0.247, 1.9, 3.4
     for k, (num, lab, head, body) in enumerate(cards):
         x = x0 + k * (cw + gap)
         e.append(Box(x, y, cw, ch, NAVY_CARD, radius=0.14, name="overview card"))
@@ -145,7 +145,7 @@ def slide0():
                       name="card number"))
         e.append(Text(x + 0.9, y + 0.3, cw - 1.1, 0.52, [P(lab, 12, True, ICE)], valign="middle", name="card label"))
         e.append(Text(x + 0.24, y + 1.08, cw - 0.48, 0.8, [P(head, 17, True, WHITE)], name="card headline"))
-        e.append(Text(x + 0.24, y + 1.92, cw - 0.48, 1.12, [P(body, 14, False, PALE)], name="card text"))
+        e.append(Text(x + 0.24, y + 1.86, cw - 0.48, 1.22, [P(body, 14, False, PALE)], name="card text"))
     stats = [("103,117", "hospital EEGs for training and testing"), ("5.8 M", "parameters: a compact model"),
              ("5.9 y", "average error on 7,338 unseen hospital EEGs"), ("7", "test cohorts, 5 never seen in training")]
     for k, (big, lab) in enumerate(stats):                 # one key number under each card
