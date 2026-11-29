@@ -503,13 +503,16 @@ def slide4():
             [("SIZE", grp), ("", grp), ("", grp), ("", grp)],
             [("Parameters", lab), ("5.8 M", ours), ("12.5 M", num), ("69.3 M", num)],
             [("Pretraining data", lab), ("≈ 2,500 h", ours), ("≈ 9,000 h", num), ("> 60,000 h", num)],
+            # brain-age training set: fold 0 of the 5-fold split, the same for all three encoders
+            [("Training set (EEGs / patients)", lab), ("76.4K / 52.5K", ours), ("76.4K / 52.5K", num),
+             ("76.4K / 52.5K", num)],
             [("RESULTS", grp), ("", grp), ("", grp), ("", grp)],
             [("Brain age error, years (our data)", lab), ("6.06", ours), ("6.72", num), ("5.81", best)],
             [("Abnormal EEG detection (TUAB)", lab), ("0.814", ours), ("0.829", num), ("0.832", best)],
             [("Sleep staging (ISRUC)", lab), ("0.763", ours), ("0.787", best), ("0.782", num)],
             [("Motor imagery (PhysioNet)", lab), ("0.617", ours), ("0.642", num), ("0.648", best)]]
-    e = [Table(0.6, 1.95, [3.25, 1.45, 1.45, 1.45], [0.5, 0.34, 0.5, 0.5, 0.34, 0.5, 0.5, 0.5, 0.5], rows)]
-    e.append(Text(0.6, 6.25, 7.6, 0.35, [P("×12 parameters, ×24 data: only +1.5 to +3 accuracy points.", 13, True, CORAL)],
+    e = [Table(0.6, 1.95, [3.25, 1.45, 1.45, 1.45], [0.5, 0.32] + [0.46] * 3 + [0.32] + [0.46] * 4, rows)]
+    e.append(Text(0.6, 6.4, 7.6, 0.35, [P("×12 parameters, ×24 data: only +1.5 to +3 accuracy points.", 13, True, CORAL)],
                   name="scaling note"))
     e.append(Box(8.55, 1.95, 4.18, 2.85, NAVY, radius=0.12, name="hypothesis card"))
     e.append(Text(8.8, 2.08, 3.7, 2.62, [
@@ -530,7 +533,7 @@ def slide4():
         e,
         source=("Brain age: one model each, same data and test patients · tasks: balanced accuracy from the CBraMod and REVE "
                 "papers · bold: best"),
-        notes=("Table 1.1 (first rows: model size and pretraining data) and Table 1.2 of the encoder comparison. CBraMod and "
+        notes=("Table 1.1 (first rows: model size and pretraining data) and Table 1.2 of the encoder comparison. Training set: the brain-age training data of fold 0, identical for all three encoders (76,434 recordings of 52,510 patients from Temple and Harvard; 19,071 more recordings of other patients for validation). CBraMod and "
                "REVE are the strongest published EEG foundation models after ours; REVE has 69 M parameters and over "
                "60,000 hours of pretraining, about 12 times our size and 24 times our data. On brain age, trained the same "
                "way on the same patients, REVE is 0.25 years better on the test split and CBraMod 0.7 years worse. On the "
