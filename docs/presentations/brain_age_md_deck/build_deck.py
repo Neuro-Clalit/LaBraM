@@ -134,8 +134,8 @@ def slide0():
               "A large EEG foundation model fused with mathematically designed, clinically oriented EEG features."),
              ("3", "OUR RESULT", "A new benchmark",
               "17–42 % lower error than the best published models."),
-             ("4", "NEXT STEP", "A wavelet foundation model",
-              "A new-generation EEG foundation model built on wavelet representations.")]
+             ("4", "NEXT STEP", "Clinically oriented foundation model",
+              "In development: an EEG foundation model built on wavelet representations.")]
     x0, cw, gap, y, ch = 0.6, 2.84, 0.247, 1.9, 3.4
     for k, (num, lab, head, body) in enumerate(cards):
         x = x0 + k * (cw + gap)
