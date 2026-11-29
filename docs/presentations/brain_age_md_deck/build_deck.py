@@ -1,5 +1,5 @@
 #!/usr/bin/env python
-"""Five-slide brain-age deck for clinicians: one layout spec, two renderers.
+"""Six-slide brain-age deck for clinicians: one layout spec, two renderers.
 
 * PowerPoint (python-pptx): native, editable charts and tables, editable text, speaker notes.
 * PDF (reportlab): the same boxes, fonts and data, drawn directly (no LibreOffice here).
@@ -159,6 +159,80 @@ def slide0():
                "lower error than the best published models on the four public cohorts where they report results, and "
                "5.9 years average error on 7,338 unseen Harvard recordings. Next step: a new generation of EEG foundation "
                "model built on wavelet (multi-scale time-frequency) representations of the signal (slide 5)."))
+
+
+def slide_cohorts():
+    """Every cohort: full size, source, normal / abnormal share, our test and cross-validation MAE, best published."""
+    MARK = "DDF0EF"                                    # ours within 0.1 y of the best published result, or better
+    hdr = {"bold": True, "color": WHITE, "fill": NAVY, "size": 11, "align": "center"}
+    hdl = dict(hdr, align="left")
+    name = {"bold": True, "color": INK, "size": 12, "align": "left"}
+    txt = {"color": INK, "size": 11, "align": "left"}
+    mut = {"color": MUTED, "size": 11, "align": "left"}
+    num = {"color": INK, "size": 12, "align": "center"}
+    na = {"color": MUTED, "size": 12, "align": "center"}
+    won = {"color": TEAL, "size": 12, "align": "center", "bold": True, "fill": MARK}
+
+    def k(n):                                          # full size in thousands, one decimal (31,312 -> 31.3K)
+        return f"{half_up(n / 1000):.1f}K"
+
+    def cell(ours, pub):
+        """Our MAE (one value or a normal / abnormal pair) against the best published value(s)."""
+        if ours is None:
+            return ("NA", na)
+        o = ours if isinstance(ours, tuple) else (ours,)
+        t = " / ".join(f"{half_up(v):.1f}" for v in o)
+        if pub is None:
+            return (t, num)
+        pb = pub if isinstance(pub, tuple) else (pub,)
+        return (t, won if all(a <= b + 0.1 for a, b in zip(o, pb)) else num)
+
+    def pubc(pub):
+        if pub is None:
+            return ("NA", na)
+        pb = pub if isinstance(pub, tuple) else (pub,)
+        return (" / ".join(f"{half_up(v):.1f}" for v in pb), num)
+
+    #        cohort,    source,                                   EEGs,  people, normal / abnormal,           test,          CV,            published,      who
+    data = [("Temple", "Temple Univ. Hospital, USA; clinical", 31312, 13978, "39 % / 53 %", (4.52, 7.50), (6.68, 7.88), (6.60, 12.85),
+             "Gemein 2024; trained on Temple"),
+            ("Harvard", "4 Boston hospitals (HEEDB); clinical", 71805, 57678, "20 % / 31 %", 5.94, 6.17, None, "none published"),
+            ("TDBRAIN", "Brainclinics, Netherlands; psychiatry", 1346, 1274, "16 % / 84 %¹", 4.92, None, 5.96,
+             "Khayretdinova 2022; in-cohort"),
+            ("LEMON", "MPI Leipzig, Germany; research", 215, 215, "healthy", 4.67, None, 7.75, "Engemann 2022; in-cohort"),
+            ("Dortmund", "IfADo, Germany; research", 816, 608, "healthy", 4.53, None, 2.24, "Azami 2025; in-cohort (abstract)"),
+            ("SRM", "Univ. of Oslo, Norway; research", 153, 111, "healthy", 4.84, None, None, "none published"),
+            ("CHBP", "Cuban Neuroscience Center; population", 250, 282, "healthy", 7.95, None, 6.48, "Engemann 2022; in-cohort")]
+    rows = [[("Cohort", hdl), ("Source", hdl), ("EEGs / people", hdr), ("Normal / abnormal", hdr), ("Ours: test MAE", hdr),
+             ("Ours: CV MAE", hdr), ("Best published", hdr), ("Published model", hdl)]]
+    for c, src, n_eeg, n_ppl, na_share, test, cv, pub, who in data:
+        rows.append([(c, name), (src, txt), (f"{k(n_eeg)} / {k(n_ppl)}", num), (na_share, dict(txt, align="center")),
+                     cell(test, pub), cell(cv, pub), pubc(pub), (who, mut)])
+    e = [Table(0.6, 1.85, [1.15, 2.6, 1.3, 1.45, 1.15, 1.1, 1.1, 2.25], [0.62] + [0.5] * 7, rows, name="cohort table")]
+    e.append(Box(0.6, 6.12, 0.32, 0.22, MARK, line=LINE, name="legend swatch"))
+    e.append(Text(1.02, 6.07, 11.6, 0.32, [P("ours better than the best published result, or within 0.1 y.  Temple: normal / abnormal EEG.  "
+                                           "Shares: EEG reports (rest: no report).  NA: not available.", 11, False, MUTED)],
+                  valign="middle", name="legend"))
+    return Slide(
+        "Seven cohorts, one model: where we stand",
+        "Ours leads wherever a result is published, except two models trained inside their cohort",
+        e,
+        source=("MAE in years, adults · test: held-out or never-seen EEGs, 5-model ensemble · CV: 5-fold validation · "
+                "¹ healthy controls / patients · report Tables 2, 6, 13"),
+        notes=("Full sizes are the whole cohorts, not only the test part. Temple: 31,312 recordings of 13,978 patients "
+               "(TUEG + TUAB), 39 % normal and 53 % abnormal EEG reports. Harvard: 71,805 routine recordings of 57,678 "
+               "patients from four Boston hospitals, 20 % normal, 31 % abnormal, 49 % without a report. TDBRAIN: 1,346 "
+               "sessions of 1,274 people, ages 5 to 88; we score the 1,113 adult sessions (179 healthy controls, 934 "
+               "patients). LEMON: 215 EEGs; Dortmund: 816 sessions of 608 people; SRM: 153 EEGs of 111 people; CHBP: 282 "
+               "people, 250 with an EEG. Test MAE: our 5-model ensemble on held-out (Temple, Harvard) or never-seen "
+               "(external) recordings. CV MAE: the five fold models, each on its own validation fold (patients it never "
+               "trained on), at the end of training; Temple's validation folds hold all Temple corpora, the test split is "
+               "the TUAB evaluation set, so CV and test differ there. External cohorts have no CV because we never train "
+               "on them. Published: Gemein et al. 2024 trained on Temple normal EEGs and report 6.60 (normal) and 12.85 "
+               "(abnormal) years; the other published models were trained and tested inside their cohort. Marked cells: "
+               "ours better or within 0.1 year. The Temple CV cell (6.7 against 6.6) is marked by that rule, but it sets "
+               "our cross-validation against a published test result. Not better: Dortmund (2.24, conference abstract) "
+               "and CHBP (6.48)."))
 
 
 def slide1():
@@ -330,7 +404,7 @@ def slide4():
                "(EEG-FM-Bench, OmniEEG-Bench) do not confirm a uniform win of the larger models either."))
 
 
-SLIDES = [slide0, slide1, slide2, slide3, slide4]
+SLIDES = [slide0, slide_cohorts, slide1, slide2, slide3, slide4]
 
 
 # ------------------------------------------------------------------ fit check (reportlab metrics = Arial metrics)
@@ -394,6 +468,13 @@ def check_fit(slides):
                 if need > have + 0.5:
                     bad.append(f"slide {si} {el.name}: needs {need:.0f} pt, box {have:.0f} pt: "
                                f"{el.paras[0].runs[0].text[:50]!r}")
+        for el in s.elements:
+            if isinstance(el, Table):
+                for row, rh in zip(el.rows, el.row_h):
+                    for (txt, st), cw in zip(row, el.col_w):
+                        t = Text(0, 0, cw - 0.24, rh, [P(txt, st.get("size", 13), st.get("bold", False))])
+                        if text_height(t) > (rh - 0.06) * 72 + 0.5:
+                            bad.append(f"slide {si} table cell {txt[:40]!r}: needs {text_height(t):.0f} pt")
     if bad:
         raise SystemExit("text does not fit:\n  " + "\n  ".join(bad))
 
@@ -434,7 +515,7 @@ def build_pptx(slides, path):
             latin.set("typeface", FONT)
     theme._blob = etree.tostring(root, xml_declaration=True, encoding="UTF-8", standalone=True)
     prs.core_properties.title = "EEG brain age with our model"
-    prs.core_properties.subject = "Five-slide summary for clinicians"
+    prs.core_properties.subject = "Six-slide summary for clinicians"
     blank = prs.slide_layouts[6]
     AL = {"left": PP_ALIGN.LEFT, "center": PP_ALIGN.CENTER, "right": PP_ALIGN.RIGHT}
     VA = {"top": MSO_ANCHOR.TOP, "middle": MSO_ANCHOR.MIDDLE, "bottom": MSO_ANCHOR.BOTTOM}
