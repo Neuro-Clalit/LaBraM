@@ -129,33 +129,40 @@ NAVY_CARD, ICE, PALE = "1F3B66", "9FC9CB", "DCE6EE"
 def slide0():
     e = []
     cards = [("1", "THE PROBLEM", "Brain age from routine EEG",
-              "An AI model built on large, public EEG foundation models."),
-             ("2", "OUR RESULT", "A new benchmark",
+              "Estimate a person's brain age from a standard clinical EEG."),
+             ("2", "OUR APPROACH", "Hybrid AI",
+              "A large public EEG foundation model fused with mathematically designed signal features."),
+             ("3", "OUR RESULT", "A new benchmark",
               "17–42 % lower error than the best published models."),
-             ("3", "NEXT STEP", "A new-generation foundation model",
-              "Built on wavelet representations of the EEG.")]
-    x0, cw, gap, y, ch = 0.6, 3.85, 0.275, 2.2, 3.0
+             ("4", "NEXT STEP", "A wavelet foundation model",
+              "A new-generation EEG foundation model built on wavelet representations.")]
+    x0, cw, gap, y, ch = 0.6, 2.84, 0.247, 2.1, 3.15
     for k, (num, lab, head, body) in enumerate(cards):
         x = x0 + k * (cw + gap)
         e.append(Box(x, y, cw, ch, NAVY_CARD, radius=0.14, name="overview card"))
-        e.append(Box(x + 0.32, y + 0.32, 0.56, 0.56, TEAL, radius=0.28, name="card badge"))
-        e.append(Text(x + 0.32, y + 0.32, 0.56, 0.56, [P(num, 18, True, WHITE, align="center")], valign="middle",
+        e.append(Box(x + 0.24, y + 0.3, 0.52, 0.52, TEAL, radius=0.26, name="card badge"))
+        e.append(Text(x + 0.24, y + 0.3, 0.52, 0.52, [P(num, 17, True, WHITE, align="center")], valign="middle",
                       name="card number"))
-        e.append(Text(x + 1.05, y + 0.32, cw - 1.3, 0.56, [P(lab, 12, True, ICE)], valign="middle", name="card label"))
-        e.append(Text(x + 0.32, y + 1.15, cw - 0.64, 0.85, [P(head, 21, True, WHITE)], name="card headline"))
-        e.append(Text(x + 0.32, y + 2.05, cw - 0.64, 0.75, [P(body, 14, False, PALE)], name="card text"))
-    stats = [("103,117", "hospital EEGs for training and testing"), ("7", "test cohorts, 5 never seen in training"),
-             ("5.9 y", "average error on 7,338 unseen hospital EEGs")]
-    for k, (big, lab) in enumerate(stats):
+        e.append(Text(x + 0.9, y + 0.3, cw - 1.1, 0.52, [P(lab, 12, True, ICE)], valign="middle", name="card label"))
+        e.append(Text(x + 0.24, y + 1.08, cw - 0.48, 0.8, [P(head, 17, True, WHITE)], name="card headline"))
+        e.append(Text(x + 0.24, y + 1.92, cw - 0.48, 1.12, [P(body, 14, False, PALE)], name="card text"))
+    stats = [("103,117", "hospital EEGs for training and testing"), ("5.8 M", "parameters: a compact model"),
+             ("5.9 y", "average error on 7,338 unseen hospital EEGs"), ("7", "test cohorts, 5 never seen in training")]
+    for k, (big, lab) in enumerate(stats):                 # one key number under each card
         x = x0 + k * (cw + gap)
-        e.append(Text(x, 5.6, cw, 0.62, [P(big, 30, True, WHITE)], name="key number"))
-        e.append(Text(x, 6.22, cw, 0.36, [P(lab, 13, False, PALE)], name="key number label"))
+        e.append(Text(x + 0.05, 5.5, cw - 0.1, 0.62, [P(big, 30, True, WHITE)], name="key number"))
+        e.append(Text(x + 0.05, 6.12, cw - 0.1, 0.6, [P(lab, 13, False, PALE)], name="key number label"))
     return Slide(
         "EEG brain age: a new benchmark, and what comes next", "", e, dark=True,
         notes=("Problem: estimate a person's brain age from a routine clinical EEG. Approach: start from large, publicly "
                "available EEG foundation models and fine-tune them on 103,117 recordings of 71,656 patients from two "
                "hospital archives (Temple University Hospital and the Harvard EEG Database), with a recording-level "
-               "objective, attention over 10-second windows and a 5-model ensemble. Result: a new benchmark, 17 to 42 % "
+               "objective, attention over 10-second windows and a 5-model ensemble. Hybrid: the learned model is combined "
+               "with mathematically designed parts: the signal front end (band-pass filtering, line-noise removal by "
+               "spectrum interpolation, common average reference) and confidence measures computed from the attention "
+               "pattern (spread of the window ages, attention entropy, effective number of windows), which drive the "
+               "rejection of low-quality recordings. Handcrafted spectral features were also tried as direct inputs to the "
+               "age predictor, without gain; the next-generation model makes this fusion native through wavelets. Result: a new benchmark, 17 to 42 % "
                "lower error than the best published models on the four public cohorts where they report results, and "
                "5.9 years average error on 7,338 unseen Harvard recordings. Next step: a new generation of EEG foundation "
                "model built on wavelet (multi-scale time-frequency) representations of the signal (slide 5)."))
