@@ -507,7 +507,7 @@ def slide4():
             [("Parameters", lab), ("5.8 M", ours), ("12.5 M", num), ("69.3 M", num)],
             [("Pretraining data", lab), ("≈ 2,500 h", ours), ("> 9,000 h", num), ("> 60,000 h", num)],
             # verified against each paper: LaBraM abstract; CBraMod Section 3.1 (TUEG, 14,987 subjects); REVE abstract
-            [("Pretraining source", lab), ("≈ 20 datasets", dict(ours, size=11)), ("TUEG: 15.0K people", dict(num, size=11)),
+            [("Training source", lab), ("≈ 20 datasets", dict(ours, size=11)), ("TUEG: 15.0K people", dict(num, size=11)),
              ("92 datasets: 25.0K people", dict(num, size=11))],
             [("RESULTS", grp), ("", grp), ("", grp), ("", grp)],
             [("Brain age error, years (our data)", lab), ("6.06", ours), ("6.72", num), ("5.81", best)],
