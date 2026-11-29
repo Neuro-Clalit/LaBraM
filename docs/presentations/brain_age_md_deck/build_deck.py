@@ -122,6 +122,110 @@ def P(text, size=14, bold=False, color=INK, align="left", space_after=0, italic=
     return Para([Run(text, size, bold, color, italic)], align, space_after, line)
 
 
+
+def make_overview_icons(outdir, w=2.36, h=0.8):
+    """Four small illustrations for the opening slide, drawn in the card colours (transparent PNG):
+    problem (EEG -> age), approach (network + spectral features fused), result (benchmark bars),
+    next step (a time-frequency map of the EEG)."""
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    from matplotlib.patches import Ellipse, FancyArrowPatch, Rectangle
+    import numpy as np
+    os.makedirs(outdir, exist_ok=True)
+    rng = np.random.default_rng(7)
+    ice, pale, teal, coral, grey = "#9FC9CB", "#DCE6EE", "#4FB3B5", "#E07A5F", "#7F93AB"
+    ux, uy = w / 10, h / 3                                   # inches per data unit (axes 0..10 x 0..3)
+
+    def canvas():
+        fig = plt.figure(figsize=(w, h), dpi=300)
+        ax = fig.add_axes([0, 0, 1, 1])
+        ax.set_xlim(0, 10)
+        ax.set_ylim(0, 3)
+        ax.axis("off")
+        fig.patch.set_alpha(0)
+        return fig, ax
+
+    def circle(ax, x, y, d, **kw):                           # round on paper despite unequal units
+        ax.add_patch(Ellipse((x, y), d / ux, d / uy, **kw))
+
+    def arrow(ax, x0, y0, x1, y1, col=pale):
+        ax.add_patch(FancyArrowPatch((x0, y0), (x1, y1), arrowstyle="-|>", mutation_scale=7, lw=1.1, color=col))
+
+    def trace(n, amp):
+        v = np.convolve(rng.standard_normal(n + 8), np.ones(5) / 5, mode="same")[4:-4]
+        return amp * v / np.abs(v).max() + 0.25 * amp * np.sin(np.linspace(0, 9 * np.pi, n))
+
+    paths = {}
+    # 1. problem: EEG -> an age
+    fig, ax = canvas()
+    t = np.linspace(0.2, 5.6, 300)
+    for yy in (2.45, 1.5, 0.55):
+        ax.plot(t, yy + trace(300, 0.32), color=ice, lw=0.8)
+    arrow(ax, 6.0, 1.5, 7.3, 1.5)
+    circle(ax, 8.65, 1.5, 0.62, facecolor=teal, edgecolor="none")
+    ax.text(8.65, 1.5, "age", color="white", ha="center", va="center", fontsize=8.5, fontweight="bold")
+    paths["problem"] = os.path.join(outdir, "icon_problem.png")
+    fig.savefig(paths["problem"], transparent=True)
+    plt.close(fig)
+
+    # 2. approach: a network and spectral features, fused
+    fig, ax = canvas()
+    layers = [[2.15, 2.55, 2.95], [2.0, 2.37, 2.73, 3.1][:3], [2.35, 2.75]]
+    xs = [0.5, 1.6, 2.7]
+    layers = [[2.1, 2.5, 2.9], [1.95, 2.3, 2.65, 3.0], [2.3, 2.7]]
+    for (xa, la), (xb, lb) in zip(zip(xs, layers), zip(xs[1:], layers[1:])):
+        for ya in la:
+            for yb in lb:
+                ax.plot([xa, xb], [ya, yb], color=grey, lw=0.4)
+    for xx, la in zip(xs, layers):
+        for yy in la:
+            circle(ax, xx, yy, 0.07, facecolor=ice, edgecolor="none")
+    for k, hb in enumerate([0.9, 0.55, 1.05, 0.7, 0.35, 0.5]):
+        ax.add_patch(Rectangle((0.35 + k * 0.45, 0.15), 0.3, hb, facecolor=teal, edgecolor="none"))
+    arrow(ax, 3.1, 2.5, 5.3, 1.75)
+    arrow(ax, 3.1, 0.7, 5.3, 1.25)
+    circle(ax, 5.95, 1.5, 0.36, facecolor="none", edgecolor=pale, lw=1.0)
+    ax.text(5.95, 1.48, "+", color=pale, ha="center", va="center", fontsize=11, fontweight="bold")
+    arrow(ax, 6.75, 1.5, 7.6, 1.5)
+    circle(ax, 8.65, 1.5, 0.62, facecolor=teal, edgecolor="none")
+    ax.text(8.65, 1.5, "age", color="white", ha="center", va="center", fontsize=8.5, fontweight="bold")
+    paths["approach"] = os.path.join(outdir, "icon_approach.png")
+    fig.savefig(paths["approach"], transparent=True)
+    plt.close(fig)
+
+    # 3. result: benchmark bars, ours lower
+    fig, ax = canvas()
+    for k, (pub, ours) in enumerate([(2.2, 1.5), (2.8, 1.65), (2.0, 1.6), (2.45, 1.45)]):
+        x = 0.4 + k * 1.75
+        ax.add_patch(Rectangle((x, 0.1), 0.62, pub, facecolor=grey, edgecolor="none"))
+        ax.add_patch(Rectangle((x + 0.7, 0.1), 0.62, ours, facecolor=teal, edgecolor="none"))
+    ax.plot([0.2, 7.4], [0.1, 0.1], color=pale, lw=0.8)
+    arrow(ax, 8.7, 2.7, 8.7, 0.6, col=coral)
+    ax.text(9.55, 1.65, "error", color=pale, ha="center", va="center", fontsize=6.5, rotation=90)
+    paths["result"] = os.path.join(outdir, "icon_result.png")
+    fig.savefig(paths["result"], transparent=True)
+    plt.close(fig)
+
+    # 4. next step: a time-frequency (spectral) map of the EEG
+    fig, ax = canvas()
+    from matplotlib.colors import LinearSegmentedColormap
+    cmap = LinearSegmentedColormap.from_list("spec", ["#1F3B66", "#2E6E8E", "#4FB3B5", "#DCE6EE"])
+    tt, ff = np.meshgrid(np.linspace(0, 1, 120), np.linspace(0, 1, 40))
+    alpha = np.exp(-((ff - 0.32) / 0.07) ** 2) * (0.6 + 0.4 * np.sin(2 * np.pi * 3 * tt) ** 2)
+    beta = 0.35 * np.exp(-((ff - 0.62) / 0.06) ** 2) * (0.5 + 0.5 * np.cos(2 * np.pi * 5 * tt + 1) ** 2)
+    pink = 0.5 * np.exp(-ff / 0.18)
+    z = alpha + beta + pink + 0.06 * rng.random(tt.shape)
+    ax.imshow(z, origin="lower", extent=[0.5, 9.5, 0.25, 2.85], aspect="auto", cmap=cmap, interpolation="bilinear")
+    ax.add_patch(Rectangle((0.5, 0.25), 9.0, 2.6, facecolor="none", edgecolor=pale, lw=0.6))
+    ax.text(0.25, 1.55, "Hz", color=pale, ha="center", va="center", fontsize=6, rotation=90)
+    ax.text(5.0, 0.08, "time", color=pale, ha="center", va="center", fontsize=6)
+    paths["next"] = os.path.join(outdir, "icon_next.png")
+    fig.savefig(paths["next"], transparent=True)
+    plt.close(fig)
+    return paths
+
+
 # ------------------------------------------------------------------ content
 NAVY_CARD, ICE, PALE = "1F3B66", "9FC9CB", "DCE6EE"
 
@@ -135,23 +239,26 @@ def slide0():
              ("3", "OUR RESULT", "A new benchmark",
               "17–42 % lower error than the best published models."),
              ("4", "NEXT STEP", "Clinically oriented foundation model",
-              "In development: an EEG foundation model built on wavelet representations.")]
-    x0, cw, gap, y, ch = 0.6, 2.84, 0.247, 1.9, 3.4
+              "In development: an EEG foundation model built on spectral representations.")]
+    icons = make_overview_icons(os.path.join(HERE, "icons"))
+    pics = [icons["problem"], icons["approach"], icons["result"], icons["next"]]
+    x0, cw, gap, y, ch = 0.6, 2.84, 0.247, 1.42, 3.95
     for k, (num, lab, head, body) in enumerate(cards):
         x = x0 + k * (cw + gap)
         e.append(Box(x, y, cw, ch, NAVY_CARD, radius=0.14, name="overview card"))
-        e.append(Box(x + 0.24, y + 0.3, 0.52, 0.52, TEAL, radius=0.26, name="card badge"))
-        e.append(Text(x + 0.24, y + 0.3, 0.52, 0.52, [P(num, 17, True, WHITE, align="center")], valign="middle",
+        e.append(Box(x + 0.24, y + 0.24, 0.44, 0.44, TEAL, radius=0.22, name="card badge"))
+        e.append(Text(x + 0.24, y + 0.24, 0.44, 0.44, [P(num, 15, True, WHITE, align="center")], valign="middle",
                       name="card number"))
-        e.append(Text(x + 0.9, y + 0.3, cw - 1.1, 0.52, [P(lab, 12, True, ICE)], valign="middle", name="card label"))
-        e.append(Text(x + 0.24, y + 1.08, cw - 0.48, 0.8, [P(head, 17, True, WHITE)], name="card headline"))
-        e.append(Text(x + 0.24, y + 1.86, cw - 0.48, 1.22, [P(body, 14, False, PALE)], name="card text"))
+        e.append(Text(x + 0.8, y + 0.24, cw - 1.0, 0.44, [P(lab, 12, True, ICE)], valign="middle", name="card label"))
+        e.append(Image(x + 0.24, y + 0.84, cw - 0.48, 0.8, pics[k], name="card illustration"))
+        e.append(Text(x + 0.24, y + 1.8, cw - 0.48, 0.8, [P(head, 17, True, WHITE)], name="card headline"))
+        e.append(Text(x + 0.24, y + 2.58, cw - 0.48, 1.25, [P(body, 14, False, PALE)], name="card text"))
     stats = [("103,117", "hospital EEGs for training and testing"), ("5.8 M", "parameters: a compact model"),
              ("5.9 y", "average error on 7,338 unseen hospital EEGs"), ("7", "test cohorts, 5 never seen in training")]
     for k, (big, lab) in enumerate(stats):                 # one key number under each card
         x = x0 + k * (cw + gap)
-        e.append(Text(x + 0.05, 5.5, cw - 0.1, 0.62, [P(big, 30, True, WHITE)], name="key number"))
-        e.append(Text(x + 0.05, 6.12, cw - 0.1, 0.6, [P(lab, 13, False, PALE)], name="key number label"))
+        e.append(Text(x + 0.05, 5.58, cw - 0.1, 0.62, [P(big, 30, True, WHITE)], name="key number"))
+        e.append(Text(x + 0.05, 6.2, cw - 0.1, 0.6, [P(lab, 13, False, PALE)], name="key number label"))
     return Slide(
         "EEG brain age: a new benchmark, and what comes next", "", e, dark=True,
         notes=("Problem: estimate a person's brain age from a routine clinical EEG. Approach: start from large, publicly "
@@ -165,7 +272,7 @@ def slide0():
                "age predictor, without gain; the next-generation model makes this fusion native through wavelets. Result: a new benchmark, 17 to 42 % "
                "lower error than the best published models on the four public cohorts where they report results, and "
                "5.9 years average error on 7,338 unseen Harvard recordings. Next step: a new generation of EEG foundation "
-               "model built on wavelet (multi-scale time-frequency) representations of the signal (slide 5)."))
+               "model built on spectral (time-frequency, e.g. wavelet) representations of the signal (last slide)."))
 
 
 def slide_cohorts():
