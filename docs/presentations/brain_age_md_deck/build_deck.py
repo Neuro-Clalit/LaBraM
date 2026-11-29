@@ -679,7 +679,7 @@ def slide4():
             [("Parameters", lab), ("5.8 M", ours), ("12.5 M", num), ("69.3 M", num)],
             [("Training duration", lab), ("≈ 2,500 h", ours), ("> 9,000 h", num), ("> 60,000 h", num)],
             # verified against each paper: LaBraM abstract; CBraMod Section 3.1 (TUEG, 14,987 subjects); REVE abstract
-            [("Training source", lab), ("≈ 20 datasets", dict(ours, size=11)), ("TUEG: 15.0K people", dict(num, size=11)),
+            [("Training source", lab), ("≈\u00a020\u00a0datasets: >\u00a00.6K\u00a0people", dict(ours, size=11)), ("TUEG: 15.0K people", dict(num, size=11)),
              ("92 datasets: 25.0K people", dict(num, size=11))],
             [("RESULTS", grp), ("", grp), ("", grp), ("", grp)],
             [("Brain age error, years (our data)", lab), ("6.06", ours), ("6.72", num), ("5.81", best)],
@@ -707,7 +707,10 @@ def slide4():
         source=("Training: as published by each model · brain age: one model each, same data and test patients · tasks and "
                 "large model: published balanced accuracy · bold: best"),
         notes=("Table 1.1 (first rows: model size and pretraining data) and Table 1.2 of the encoder comparison. Pretraining data, as "
-               "published: ours (LaBraM, ICLR 2024) about 2,500 hours (2,534.78) from about 20 datasets; CBraMod (ICLR 2025, "
+               "published: ours (LaBraM, ICLR 2024) about 2,500 hours (2,534.78) from about 20 datasets; the paper gives no total "
+               "number of people: the subject counts it states per dataset (Appendix D) add up to 652, including more than "
+               "140 self-collected subjects, and four datasets (TUSZ, TUAR, TUSL, Raw EEG Data) have none, so > 0.6K is a "
+               "lower bound; CBraMod (ICLR 2025, "
                "Section 3.1) the TUEG corpus only, 69,652 recordings of 14,987 subjects (27,062 hours raw), of which 1,109,545 "
                "30-second samples, more than 9,000 hours, remain after removing segments above 100 microvolts; REVE (NeurIPS "
                "2025) more than 60,000 hours from 92 datasets and 25,000 subjects. Parameters as fine-tuned here: CBraMod's "
