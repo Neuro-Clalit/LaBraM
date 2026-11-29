@@ -1120,12 +1120,13 @@ def build_pdf(slides, path):
         bar = band * (0.62 if ns == 1 else 0.33)
         sx = lambda v: px0 + (px1 - px0) * v / ch.xmax
         c.setLineWidth(0.75)
+        whole = all(float(t).is_integer() for t in ch.ticks)  # same rule as the PowerPoint axis format ("0" / "0.0")
         for t in ch.ticks:                                   # grid + tick labels
             c.setStrokeColor(HexColor("#E3E8EC"))
             c.line(sx(t) * 72, Y(py0), sx(t) * 72, Y(py1))
             c.setFillColor(HexColor("#" + MUTED))
             c.setFont(FONT, ch.val_size - 1)
-            lab = f"{t:g}" if float(t).is_integer() else f"{t:.1f}"
+            lab = f"{t:.0f}" if whole else f"{t:.1f}"
             c.drawCentredString(sx(t) * 72, Y(py1 + 0.22), lab)
         c.setStrokeColor(HexColor("#" + LINE))
         c.line(sx(0) * 72, Y(py0), sx(0) * 72, Y(py1))
