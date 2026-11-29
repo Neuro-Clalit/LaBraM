@@ -253,7 +253,7 @@ def slide0():
         e.append(Image(x + 0.24, y + 0.84, cw - 0.48, 0.8, pics[k], name="card illustration"))
         e.append(Text(x + 0.24, y + 1.8, cw - 0.48, 0.8, [P(head, 17, True, WHITE)], name="card headline"))
         e.append(Text(x + 0.24, y + 2.58, cw - 0.48, 1.25, [P(body, 14, False, PALE)], name="card text"))
-    stats = [("103,117", "hospital EEGs for training and testing"), ("5.8 M", "parameters: a compact model"),
+    stats = [("103.1K", "hospital EEGs for training and testing"), ("5.8 M", "parameters: a compact model"),
              ("5.9 y", "average error on 7,338 unseen hospital EEGs"), ("7", "test cohorts, 5 never seen in training")]
     for k, (big, lab) in enumerate(stats):                 # one key number under each card
         x = x0 + k * (cw + gap)
