@@ -196,7 +196,7 @@ def slide_cohorts():
     #        cohort,    source,                                   EEGs,  people, normal / abnormal,           test,          CV,            published,      who
     data = [("Temple", "Temple Univ. Hospital, USA; clinical", 31312, 13978, "39 % / 53 %", (4.52, 7.50), (6.68, 7.88), (6.60, 12.85),
              "Gemein 2024; trained on Temple"),
-            ("Harvard", "4 Boston hospitals (HEEDB); clinical", 71805, 57678, "20 % / 31 %", 5.94, 6.17, None, "none published"),
+            ("Harvard", "4 Boston hospitals (HEEDB); clinical", 71805, 57678, "20 % / 31 %", (5.69, 6.49), 6.17, None, "none published"),
             ("TDBRAIN", "Brainclinics, Netherlands; psychiatry", 1346, 1274, "16 % / 84 %¹", 4.92, None, 5.96,
              "Khayretdinova 2022; in-cohort"),
             ("LEMON", "MPI Leipzig, Germany; research", 215, 215, "healthy", 4.67, None, 7.75, "Engemann 2022; in-cohort"),
@@ -209,7 +209,7 @@ def slide_cohorts():
                      cell(test, pub), pubc(pub), (who, mut)])
     e = [Table(0.6, 1.85, [1.3, 3.0, 1.4, 1.6, 1.05, 1.25, 2.5], [0.62] + [0.55] * 6, rows, name="cohort table")]
     e.append(Box(0.6, 5.97, 0.32, 0.22, MARK, line=LINE, name="legend swatch"))
-    e.append(Text(1.02, 5.92, 11.6, 0.32, [P("ours better than the best published result, or within 0.1 y.  Temple: normal / abnormal EEG.  "
+    e.append(Text(1.02, 5.92, 11.6, 0.32, [P("ours better than the best published result, or within 0.1 y.  Temple, Harvard: normal / abnormal EEG.  "
                                            "Shares: EEG reports (rest: no report).  NA: not available.", 11, False, MUTED)],
                   valign="middle", name="legend"))
     return Slide(
@@ -223,8 +223,9 @@ def slide_cohorts():
                "patients from four Boston hospitals, 20 % normal, 31 % abnormal, 49 % without a report. TDBRAIN: 1,346 "
                "sessions of 1,274 people, ages 5 to 88; we score the 1,113 adult sessions (179 healthy controls, 934 "
                "patients). LEMON: 215 EEGs; Dortmund: 816 sessions of 608 people; SRM: 153 EEGs of 111 people. Ours: the "
-               "5-model ensemble on held-out (Temple, Harvard) or never-seen (external) recordings; for Temple, normal / "
-               "abnormal EEG reports. Published: Gemein et al. 2024 trained on Temple normal EEGs and report 6.60 (normal) "
+               "5-model ensemble on held-out (Temple, Harvard) or never-seen (external) recordings; for Temple and Harvard, "
+               "normal / abnormal EEG reports (Harvard: 5.69 / 6.49 years; all 7,338 recordings including those without a "
+               "report: 5.94). Published: Gemein et al. 2024 trained on Temple normal EEGs and report 6.60 (normal) "
                "and 12.85 (abnormal) years; the other published models were trained and tested inside their cohort. Marked "
                "cells: ours better or within 0.1 year. Dortmund: Hajhassani et al. 2026 (arXiv 2609.31195, full paper) "
                "trained on TUEG and tested on Dortmund without retraining, like us: best MAE 7.69 years (R2 0.59, median "
