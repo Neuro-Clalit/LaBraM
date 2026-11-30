@@ -52,8 +52,9 @@ report status and pathology group: the notebook **`notebooks/fm_encoder_summary.
     holds on fold 0 only: REVE alone does not replace LaBraM** (Table 7.22). As a sixth member of
     the P4 ensemble every REVE fold lowers the error on every cohort, by 0.12 years on test and
     0.14 to 0.40 on Dortmund, TDBRAIN, SRM and CHBP (Table 7.23). Fold 4 trains on the local GPU
-    (end about 1 Dec, 16:00 UTC); the fold-2 job hung on SageMaker after its first step and was
-    stopped, not restarted (Table 7.2). The 5-fold REVE ensemble needs both.
+    (end about 1 Dec, 16:00 UTC); the first fold-2 job hung on SageMaker after its first step,
+    and fold 2 was resubmitted on 30 Nov, 10:53 UTC (end about 2 Dec, 03:00 UTC; Table 7.2). The
+    5-fold REVE ensemble needs both.
 
 The target of every comparison is the best single model on the same split: **P4_L1 fold 0,
 validation 6.59 years, test 6.06 years** (`docs/mil_stage1_results.md`, Table 13.14).
@@ -625,7 +626,8 @@ All on fold 0 with P4's schedule of 17 epochs (8 window epochs, 1 epoch that tra
 | `CB5_L1` | SageMaker, on-demand `ml.g5.4xlarge`, 24 loader workers | `labram-mil-cb5-l1-f0-fold-0-2026-11-26-19-26-48-628`; ClearML task `heedb_mil_CB5_L1_fold0` | finished: all 17 epochs trained and scored by 27 Nov, 08:30 UTC (59 min per window epoch, 33 min per joint epoch); the job then spent 2.7 h in SageMaker's final upload, 15.7 h billed; results in `/data/runs/heedb/fm_encoders/CB5_L1/fold_0` (Table 7.13). A first job on `ml.g5.2xlarge` (`…-12-51-19-517`) was killed for host memory after 1.3 h, before the end of epoch 0 |
 | `RV5_L1` | SageMaker, on-demand `ml.g5.8xlarge`, for epochs 1–6; then local A10G, systemd unit `labram-rv5-l1-f0` | SageMaker `labram-mil-rv5-l1-f0-fold-0-2026-11-26-19-05-37-271` (ClearML task `heedb_mil_RV5_L1_fold0`); local `/data/runs/heedb/fm_encoders/heedb_mil_RV5_L1_fold0_local_cv5/fold_0` (ClearML task `heedb_mil_RV5_L1_fold0_local`), log `/data/runs/heedb/fm_encoders/RV5_L1_fold0.log` | finished 28 Nov, 08:34 UTC; best epoch 10 (Table 7.18). About 39 h of training in total: the head-only epoch 0 on `ml.g5.2xlarge` (1.6 h), epochs 1–6 on `ml.g5.8xlarge` (19.4 h billed), epochs 7–16 on the local GPU (18.1 h; moved at the start of epoch 7 from the SageMaker job's epoch-6 checkpoint with `scripts/mil_runs/resume_local_from_sagemaker.sh`, same step time on both). The first job on `ml.g5.2xlarge` (`…-12-51-36-446`) was killed for host memory in epoch 1 |
 | `RV5_L1` fold 1, then fold 4 | local A10G, one systemd unit `labram-rv5-l1-f1f4` (`ENCODER=reve5 FOLD=k scripts/mil_runs/run_local_fm.sh`) | `/data/runs/heedb/fm_encoders/heedb_mil_RV5_L1_fold<k>_local_cv5/fold_<k>`, logs `/data/runs/heedb/fm_encoders/RV5_L1_fold<k>.log` | fold 1 finished 30 Nov, 01:44 UTC after 38.3 h; best epoch 13 (Tables 7.21, 7.22). Fold 4 started 30 Nov, 01:45 UTC (about 3 h per window epoch), end expected about 1 Dec, 16:00 UTC |
-| `RV5_L1` fold 2 | SageMaker, on-demand `ml.g5.8xlarge`, 16 loader workers | `labram-mil-rv5-l1-f2-fold-2-2026-11-28-11-18-59-818` | **hung**: logged its first training step at 11:28 UTC, then nothing; GPU at 0 % and CPU at about 1.4 % for 12 hours, no checkpoint saved. Stopped on 28 Nov, 23:35 UTC after 12.2 h billed. Not resubmitted (needs a decision, Section 7.10) |
+| `RV5_L1` fold 2 | SageMaker, on-demand `ml.g5.8xlarge`, 16 loader workers | `labram-mil-rv5-l1-f2-fold-2-2026-11-28-11-18-59-818` | **hung**: logged its first training step at 11:28 UTC, then nothing; GPU at 0 % and CPU at about 1.4 % for 12 hours, no checkpoint saved. Stopped on 28 Nov, 23:35 UTC after 12.2 h billed |
+| `RV5_L1` fold 2, second job | SageMaker, on-demand `ml.g5.8xlarge`, 10 loader workers | `labram-mil-rv5-l1-f2-fold-2-2026-11-30-10-53-04-899` | submitted 30 Nov, 10:53 UTC, training from 10:59 UTC; past step 690 of epoch 0 at 11:05 UTC (0.35 s per step, half of it waiting for data), so past the point where the first job hung; end expected about 2 Dec, 03:00 UTC |
 | `RV5_L1` fold 3 | SageMaker, on-demand `ml.g5.4xlarge`, 10 loader workers | `labram-mil-rv5-l1-f3-fold-3-2026-11-28-11-19-16-501`; results in `/data/runs/heedb/fm_encoders/RV5_L1_fold3_sm/fold_3` (from the S3 checkpoint folder; its `log/run.log` holds only the target-statistics line, copied from the job's CloudWatch log) | finished training 30 Nov, 02:49 UTC after 39.5 h, all 17 epochs scored; best epoch 11 (Tables 7.21, 7.22). Host memory 41–48 % of 64 GB, steady. The job was still in SageMaker's final upload at 05:10 UTC |
 
 - The CBraMod run was stopped from outside on 25 Nov at 04:19 UTC, in epoch 5: the nightly Claude
@@ -1491,7 +1493,7 @@ Reading Table 7.20:
    P4 ensemble and with both together. About 40 hours per fold on one A10G. Each fold is
    compared with P4 on the same fold (its validation recordings) and on the shared test and
    external cohorts, with the scripts of Section 8. Folds 1 and 3 are done (Section 7.10: the
-   test gain holds, the external level does not), fold 4 trains, fold 2 waits for a decision.
+   test gain holds, the external level does not), fold 4 trains, fold 2 was resubmitted on 30 Nov.
 2. **A sixth LaBraM model as a control for Tables 7.16 and 7.17** (P4 on fold 0 with another
    seed, about 13 hours): how much of the ensemble gain any additional model would give.
 3. **Why REVE is worse on SRM**, from the saved predictions (a constant offset or scattered
@@ -1505,7 +1507,7 @@ Reading Table 7.20:
 `RV5_L1` on folds 1 to 4 of P4's split, with the same recipe and the same evaluation as fold 0
 (Table 7.2). Each fold is compared with P4 on the same fold: its validation recordings are that
 fold's, the test recordings and the external cohorts are shared by all folds. Folds 0, 1 and 3 are
-finished (30 Nov, 05:00 UTC); fold 4 trains, fold 2 has not run.
+finished (30 Nov, 05:00 UTC); fold 4 trains, fold 2 was resubmitted on 30 Nov, 10:53 UTC.
 
 ### Table 7.21. `RV5_L1` against P4 per fold at the same epoch
 
@@ -1513,8 +1515,8 @@ Validation / test MAE in years (Eq. (6.4)) after selected epochs, as in Table 7.
 REVE's head only, epoch 7 ends the window phase, epoch 8 trains the pool only, 16 is the last.
 "best": each run at its own best validation epoch (`RV5_L1` / P4). TrainEval = MAE on the scored
 sample of training recordings (Table 7.6); LEMON as scored during training (first 5 minutes; the
-full recordings are in Table 7.22). Folds 0, 1 and 3 are finished; fold 4 trains, fold 2 has not
-run. "–": not scored at that epoch.
+full recordings are in Table 7.22). Folds 0, 1 and 3 are finished; fold 4 and the resubmitted fold 2
+train. "–": not scored at that epoch.
 
 | Fold | Epoch | `RV5_L1` val / test | P4 val / test | `RV5_L1` TrainEval | P4 TrainEval | `RV5_L1` LEMON | P4 LEMON |
 |---|---|---|---|---|---|---|---|
@@ -1644,8 +1646,8 @@ visible from outside the container; the pattern (everything idle after the first
 data read that never returned on the streamed (FastFile) input or a deadlocked data-loader
 worker. The same instance type with 16 workers ran fold 0's epochs 1 to 6 without trouble, so it
 is not systematic. The job was stopped after 12.2 hours billed and has not been restarted; that
-needs a decision (resubmit on SageMaker, or run it locally after fold 4, from about 1 Dec, 16:00
-UTC to 3 Dec).
+was resubmitted on 30 Nov, 10:53 UTC, on the same instance type with 10 loader workers instead of
+16 (Table 7.2).
 
 ## 8. How to run
 
@@ -1689,7 +1691,7 @@ systemd-run --user --unit=labram-rv5-l1-f0 --collect --working-directory=$PWD \
     --setenv=WEIGHTS=./checkpoints/reve-base.safetensors /bin/bash -c \
     'scripts/mil_runs/resume_local_from_sagemaker.sh run RV5_L1 >> /data/runs/heedb/fm_encoders/RV5_L1_fold0.log 2>&1'
 # REVE with its authors' protocol on the other folds (Table 7.2): SageMaker, or the local GPU
-ONLY=RV5_L1 FOLD=2 SPOT=false INSTANCE=ml.g5.8xlarge WORKERS=16 scripts/mil_runs/submit_grid.sh
+ONLY=RV5_L1 FOLD=2 SPOT=false INSTANCE=ml.g5.8xlarge WORKERS=10 scripts/mil_runs/submit_grid.sh
 ENCODER=reve5 FOLD=1 scripts/mil_runs/run_local_fm.sh output.auto_resume=true
 # a fold run re-scored on its own validation fold (exact: reproduces the logged validation MAE)
 python scripts/eval_age_by_cohort.py --data-path /data/datasets/HEEDB/v4.1/cohorts/tuh_heedb_v1 \
