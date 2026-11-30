@@ -5,12 +5,14 @@ Cohorts: the 7,612 held-out test recordings (first 5 minutes; per-recording pred
 runs' test bag-weight files) and LEMON, Dortmund, TDBRAIN, SRM, CHBP as scored by
 ``scripts/eval_age_by_cohort.py`` (``scripts/external_runs/fm_external.sh score``), adults only.
 
-Per cohort: the MAE of P4 fold 0 and of the run with the paired difference and its bootstrap
-interval (``labram.eval.cv_compare.bootstrap_delta_mae``), and the same for averages of models:
+Per cohort: the MAE of the reference P4 fold (``--ref-fold``, default 0; a cross-validation fold
+of the run is paired with P4 on the same fold) and of the run with the paired difference and its
+bootstrap interval (``labram.eval.cv_compare.bootstrap_delta_mae``), and the same for averages of
+models:
 
-* ``pair``     mean of P4 fold 0 and the run, against P4 fold 0;
-* ``control``  mean of P4 fold 0 and another P4 fold (averaged over the other folds), i.e. what a
-               second LaBraM model gives;
+* ``pair``     mean of the reference P4 fold and the run, against that fold;
+* ``control``  mean of the reference P4 fold and another P4 fold (averaged over the other folds),
+               i.e. what a second LaBraM model gives;
 * ``ens``      the mean of all available P4 folds, and that ensemble with the run as one more
                member of equal weight, against the ensemble.
 
@@ -78,10 +80,11 @@ def _delta(pred, ref, age):
     return float((pred - age).abs().mean()), b["dMAE"], b["lo"], b["hi"]
 
 
-def compare(name, age, p4_folds, run):
-    """One row: ``p4_folds`` a frame of P4 predictions per fold (``P4_L1_f0`` first), ``run`` a series."""
-    f0 = p4_folds["P4_L1_f0"]
-    others = [c for c in p4_folds.columns if c != "P4_L1_f0"]
+def compare(name, age, p4_folds, run, ref="P4_L1_f0"):
+    """One row: ``p4_folds`` a frame of P4 predictions per fold, ``run`` a series, ``ref`` the P4
+    fold every paired difference is taken against."""
+    f0 = p4_folds[ref]
+    others = [c for c in p4_folds.columns if c != ref]
     ens = p4_folds.mean(axis=1)
     k = p4_folds.shape[1]
     row = dict(cohort=name, n=len(age), p4_folds=k, p4=float((f0 - age).abs().mean()))
@@ -98,6 +101,8 @@ def main():
     ap.add_argument("--tag", required=True, help="file tag of the run's scores: <cohort>_all_<tag>.json")
     ap.add_argument("--name", required=True, help="the run's name inside those files, e.g. RV4DP_L1_f0")
     ap.add_argument("--test-parquet", default=None, help="the run's test bag-weight file at its best epoch")
+    ap.add_argument("--ref-fold", type=int, default=0,
+                    help="the P4 fold the run is paired with (a CV fold of the run: the same fold)")
     ap.add_argument("--eval-dir", default="/data/runs/heedb/fm_encoders/eval")
     ap.add_argument("--p4-dir", default="/data/runs/heedb/external_eval")
     ap.add_argument("--p4-test", default="/data/runs/fm_probe/p4_f0_rescore.json")
@@ -110,6 +115,7 @@ def main():
     ap.add_argument("--out", default=None, help="CSV (default <eval-dir>/<tag>_vs_p4.csv)")
     args = ap.parse_args()
 
+    ref = f"P4_L1_f{args.ref_fold}"
     rows = []
     if args.test_parquet:
         run = recording_predictions(args.test_parquet)
@@ -129,7 +135,7 @@ def main():
                 groups += [(f"{base}_{g}", m & (label == g)) for g in ("normal", "abnormal", "unlabelled")
                            if (m & (label == g)).any()]
         for name, m in groups:
-            rows.append(compare(name, run.age[m], p4[m], run.pred[m]))
+            rows.append(compare(name, run.age[m], p4[m], run.pred[m], ref))
     for cohort, folder in COHORTS.items():
         path = os.path.join(args.eval_dir, f"{cohort}_all_{args.tag}.json")
         if not os.path.exists(path):
@@ -146,14 +152,14 @@ def main():
         run = run.reindex(p4.index)
         if run.isna().any() or p4.isna().any().any():
             raise ValueError(f"{cohort}: the run and P4 were not scored on the same recordings")
-        rows.append(compare(cohort, age[keep], p4[keep], run[keep]))
+        rows.append(compare(cohort, age[keep], p4[keep], run[keep], ref))
         if args.by_report:
             label = _report_labels(os.path.join(args.cohorts_root, folder, "cohorts", f"{cohort}_v1"))
             label = label.reindex(p4.index).fillna("unlabelled").to_numpy()
             for g in ("normal", "abnormal", "unlabelled"):
                 m = keep & (label == g)
                 if m.any():
-                    rows.append(compare(f"{cohort}_{g}", age[m], p4[m], run[m]))
+                    rows.append(compare(f"{cohort}_{g}", age[m], p4[m], run[m], ref))
     table = pd.DataFrame(rows)
     out = args.out or os.path.join(args.eval_dir, f"{args.tag}_vs_p4{'_by_report' if args.by_report else ''}.csv")
     table.to_csv(out, index=False)
