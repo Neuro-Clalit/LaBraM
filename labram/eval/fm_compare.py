@@ -10,7 +10,13 @@ Models (all trained and selected on fold 0 of P4's 5-fold subject split):
 * ``P4ens (LaBraM)``         the mean of the 5 P4 fold models (test split and external cohorts only:
                              the other folds trained on fold 0's validation recordings);
 * ``P4ens (LaBraM) + REVE``  that ensemble with REVE as a sixth member of equal weight
-                             (``+ CBraMod`` likewise).
+                             (``+ CBraMod`` likewise);
+* ``REVEens``                the mean of the 5 RV5_L1 fold models (``REVE_CV``; test split and
+                             external cohorts only);
+* ``P4ens (LaBraM) + REVEens`` the mean of the two ensembles (each encoder at equal weight).
+
+The single fold models of both encoders are kept as columns ``P4 f<k>`` and ``REVE f<k>`` of
+``test_split`` and ``external`` (``cv_single`` pairs them fold by fold).
 
 Sets: ``heldout`` = the adult recordings of the training cohort (Temple + Harvard) that no fold-0
 model trained on, i.e. fold 0's validation fold and the test split; ``test`` = the test split
@@ -42,16 +48,28 @@ RUNS = {
              "/data/runs/heedb/fm_encoders/heedb_mil_RV5_L1_fold0_local_cv5/fold_0/analysis/test_bag_weights_epoch10.parquet"),
 }
 EXT_TAG = {"CBraMod": ("cb5", "CB5_L1_f0"), "REVE": ("rv5", "RV5_L1_f0")}
+FM_RUNS = "/data/runs/heedb/fm_encoders"
+# RV5_L1 fold k: run folder, best validation epoch, tag of its external scores (key RV5_L1_f<k>)
+REVE_CV = {
+    0: (f"{FM_RUNS}/heedb_mil_RV5_L1_fold0_local_cv5/fold_0", 10, "rv5"),
+    1: (f"{FM_RUNS}/heedb_mil_RV5_L1_fold1_local_cv5/fold_1", 13, "rv5_f1"),
+    2: (f"{FM_RUNS}/RV5_L1_fold2_sm/fold_2", 11, "rv5_f2"),
+    3: (f"{FM_RUNS}/RV5_L1_fold3_sm/fold_3", 11, "rv5_f3"),
+    4: (f"{FM_RUNS}/heedb_mil_RV5_L1_fold4_local_cv5/fold_4", 13, "rv5_f4"),
+}
+FOLDS = tuple(REVE_CV)
 EXTERNAL = {"lemon": "LEMON", "dortmund": "DORTMUND", "tdbrain": "TDBRAIN", "srm": "SRM", "chbp": "CHBP"}
 OPEN = ("lemon", "dortmund", "chbp")
 NAME = {"lemon": "LEMON", "dortmund": "Dortmund", "tdbrain": "TDBRAIN", "srm": "SRM", "chbp": "CHBP"}
 
 P4, CB, RV = "P4 (LaBraM)", "CBraMod", "REVE"
 P4ENS, P4ENS_RV, P4ENS_CB = "P4ens (LaBraM)", "P4ens (LaBraM) + REVE", "P4ens (LaBraM) + CBraMod"
+REVEENS, BOTH = "REVEens", "P4ens (LaBraM) + REVEens"
 SINGLE = [P4, CB, RV]
 ALL = [P4, CB, RV, P4ENS, P4ENS_RV]
 # reference palette (docs: dataviz), categorical slots in fixed order; one colour per model everywhere
 COLOR = {RV: "#257de0", CB: "#f47230", P4: "#00b894", P4ENS: "#f2a600", P4ENS_RV: "#ee7fac", P4ENS_CB: "#6a4ce2"}
+COLOR[REVEENS], COLOR[BOTH] = COLOR[RV], COLOR[P4ENS_RV]     # same encoder / same idea, no new hue
 STATUS_COLOR = {"normal": "#008a17", "unlabelled": "#6a4ce2", "abnormal": "#ec4647"}
 GROUP_COLOR = {"reference": "#4d4d4d", "stroke": "#ee7fac", "epilepsy": "#008a17", "dementia": "#6a4ce2"}
 INK, MUTED, GRID = "#191919", "#666666", "#e4e3df"
@@ -114,17 +132,32 @@ def _p4_fold_test(k):
     return bag_predictions(path)
 
 
+def _reve_fold_test(k):
+    run, epoch, _ = REVE_CV[k]
+    return bag_predictions(os.path.join(run, "analysis", f"test_bag_weights_epoch{epoch:02d}.parquet"))
+
+
+def _add_cv(x, p4_folds, reve_folds):
+    """The fold models as columns ``P4 f<k>`` / ``REVE f<k>`` and the ensembles built from them."""
+    if p4_folds.isna().any().any() or reve_folds.isna().any().any():
+        raise ValueError("a fold model lacks a recording")
+    for k in FOLDS:
+        x[f"P4 f{k}"], x[f"REVE f{k}"] = p4_folds[k], reve_folds[k]
+    x[P4ENS] = p4_folds.mean(axis=1)
+    x[P4ENS_RV] = (p4_folds.sum(axis=1) + x[RV]) / (p4_folds.shape[1] + 1)
+    x[P4ENS_CB] = (p4_folds.sum(axis=1) + x[CB]) / (p4_folds.shape[1] + 1)
+    x[REVEENS] = reve_folds.mean(axis=1)
+    x[BOTH] = (x[P4ENS] + x[REVEENS]) / 2
+    return x
+
+
 def test_split(min_age=18.0):
-    """The adult test recordings with the single models and the two ensembles."""
+    """The adult test recordings with the single models, the fold models and the ensembles."""
     x, groups = heldout(min_age)
     x = x[x["split"] == "test"].copy()
-    folds = pd.DataFrame({"f0": x[P4], **{f"f{k}": _p4_fold_test(k).reindex(x.index) for k in (1, 2, 3, 4)}})
-    if folds.isna().any().any():
-        raise ValueError("a P4 fold model lacks a test recording")
-    x[P4ENS] = folds.mean(axis=1)
-    x[P4ENS_RV] = (folds.sum(axis=1) + x[RV]) / (folds.shape[1] + 1)
-    x[P4ENS_CB] = (folds.sum(axis=1) + x[CB]) / (folds.shape[1] + 1)
-    return x, groups
+    p4 = pd.DataFrame({0: x[P4], **{k: _p4_fold_test(k).reindex(x.index) for k in FOLDS[1:]}})
+    reve = pd.DataFrame({k: _reve_fold_test(k).reindex(x.index) for k in FOLDS})
+    return _add_cv(x, p4, reve), groups
 
 
 def _json_predictions(path, prefix):
@@ -151,10 +184,12 @@ def external(min_age=18.0):
         x[P4] = f["P4_L1_f0"]
         for m, (tag, key) in EXT_TAG.items():
             x[m] = _json_predictions(os.path.join(EVAL, f"{cohort}_all_{tag}.json"), key)[key].reindex(f.index)
-        x[P4ENS] = f.mean(axis=1)
-        x[P4ENS_RV] = (f.sum(axis=1) + x[RV]) / (f.shape[1] + 1)
-        x[P4ENS_CB] = (f.sum(axis=1) + x[CB]) / (f.shape[1] + 1)
-        if x[ALL + ["age"]].isna().any().any():
+        p4 = pd.DataFrame({k: f[f"P4_L1_f{k}"] for k in FOLDS})
+        reve = pd.DataFrame({k: _json_predictions(os.path.join(EVAL, f"{cohort}_all_{tag}.json"),
+                                                  f"RV5_L1_f{k}")[f"RV5_L1_f{k}"].reindex(f.index)
+                             for k, (_, _, tag) in REVE_CV.items()})
+        x = _add_cv(x, p4, reve)
+        if x[ALL + [REVEENS, BOTH, "age"]].isna().any().any():
             raise ValueError(f"{cohort}: the models were not scored on the same recordings")
         out.append(x[x["age"] >= min_age])
     return pd.concat(out)
@@ -218,6 +253,37 @@ def shown(df, deltas):
         if c in out:
             out[c] = [f"{int(v):,}" if pd.notna(v) else "–" for v in out[c]]
     return out
+
+
+def logged_val(run_dir):
+    """Best validation MAE (years) a run logged on its own validation fold (``train_state.json``)."""
+    return float(json.load(open(os.path.join(run_dir, "train_state.json")))["best_val"])
+
+
+def rule(harvard, lemon, dortmund):
+    """The decision rule (Section 2 of the report) on three (Δ, lo, hi): better on the Harvard test
+    recordings, not worse on LEMON and Dortmund."""
+    if harvard[2] >= 0:
+        return "fails (Harvard)"
+    worse = [name for name, d in (("LEMON", lemon), ("Dortmund", dortmund)) if d[1] > 0]
+    return f"fails ({', '.join(worse)})" if worse else "passes"
+
+
+def cv_single(test, ext, cluster="subject"):
+    """One row per fold: REVE fold k against P4 fold k. Validation = the difference of their logged
+    best validation MAEs (each fold's own recordings, no interval); the other columns are paired
+    differences (Δ, lo, hi) with a 95 % people-bootstrap interval, and the decision rule."""
+    sets = [("Test, Harvard", test[test["family"] == "harvard"])]
+    sets += [(NAME[c], ext[ext["cohort"] == c]) for c in ("lemon", "dortmund", "tdbrain")]
+    rows = []
+    for k, (run, _, _) in REVE_CV.items():
+        p4_val = logged_val(os.path.join(P4_CV, f"fold_{k}", "cv", f"fold_{k}"))
+        row = {"Fold": k, "Validation": logged_val(run) - p4_val}
+        for name, s in sets:
+            row[name] = paired_delta(s[f"REVE f{k}"] - s["age"], s[f"P4 f{k}"] - s["age"], s[cluster])
+        row["Decision rule"] = rule(row["Test, Harvard"], row["LEMON"], row["Dortmund"])
+        rows.append(row)
+    return pd.DataFrame(rows).set_index("Fold")
 
 
 def band_sets(x):

@@ -46,17 +46,16 @@ report status and pathology group: the notebook **`notebooks/fm_encoder_summary.
     (Table 7.17). A second LaBraM fold adds less (Table 7.16).
   - **Cost.** A REVE fold takes about 39 hours on one A10G against 13 for P4, and the model has
     69.3 M weights against 5.8 M.
-  - **Cross-validation, 4 of 5 folds (Section 7.10).** On every fold REVE has the lower error
-    on test, by 0.19 to 0.24 years (Harvard; intervals excluding 0), but on folds 1, 3 and 4 it
-    is worse on LEMON (+0.46 to +0.52) and on folds 3 and 4 also on Dortmund (+0.28, +0.22), so
-    **the decision rule holds on fold 0 only: a single REVE model does not replace LaBraM**
-    (Table 7.22). The 4-fold REVE ensemble beats the P4 ensemble of the same folds on test
-    (−0.29 years) and on TDBRAIN (−0.17) and is level on LEMON (+0.32, interval just including
-    0) and Dortmund (Table 7.24). **Both ensembles together are the best model**: 0.29 years
-    better than the 5-fold P4 ensemble on test, 0.29 on Dortmund and 0.37 on TDBRAIN, and worse
-    nowhere (Table 7.24); every single REVE fold also helps the P4 ensemble (Table 7.23). Fold 2
-    (resubmitted on 30 Nov after the first job hung) trains on SageMaker, end about 2 Dec,
-    02:30 UTC (Table 7.2).
+  - **Cross-validation, all 5 folds (Section 7.10, finished 2 Dec).** On every fold REVE has
+    the lower error on test, by 0.19 to 0.24 years (Harvard; intervals excluding 0), but on
+    folds 1, 3 and 4 it is worse on LEMON (+0.46 to +0.52) and on folds 2, 3 and 4 on Dortmund
+    (+0.17 to +0.28), so **the decision rule holds on fold 0 only: a single REVE model does not
+    replace LaBraM** (Table 7.22; with intervals over people instead of recordings it holds on
+    folds 0 and 2, the summary report's Table 9.1). The 5-fold REVE ensemble beats the 5-fold P4 ensemble on test
+    (−0.30 years) and on TDBRAIN (−0.19) and is level on LEMON (+0.28) and Dortmund (−0.05),
+    both intervals including 0 (Table 7.24). **Both ensembles together are the best model**:
+    0.30 years better than the P4 ensemble on test, 0.28 on Dortmund and 0.36 on TDBRAIN, and
+    worse nowhere (Table 7.24); every single REVE fold also helps the P4 ensemble (Table 7.23).
 
 The target of every comparison is the best single model on the same split: **P4_L1 fold 0,
 validation 6.59 years, test 6.06 years** (`docs/mil_stage1_results.md`, Table 13.14).
@@ -629,7 +628,7 @@ All on fold 0 with P4's schedule of 17 epochs (8 window epochs, 1 epoch that tra
 | `RV5_L1` | SageMaker, on-demand `ml.g5.8xlarge`, for epochs 1–6; then local A10G, systemd unit `labram-rv5-l1-f0` | SageMaker `labram-mil-rv5-l1-f0-fold-0-2026-11-26-19-05-37-271` (ClearML task `heedb_mil_RV5_L1_fold0`); local `/data/runs/heedb/fm_encoders/heedb_mil_RV5_L1_fold0_local_cv5/fold_0` (ClearML task `heedb_mil_RV5_L1_fold0_local`), log `/data/runs/heedb/fm_encoders/RV5_L1_fold0.log` | finished 28 Nov, 08:34 UTC; best epoch 10 (Table 7.18). About 39 h of training in total: the head-only epoch 0 on `ml.g5.2xlarge` (1.6 h), epochs 1–6 on `ml.g5.8xlarge` (19.4 h billed), epochs 7–16 on the local GPU (18.1 h; moved at the start of epoch 7 from the SageMaker job's epoch-6 checkpoint with `scripts/mil_runs/resume_local_from_sagemaker.sh`, same step time on both). The first job on `ml.g5.2xlarge` (`…-12-51-36-446`) was killed for host memory in epoch 1 |
 | `RV5_L1` fold 1, then fold 4 | local A10G, one systemd unit `labram-rv5-l1-f1f4` (`ENCODER=reve5 FOLD=k scripts/mil_runs/run_local_fm.sh`) | `/data/runs/heedb/fm_encoders/heedb_mil_RV5_L1_fold<k>_local_cv5/fold_<k>`, logs `/data/runs/heedb/fm_encoders/RV5_L1_fold<k>.log` | fold 1 finished 30 Nov, 01:44 UTC after 38.3 h; best epoch 13 (Tables 7.21, 7.22). Fold 4 started 30 Nov, 01:45 UTC and finished 1 Dec, 16:04 UTC after 38.3 h (3.0 h per window epoch, 1.6 h per joint epoch); best epoch 13 (Tables 7.21, 7.22) |
 | `RV5_L1` fold 2 | SageMaker, on-demand `ml.g5.8xlarge`, 16 loader workers | `labram-mil-rv5-l1-f2-fold-2-2026-11-28-11-18-59-818` | **hung**: logged its first training step at 11:28 UTC, then nothing; GPU at 0 % and CPU at about 1.4 % for 12 hours, no checkpoint saved. Stopped on 28 Nov, 23:35 UTC after 12.2 h billed |
-| `RV5_L1` fold 2, second job | SageMaker, on-demand `ml.g5.8xlarge`, 10 loader workers | `labram-mil-rv5-l1-f2-fold-2-2026-11-30-10-53-04-899` | submitted 30 Nov, 10:53 UTC, training from 10:59 UTC; past step 690 of epoch 0 at 11:05 UTC (0.35 s per step, half of it waiting for data), so past the point where the first job hung; in epoch 11 of 0–16 on 1 Dec, 16:30 UTC with GPU use at 100 % and host memory at 19–24 % of 128 GB throughout (1.75 h per joint epoch); end expected about 2 Dec, 02:30 UTC (Table 7.21) |
+| `RV5_L1` fold 2, second job | SageMaker, on-demand `ml.g5.8xlarge`, 10 loader workers | `labram-mil-rv5-l1-f2-fold-2-2026-11-30-10-53-04-899`; results in `/data/runs/heedb/fm_encoders/RV5_L1_fold2_sm/fold_2` (from the S3 checkpoint folder, `log/run.log` with the target-statistics line copied from CloudWatch, as for fold 3) | submitted 30 Nov, 10:53 UTC, training from 10:59 UTC; past step 690 of epoch 0 at 11:05 UTC (0.35 s per step, half of it waiting for data), so past the point where the first job hung. Finished training 2 Dec, 02:28 UTC after 39.5 h, all 17 epochs scored; best epoch 11 (Tables 7.21, 7.22). GPU use at 100 %, host memory at most 25 % of 128 GB (3.2 h per window epoch, 1.75 h per joint epoch). The job was still in SageMaker's final upload at 04:40 UTC |
 | `RV5_L1` fold 3 | SageMaker, on-demand `ml.g5.4xlarge`, 10 loader workers | `labram-mil-rv5-l1-f3-fold-3-2026-11-28-11-19-16-501`; results in `/data/runs/heedb/fm_encoders/RV5_L1_fold3_sm/fold_3` (from the S3 checkpoint folder; its `log/run.log` holds only the target-statistics line, copied from the job's CloudWatch log) | finished training 30 Nov, 02:49 UTC after 39.5 h, all 17 epochs scored; best epoch 11 (Tables 7.21, 7.22). Host memory 41–48 % of 64 GB, steady. The job was still in SageMaker's final upload at 05:10 UTC |
 
 - The CBraMod run was stopped from outside on 25 Nov at 04:19 UTC, in epoch 5: the nightly Claude
@@ -1398,7 +1397,8 @@ Reading Table 7.18:
 - **Verdict: by the decision rule REVE with its authors' protocol replaces LaBraM on fold 0.**
   It wins on Harvard test (−0.26 years, interval excludes 0) and does not lose on LEMON (+0.09)
   or on Dortmund (+0.04), both with intervals that include 0. No other run passed all three.
-  On folds 1 and 3 it does not pass (worse on LEMON, and on fold 3 on Dortmund; Table 7.22).
+  On the other four folds it does not pass (worse on LEMON on folds 1, 3 and 4, on Dortmund on
+  folds 2, 3 and 4; Table 7.22).
 - **It is level with P4 outside the training data, except on SRM.** TDBRAIN −0.11 and CHBP +0.48
   have intervals that include 0. On SRM it is 1.25 years worse (interval +0.37 to +2.11, 152
   recordings), as the other REVE run was (+1.97, Table 7.15).
@@ -1494,9 +1494,10 @@ Reading Table 7.20:
    Table 7.18 holds across folds, and gives the 5-fold REVE ensemble to compare with the 5-fold
    P4 ensemble and with both together. About 40 hours per fold on one A10G. Each fold is
    compared with P4 on the same fold (its validation recordings) and on the shared test and
-   external cohorts, with the scripts of Section 8. Folds 1, 3 and 4 are done (Section 7.10: the
-   test gain holds, the external level does not for single models; the REVE ensemble and both
-   ensembles together, Table 7.24), fold 2 trains (resubmitted on 30 Nov).
+   external cohorts, with the scripts of Section 8. **Done on 2 Dec** (Section 7.10): the test
+   gain holds on every fold, the external level does not for single models; the 5-fold REVE
+   ensemble passes the rule against the 5-fold P4 ensemble, narrowly on LEMON, and both
+   ensembles together are the best model (Table 7.24).
 2. **A sixth LaBraM model as a control for Tables 7.16 and 7.17** (P4 on fold 0 with another
    seed, about 13 hours): how much of the ensemble gain any additional model would give.
 3. **Why REVE is worse on SRM**, from the saved predictions (a constant offset or scattered
@@ -1505,12 +1506,12 @@ Reading Table 7.20:
    (Table 7.9), the protocol with stochastic depth added, and LoRA (`RV5L_L1`) as a cheaper
    way to adapt REVE.
 
-### 7.10 Cross-validation of REVE with its authors' protocol (4 of 5 folds)
+### 7.10 Cross-validation of REVE with its authors' protocol (5 of 5 folds)
 
 `RV5_L1` on folds 1 to 4 of P4's split, with the same recipe and the same evaluation as fold 0
 (Table 7.2). Each fold is compared with P4 on the same fold: its validation recordings are that
-fold's, the test recordings and the external cohorts are shared by all folds. Folds 0, 1, 3 and 4
-are finished (fold 4 on 1 Dec, 16:04 UTC); fold 2, resubmitted on 30 Nov, 10:53 UTC, trains.
+fold's, the test recordings and the external cohorts are shared by all folds. All five folds are
+finished, the last (fold 2) on 2 Dec, 02:28 UTC.
 
 ### Table 7.21. `RV5_L1` against P4 per fold at the same epoch
 
@@ -1518,9 +1519,8 @@ Validation / test MAE in years (Eq. (6.4)) after selected epochs, as in Table 7.
 REVE's head only, epoch 7 ends the window phase, epoch 8 trains the pool only, 16 is the last.
 "best": each run at its own best validation epoch (`RV5_L1` / P4). TrainEval = MAE on the scored
 sample of training recordings (Table 7.6); LEMON as scored during training (first 5 minutes; the
-full recordings are in Table 7.22). Folds 0, 1, 3 and 4 are finished; the resubmitted fold 2 is
-shown up to its epoch 10 (state of 1 Dec, 16:30 UTC, from the job's log). "–": not scored at that
-epoch.
+full recordings are in Table 7.22). Fold 2 is the resubmitted job (Table 7.2). "–": not scored
+at that epoch.
 
 | Fold | Epoch | `RV5_L1` val / test | P4 val / test | `RV5_L1` TrainEval | P4 TrainEval | `RV5_L1` LEMON | P4 LEMON |
 |---|---|---|---|---|---|---|---|
@@ -1546,8 +1546,8 @@ epoch.
 | 2 | 7 | 7.51 / 7.21 | 7.65 / 7.48 | 4.61 | 5.82 | 6.61 | 6.18 |
 | 2 | 8 | 6.90 / 6.40 | 7.04 / 6.70 | – | – | 5.77 | 5.52 |
 | 2 | 9 | 6.60 / 5.99 | 7.12 / 6.71 | – | – | 5.25 | 5.47 |
-| 2 | 10 (training) | 6.59 / 6.02 | 6.83 / 6.36 | – | – | 5.33 | 4.77 |
-| 2 | P4 best (15) | – | 6.59 / 6.09 | – | 3.61 | – | 4.71 |
+| 2 | best (11 / 15) | **6.48 / 5.86** | 6.59 / 6.09 | 2.29 | 3.61 | 4.83 | 4.71 |
+| 2 | 16 | 6.53 / 5.91 | 6.59 / 6.10 | 1.45 | 3.61 | 5.02 | 4.74 |
 | 3 | 0 | 12.98 / 13.37 | 10.02 / 10.19 | – | – | 18.41 | 10.55 |
 | 3 | 3 | 8.42 / 8.51 | 7.83 / 7.71 | 7.24 | 6.68 | 8.03 | 6.65 |
 | 3 | 5 | 7.86 / 7.70 | 7.64 / 7.47 | – | – | – | 5.87 |
@@ -1565,22 +1565,22 @@ epoch.
 | 4 | best (13 / 15) | **6.44 / 5.89** | 6.57 / 6.11 | – | 3.75 | 5.48 | 5.04 |
 | 4 | 16 | 6.48 / 5.92 | 6.57 / 6.11 | 1.76 | 3.74 | 5.46 | 4.95 |
 
-- **On all four finished folds REVE ends ahead of P4 on the same fold**, by 0.13 to 0.22 years
-  on validation and 0.19 to 0.25 on test at each run's best epoch (Table 7.21); fold 2 is ahead
-  at every epoch from 5 on. The curves have the same shape on every fold: REVE starts far behind
-  (head-only epoch 0), is level or behind up to epoch 5–7, and pulls ahead when the pool is
-  trained (epochs 8–9), with its best epoch earlier than P4's (10, 13, 11 and 13 against 15, 13,
-  16 and 15).
-- **The spread across folds is small**: REVE's best is 6.36 to 6.44 on validation and 5.81 to
+- **On all five folds REVE ends ahead of P4 on the same fold**, by 0.10 to 0.22 years on
+  validation and 0.19 to 0.25 on test at each run's best epoch (Table 7.21). The curves have the
+  same shape on every fold: REVE starts far behind (head-only epoch 0), is level or behind up to
+  epoch 5–7, and pulls ahead when the pool is trained (epochs 8–9), with its best epoch earlier
+  than P4's or the same (folds 0 to 4: 10, 13, 11, 11 and 13 against 15, 13, 15, 16 and 15).
+- **The spread across folds is small**: REVE's best is 6.36 to 6.48 on validation and 5.81 to
   5.92 on test, P4's 6.50 to 6.66 and 6.05 to 6.12.
 - **REVE memorises the training recordings more** on every fold: 1.4 to 1.8 years on training
   recordings at the last epoch against 3.5 to 3.7 for P4, with validation flat or slightly worse
   after its best epoch.
 - **LEMON in its first 5 minutes is 0.1 to 0.6 years worse with REVE** at the best epochs; the
   full recordings and the other cohorts are compared in Table 7.22.
-- **No NaN loss.** The mixed-precision loss scale fell to 128 once on each fold (fold 3 in epoch 1,
-  fold 1 early in epoch 2: a run of overflowing steps, each skipped) and grew back to 8,192 within
-  about one epoch; the error kept falling afterwards, so no harm is visible.
+- **No NaN loss.** The mixed-precision loss scale fell once on each of folds 1 to 4, in epochs
+  1 to 3 (a run of overflowing steps, each skipped): to 128 on folds 1 and 3, 512 on fold 4 and
+  1,024 on fold 2, and grew back to 8,192 within about one epoch; the error kept falling
+  afterwards, so no harm is visible.
 
 ### Table 7.22. `RV5_L1` against P4 on the same fold, per cohort
 
@@ -1588,46 +1588,54 @@ Each run at its best validation epoch (Table 7.21), scored as in Table 7.18
 (`scripts/external_runs/fm_external.sh score rv5_f<k> RV5_L1_f<k>=<run dir>`, then
 `REF_FOLD=<k> BY_REPORT=1 scripts/external_runs/fm_external.sh table ...`, i.e.
 `scripts/fm_external_compare.py --ref-fold <k>`). MAE in years (Eq. (6.4)) per recording; the two
-MAE columns are the mean over the four folds of each fold model's MAE. Δ = `RV5_L1` − P4 on the
+MAE columns are the mean over the five folds of each fold model's MAE. Δ = `RV5_L1` − P4 on the
 same fold and the same recordings (Eq. (6.5)) with its 95 % interval from 2,000 bootstrap
 resamples over recordings, negative when REVE has the lower error. Validation: each fold's own
-recordings (19,071 / 18,907 / 19,054 / about 19,000), the logged values without an interval. Test
+recordings (folds 0 to 4: 19,071 / 18,907 / 19,339 / 19,054 / 19,134), the logged values without an
+interval. Test
 and external cohorts are the same recordings for every fold, adults only. P4 fold 3's test
 predictions are those of its epoch 15 (its best epoch 16 was not saved; both log 6.12 on test).
 Fold 0 repeats Tables 7.18 and 7.20; the per-fold MAEs are in
 `/data/runs/heedb/fm_encoders/eval/rv5[_f<k>]_vs_p4_by_report.csv`.
 
-| Cohort | $n$ | P4, mean of the 4 folds | `RV5_L1`, mean of the 4 folds | Δ fold 0 [95 % interval] | Δ fold 1 | Δ fold 3 | Δ fold 4 |
-|---|---|---|---|---|---|---|---|
-| Validation (own fold) | see above | 6.58 | 6.42 | −0.16 | −0.22 | −0.14 | −0.13 |
-| Test, all | 7,612 | 6.09 | 5.87 | −0.24 [−0.33, −0.16] | −0.19 [−0.27, −0.10] | −0.20 [−0.29, −0.11] | −0.22 [−0.31, −0.13] |
-| Test, Harvard | 7,338 | 6.08 | 5.85 | −0.26 [−0.34, −0.17] | −0.20 [−0.30, −0.12] | −0.22 [−0.31, −0.13] | −0.24 [−0.32, −0.15] |
-| Test, Temple | 274 | 6.24 | 6.50 | +0.15 [−0.39, +0.66] | +0.20 [−0.28, +0.69] | +0.45 [−0.05, +0.92] | +0.24 [−0.29, +0.75] |
-| Test, normal report | 1,667 | 5.68 | 5.52 | −0.18 [−0.33, −0.02] | −0.21 [−0.38, −0.05] | −0.11 [−0.28, +0.04] | −0.14 [−0.30, +0.01] |
-| Test, abnormal report | 2,378 | 6.74 | 6.56 | −0.22 [−0.38, −0.05] | −0.16 [−0.35, +0.00] | −0.20 [−0.38, −0.03] | −0.12 [−0.29, +0.05] |
-| Test, unlabelled | 3,567 | 5.84 | 5.58 | −0.29 [−0.41, −0.17] | −0.20 [−0.33, −0.07] | −0.24 [−0.36, −0.12] | −0.33 [−0.46, −0.20] |
-| LEMON | 214 | 4.79 | 5.17 | +0.09 [−0.38, +0.57] | +0.46 [+0.05, +0.90] | +0.52 [+0.06, +0.99] | +0.48 [+0.06, +0.92] |
-| Dortmund | 3,262 | 5.31 | 5.44 | +0.04 [−0.10, +0.17] | −0.02 [−0.16, +0.13] | +0.28 [+0.13, +0.44] | +0.22 [+0.08, +0.36] |
-| TDBRAIN | 2,222 | 5.51 | 5.45 | −0.11 [−0.27, +0.05] | −0.08 [−0.25, +0.09] | −0.09 [−0.27, +0.08] | +0.08 [−0.09, +0.25] |
-| SRM | 152 | 5.04 | 5.82 | +1.25 [+0.37, +2.11] | +0.13 [−0.65, +0.91] | +0.64 [−0.21, +1.54] | +1.09 [+0.34, +1.90] |
-| CHBP | 250 | 8.45 | 8.59 | +0.48 [−0.44, +1.37] | +0.85 [−0.03, +1.67] | −0.30 [−1.38, +0.76] | −0.44 [−1.37, +0.50] |
+| Cohort | $n$ | P4, mean of the 5 folds | `RV5_L1`, mean of the 5 folds | Δ fold 0 [95 % interval] | Δ fold 1 | Δ fold 2 | Δ fold 3 | Δ fold 4 |
+|---|---|---|---|---|---|---|---|---|
+| Validation (own fold) | see above | 6.58 | 6.43 | −0.16 | −0.22 | −0.10 | −0.14 | −0.13 |
+| Test, all | 7,612 | 6.09 | 5.87 | −0.24 [−0.33, −0.16] | −0.19 [−0.27, −0.10] | −0.24 [−0.33, −0.15] | −0.20 [−0.29, −0.11] | −0.22 [−0.31, −0.13] |
+| Test, Harvard | 7,338 | 6.08 | 5.85 | −0.26 [−0.34, −0.17] | −0.20 [−0.30, −0.12] | −0.26 [−0.36, −0.18] | −0.22 [−0.31, −0.13] | −0.24 [−0.32, −0.15] |
+| Test, Temple | 274 | 6.21 | 6.51 | +0.15 [−0.39, +0.66] | +0.20 [−0.28, +0.69] | +0.50 [−0.03, +1.06] | +0.45 [−0.05, +0.92] | +0.24 [−0.29, +0.75] |
+| Test, normal report | 1,667 | 5.69 | 5.52 | −0.18 [−0.33, −0.02] | −0.21 [−0.38, −0.05] | −0.21 [−0.37, −0.04] | −0.11 [−0.28, +0.04] | −0.14 [−0.30, +0.01] |
+| Test, abnormal report | 2,378 | 6.74 | 6.54 | −0.22 [−0.38, −0.05] | −0.16 [−0.35, +0.00] | −0.30 [−0.48, −0.12] | −0.20 [−0.38, −0.03] | −0.12 [−0.29, +0.05] |
+| Test, unlabelled | 3,567 | 5.84 | 5.59 | −0.29 [−0.41, −0.17] | −0.20 [−0.33, −0.07] | −0.21 [−0.34, −0.08] | −0.24 [−0.36, −0.12] | −0.33 [−0.46, −0.20] |
+| LEMON | 214 | 4.75 | 5.10 | +0.09 [−0.38, +0.57] | +0.46 [+0.05, +0.90] | +0.19 [−0.27, +0.64] | +0.52 [+0.06, +0.99] | +0.48 [+0.06, +0.92] |
+| Dortmund | 3,262 | 5.32 | 5.46 | +0.04 [−0.10, +0.17] | −0.02 [−0.16, +0.13] | +0.17 [+0.02, +0.31] | +0.28 [+0.13, +0.44] | +0.22 [+0.08, +0.36] |
+| TDBRAIN | 2,222 | 5.53 | 5.49 | −0.11 [−0.27, +0.05] | −0.08 [−0.25, +0.09] | −0.02 [−0.18, +0.16] | −0.09 [−0.27, +0.08] | +0.08 [−0.09, +0.25] |
+| SRM | 152 | 5.08 | 5.68 | +1.25 [+0.37, +2.11] | +0.13 [−0.65, +0.91] | −0.10 [−0.82, +0.67] | +0.64 [−0.21, +1.54] | +1.09 [+0.34, +1.90] |
+| CHBP | 250 | 8.36 | 8.66 | +0.48 [−0.44, +1.37] | +0.85 [−0.03, +1.67] | +0.92 [−0.01, +1.82] | −0.30 [−1.38, +0.76] | −0.44 [−1.37, +0.50] |
 
 Reading Table 7.22:
 
 - **In the training domain the result of fold 0 holds on every fold.** REVE has the lower error
   on test (−0.19 to −0.24 years) and on its Harvard part (−0.20 to −0.26), every interval
-  excluding 0, and on the fold's own validation recordings (−0.13 to −0.22). By report status it
-  is lower in all 12 cells (interval excluding 0 in 8). On Temple test it is worse on all four
-  folds (+0.15 to +0.45, 274 recordings, every interval including 0).
-- **Outside the training domain REVE alone is not better, and on three of four folds it fails the
+  excluding 0, and on the fold's own validation recordings (−0.10 to −0.22). By report status it
+  is lower in all 15 cells (interval excluding 0 in 11). On Temple test it is worse on all five
+  folds (+0.15 to +0.50, 274 recordings, every interval including 0).
+- **Outside the training domain REVE alone is not better, and on four of five folds it fails the
   decision rule.** On LEMON it is worse on folds 1, 3 and 4 (+0.46 to +0.52, intervals excluding
-  0), on Dortmund on folds 3 and 4 (+0.28, +0.22, intervals excluding 0). So the rule (better on
-  Harvard test, not worse on LEMON and Dortmund) holds on fold 0 only. SRM is worse on all four
-  folds (+0.13 to +1.25; folds 0 and 4 excluding 0); TDBRAIN and CHBP change sign between folds,
-  with every interval including 0.
+  0), on Dortmund on folds 2, 3 and 4 (+0.17 to +0.28, intervals excluding 0). So the rule
+  (better on Harvard test, not worse on LEMON and Dortmund) holds on fold 0 only. SRM is worse on
+  four of five folds (+0.13 to +1.25; folds 0 and 4 excluding 0; fold 2 −0.10); TDBRAIN and CHBP
+  change sign between folds, with every interval including 0.
 - **P4 itself moves between folds by as much as these differences on the small cohorts**
-  (per-fold MAEs in the CSV files: LEMON 4.65 to 4.99, SRM 4.66 to 5.35, CHBP 7.45 to 9.42 years),
+  (per-fold MAEs in the CSV files: LEMON 4.61 to 4.99, SRM 4.66 to 5.35, CHBP 7.45 to 9.42 years),
   which is why the decision needs the folds together, not one.
+- **With intervals over people instead of recordings** (the summary report's Table 9.1,
+  `labram/eval/fm_compare.py::cv_single`) the Dortmund intervals are wider, since its 3,262
+  recordings come from 608 people: fold 2 (+0.17, −0.04 to +0.38) and fold 4 (+0.22, −0.00 to
+  +0.43) then include 0, so the rule holds on folds 0 and 2 and fails on folds 1, 3 and 4 (each on
+  LEMON, fold 3 also on Dortmund). The conclusion is the same: a single REVE model does not pass
+  reliably. For the ensembles resampling people changes no verdict in the rows that Table 7.24
+  shares with the report's Table 9.2.
 
 ### Table 7.23. The P4 ensemble with one REVE fold as a sixth member
 
@@ -1644,29 +1652,30 @@ weight (Eq. (7.4) over six models, Table 7.17); Δ = MAE of the 6-model ensemble
 of the P4 ensemble, with its 95 % bootstrap interval (Eq. (6.5)). MAE in years (Eq. (6.4)); same
 recordings as Table 7.22.
 
-| Cohort | $n$ | P4 ensemble | Δ + fold 0 [95 % interval] | Δ + fold 1 | Δ + fold 3 | Δ + fold 4 |
-|---|---|---|---|---|---|---|
-| Test, all | 7,612 | 5.94 | −0.12 [−0.13, −0.10] | −0.12 [−0.14, −0.11] | −0.12 [−0.13, −0.10] | −0.12 [−0.14, −0.10] |
-| Test, Harvard | 7,338 | 5.94 | −0.12 [−0.13, −0.11] | −0.13 [−0.14, −0.11] | −0.12 [−0.14, −0.10] | −0.12 [−0.14, −0.11] |
-| Test, Temple | 274 | 6.02 | −0.07 [−0.16, +0.02] | −0.04 [−0.12, +0.04] | −0.05 [−0.14, +0.04] | −0.04 [−0.12, +0.05] |
-| LEMON | 214 | 4.67 | −0.08 [−0.16, +0.01] | −0.04 [−0.11, +0.04] | −0.01 [−0.09, +0.08] | +0.02 [−0.06, +0.10] |
-| Dortmund | 3,262 | 5.16 | −0.15 [−0.18, −0.12] | −0.14 [−0.17, −0.12] | −0.17 [−0.20, −0.14] | −0.14 [−0.17, −0.11] |
-| TDBRAIN | 2,222 | 5.36 | −0.17 [−0.20, −0.14] | −0.15 [−0.18, −0.12] | −0.19 [−0.23, −0.16] | −0.17 [−0.20, −0.14] |
-| SRM | 152 | 4.84 | −0.25 [−0.43, −0.07] | −0.22 [−0.38, −0.07] | −0.28 [−0.45, −0.11] | −0.30 [−0.48, −0.13] |
-| CHBP | 250 | 7.95 | −0.40 [−0.57, −0.25] | −0.29 [−0.46, −0.13] | −0.32 [−0.50, −0.15] | −0.20 [−0.37, −0.05] |
+| Cohort | $n$ | P4 ensemble | Δ + fold 0 [95 % interval] | Δ + fold 1 | Δ + fold 2 | Δ + fold 3 | Δ + fold 4 |
+|---|---|---|---|---|---|---|---|
+| Test, all | 7,612 | 5.94 | −0.12 [−0.13, −0.10] | −0.12 [−0.14, −0.11] | −0.12 [−0.13, −0.10] | −0.12 [−0.13, −0.10] | −0.12 [−0.14, −0.10] |
+| Test, Harvard | 7,338 | 5.94 | −0.12 [−0.13, −0.11] | −0.13 [−0.14, −0.11] | −0.12 [−0.14, −0.11] | −0.12 [−0.14, −0.10] | −0.12 [−0.14, −0.11] |
+| Test, Temple | 274 | 6.02 | −0.07 [−0.16, +0.02] | −0.04 [−0.12, +0.04] | −0.03 [−0.11, +0.06] | −0.05 [−0.14, +0.04] | −0.04 [−0.12, +0.05] |
+| LEMON | 214 | 4.67 | −0.08 [−0.16, +0.01] | −0.04 [−0.11, +0.04] | −0.09 [−0.18, −0.01] | −0.01 [−0.09, +0.08] | +0.02 [−0.06, +0.10] |
+| Dortmund | 3,262 | 5.16 | −0.15 [−0.18, −0.12] | −0.14 [−0.17, −0.12] | −0.12 [−0.15, −0.10] | −0.17 [−0.20, −0.14] | −0.14 [−0.17, −0.11] |
+| TDBRAIN | 2,222 | 5.36 | −0.17 [−0.20, −0.14] | −0.15 [−0.18, −0.12] | −0.14 [−0.18, −0.11] | −0.19 [−0.23, −0.16] | −0.17 [−0.20, −0.14] |
+| SRM | 152 | 4.84 | −0.25 [−0.43, −0.07] | −0.22 [−0.38, −0.07] | −0.23 [−0.37, −0.08] | −0.28 [−0.45, −0.11] | −0.30 [−0.48, −0.13] |
+| CHBP | 250 | 7.95 | −0.40 [−0.57, −0.25] | −0.29 [−0.46, −0.13] | −0.28 [−0.45, −0.12] | −0.32 [−0.50, −0.15] | −0.20 [−0.37, −0.05] |
 
 Reading Table 7.23:
 
 - **As an ensemble member every REVE fold helps, and by about the same amount.** Each lowers the
-  P4 ensemble's error by 0.12 years on test, 0.14 to 0.17 on Dortmund, 0.15 to 0.19 on TDBRAIN,
+  P4 ensemble's error by 0.12 years on test, 0.12 to 0.17 on Dortmund, 0.14 to 0.19 on TDBRAIN,
   0.22 to 0.30 on SRM and 0.20 to 0.40 on CHBP, all intervals excluding 0; LEMON and Temple are
-  level (−0.08 to +0.02, every interval including 0). No cohort gets worse with any fold.
+  level (−0.09 to +0.02; every interval includes 0 except fold 2 on LEMON, −0.09). No cohort gets
+  worse with any fold.
 - **A REVE model is a better second model than a second LaBraM fold** in the training domain and
   on Dortmund and TDBRAIN. Averaged with P4 on the same fold, REVE gives 5.72 to 5.79 years on
   test against 5.98 to 6.01 for P4 averaged with another P4 fold (`pair` against `control` of
-  `fm_external_compare.py`, mean over the other folds), 4.97 to 5.07 against 5.20 to 5.25 on
-  Dortmund and 5.07 to 5.22 against 5.39 to 5.45 on TDBRAIN. On LEMON it is not (4.57 to 5.10
-  against 4.65 to 4.79; worse on fold 4).
+  `fm_external_compare.py`, mean over the other folds), 4.97 to 5.08 against 5.20 to 5.25 on
+  Dortmund and 5.07 to 5.27 against 5.39 to 5.46 on TDBRAIN. On LEMON it is not (4.50 to 5.10
+  against 4.65 to 4.79: better on folds 0 to 2, worse on folds 3 and 4).
 
 ### Table 7.24. The REVE fold ensemble against the P4 ensemble
 
@@ -1677,54 +1686,57 @@ $$
 \tag{7.5}
 $$
 
-with $S = \{0, 1, 3, 4\}$, the `RV5_L1` folds finished so far. Columns: the P4 ensemble of the same
-four folds and the `RV5_L1` ensemble (Eq. (7.4)), with Δ = `RV5_L1` − P4 (Eq. (6.5)), the fair
-comparison of as many models trained on the same data; then the 5-fold P4 ensemble and "both"
-(Eq. (7.5)) with Δ = both − 5-fold P4 ensemble. MAE in years (Eq. (6.4)); 95 % intervals from
-2,000 bootstrap resamples over recordings. Same recordings as Table 7.22; "TDBRAIN, healthy" are
-its healthy participants, "other" those with an indication
+with $S = \{0, \dots, 4\}$, all five `RV5_L1` folds. Columns: the 5-fold P4 ensemble and the
+5-fold `RV5_L1` ensemble (Eq. (7.4)), with Δ = `RV5_L1` − P4 (Eq. (6.5)), the fair comparison of
+as many models trained on the same data; then "both" (Eq. (7.5)) with Δ = both − P4 ensemble. MAE
+in years (Eq. (6.4)); 95 % intervals from 2,000 bootstrap resamples over recordings; bold: the
+lowest MAE of the row on test, Dortmund and TDBRAIN. Same recordings as Table 7.22; "TDBRAIN,
+healthy" are its healthy participants, "other" those with an indication
 (`scripts/fm_ensemble_compare.py --by-report`, output
-`/data/runs/heedb/fm_encoders/eval/rv5_ens_f0134_vs_p4.csv`). Interim: fold 2 is training.
+`/data/runs/heedb/fm_encoders/eval/rv5_ens_5fold_vs_p4.csv`; the 4-fold interim of 1 Dec is in
+`rv5_ens_f0134_vs_p4.csv`).
 
-| Cohort | $n$ | P4 ens. (folds 0, 1, 3, 4) | `RV5_L1` ens. (same folds) | Δ [95 % interval] | P4 ens. (5 folds) | Both | Δ [95 % interval] |
-|---|---|---|---|---|---|---|---|
-| Test, all | 7,612 | 5.95 | **5.66** | −0.29 [−0.36, −0.21] | 5.94 | **5.65** | −0.29 [−0.33, −0.25] |
-| Test, Harvard | 7,338 | 5.94 | 5.64 | −0.31 [−0.38, −0.24] | 5.94 | 5.64 | −0.30 [−0.34, −0.26] |
-| Test, Temple | 274 | 6.04 | 6.26 | +0.22 [−0.19, +0.62] | 6.02 | 5.95 | −0.07 [−0.29, +0.15] |
-| Test, normal report | 1,667 | 5.58 | 5.34 | −0.24 [−0.38, −0.11] | 5.59 | 5.34 | −0.25 [−0.32, −0.18] |
-| Test, abnormal report | 2,378 | 6.57 | 6.33 | −0.24 [−0.38, −0.10] | 6.56 | 6.29 | −0.28 [−0.35, −0.20] |
-| Test, unlabelled | 3,567 | 5.70 | 5.36 | −0.34 [−0.44, −0.24] | 5.70 | 5.37 | −0.32 [−0.38, −0.27] |
-| Test, Temple, normal | 149 | 4.54 | 4.65 | +0.12 [−0.33, +0.56] | 4.53 | 4.39 | −0.13 [−0.37, +0.11] |
-| Test, Temple, abnormal | 125 | 7.84 | 8.18 | +0.34 [−0.31, +1.04] | 7.80 | 7.80 | 0.00 [−0.37, +0.36] |
-| LEMON | 214 | 4.71 | 5.03 | +0.32 [−0.07, +0.74] | 4.67 | 4.68 | +0.01 [−0.19, +0.23] |
-| Dortmund | 3,262 | 5.16 | 5.12 | −0.04 [−0.17, +0.08] | 5.16 | **4.87** | −0.29 [−0.36, −0.22] |
-| TDBRAIN | 2,222 | 5.33 | 5.17 | −0.17 [−0.31, −0.02] | 5.36 | **4.99** | −0.37 [−0.45, −0.30] |
-| TDBRAIN, healthy | 354 | 5.26 | 5.25 | −0.01 [−0.48, +0.45] | 5.30 | 5.02 | −0.28 [−0.53, −0.03] |
-| TDBRAIN, other | 1,868 | 5.35 | 5.15 | −0.20 [−0.35, −0.04] | 5.37 | 4.98 | −0.39 [−0.48, −0.31] |
-| SRM | 152 | 4.83 | 5.34 | +0.50 [−0.21, +1.26] | 4.84 | 4.52 | −0.33 [−0.72, +0.06] |
-| CHBP | 250 | 8.02 | 8.24 | +0.23 [−0.59, +1.02] | 7.95 | 7.57 | −0.38 [−0.79, +0.03] |
+| Cohort | $n$ | P4 ens. (5 folds) | `RV5_L1` ens. (5 folds) | Δ [95 % interval] | Both | Δ [95 % interval] |
+|---|---|---|---|---|---|---|
+| Test, all | 7,612 | 5.94 | **5.64** | −0.30 [−0.37, −0.23] | 5.65 | −0.30 [−0.33, −0.26] |
+| Test, Harvard | 7,338 | 5.94 | 5.62 | −0.32 [−0.39, −0.25] | 5.64 | −0.30 [−0.34, −0.27] |
+| Test, Temple | 274 | 6.02 | 6.26 | +0.24 [−0.17, +0.67] | 5.97 | −0.05 [−0.26, +0.17] |
+| Test, normal report | 1,667 | 5.59 | 5.34 | −0.25 [−0.38, −0.12] | 5.35 | −0.25 [−0.31, −0.18] |
+| Test, abnormal report | 2,378 | 6.56 | 6.29 | −0.27 [−0.42, −0.14] | 6.27 | −0.29 [−0.37, −0.22] |
+| Test, unlabelled | 3,567 | 5.70 | 5.36 | −0.34 [−0.44, −0.24] | 5.38 | −0.32 [−0.37, −0.27] |
+| Test, Temple, normal | 149 | 4.53 | 4.66 | +0.13 [−0.32, +0.59] | 4.42 | −0.11 [−0.35, +0.13] |
+| Test, Temple, abnormal | 125 | 7.80 | 8.18 | +0.38 [−0.26, +1.08] | 7.82 | +0.02 [−0.34, +0.38] |
+| LEMON | 214 | 4.67 | 4.95 | +0.28 [−0.11, +0.69] | 4.63 | −0.04 [−0.25, +0.18] |
+| Dortmund | 3,262 | 5.16 | 5.11 | −0.05 [−0.18, +0.08] | **4.88** | −0.28 [−0.35, −0.22] |
+| TDBRAIN | 2,222 | 5.36 | 5.17 | −0.19 [−0.32, −0.04] | **4.99** | −0.36 [−0.44, −0.29] |
+| TDBRAIN, healthy | 354 | 5.30 | 5.26 | −0.05 [−0.52, +0.42] | 5.04 | −0.27 [−0.52, −0.02] |
+| TDBRAIN, other | 1,868 | 5.37 | 5.16 | −0.21 [−0.36, −0.07] | 4.99 | −0.38 [−0.47, −0.30] |
+| SRM | 152 | 4.84 | 5.19 | +0.35 [−0.34, +1.08] | 4.47 | −0.38 [−0.76, +0.00] |
+| CHBP | 250 | 7.95 | 8.24 | +0.29 [−0.50, +1.09] | 7.58 | −0.37 [−0.78, +0.04] |
 
 Reading Table 7.24:
 
-- **The REVE ensemble passes the decision rule against the P4 ensemble of the same folds.** It is
-  0.31 years better on Harvard test (interval excluding 0) and not worse on LEMON (+0.32) or
-  Dortmund (−0.04), both intervals including 0; it is also better on TDBRAIN (−0.17, excluding
-  0). The LEMON interval only just includes 0 (−0.07 to +0.74), so this pass is narrow, and it
-  is not a pass of single REVE models (Table 7.22).
-- **Ensembling helps REVE more than P4.** Averaging four fold models lowers REVE's test error from
-  5.87 (mean of the single models, Table 7.22) to 5.66 years and P4's from 6.09 to 5.95; on SRM
-  from 5.82 to 5.34 against 5.04 to 4.83, on LEMON from 5.17 to 5.03 against 4.79 to 4.71, a sign that
-  the REVE fold models differ more from each other than the P4 fold models do.
+- **The REVE ensemble passes the decision rule against the P4 ensemble.** With five models each,
+  it is 0.32 years better on Harvard test (interval excluding 0) and not worse on LEMON (+0.28)
+  or Dortmund (−0.05), both intervals including 0; it is also better on TDBRAIN (−0.19, excluding
+  0). The pass is narrow on LEMON (interval −0.11 to +0.69), and it is not a pass of single REVE
+  models (Table 7.22).
+- **Ensembling helps REVE more than P4.** Averaging the five fold models lowers REVE's test error
+  from 5.87 (mean of the single models, Table 7.22) to 5.64 years and P4's from 6.09 to 5.94; on
+  SRM from 5.68 to 5.19 against 5.08 to 4.84, on LEMON from 5.10 to 4.95 against 4.75 to 4.67, a
+  sign that the REVE fold models differ more from each other than the P4 fold models do.
 - **Both encoders together is the best model, and worse than the P4 ensemble nowhere.** Against
-  the 5-fold P4 ensemble it is 0.29 years better on test, 0.29 on Dortmund and 0.37 on TDBRAIN
-  (healthy participants 0.28, others 0.39), all intervals excluding 0; SRM (−0.33) and CHBP
-  (−0.38) just include 0, LEMON and Temple are level. Normal and abnormal reports gain about as
-  much (0.25 and 0.28 years). On test it equals the REVE ensemble alone (5.65 against 5.66);
-  outside the training domain the LaBraM half is what keeps it from losing.
-- **Conclusion with four folds: REVE is a strong second encoder, not a replacement.** A single
-  REVE model wins only in the training domain; the REVE fold ensemble is better than LaBraM's in
-  the training domain and on TDBRAIN and level elsewhere; next to LaBraM it lowers the error
-  everywhere. Fold 2 completes the table (Table 7.2).
+  the P4 ensemble it is 0.30 years better on test, 0.28 on Dortmund and 0.36 on TDBRAIN (healthy
+  participants 0.27, others 0.38), all intervals excluding 0; SRM (−0.38) and CHBP (−0.37) just
+  include 0, LEMON and Temple are level. Normal and abnormal reports gain about as much (0.25 and
+  0.29 years). On test it is level with the REVE ensemble alone (5.65 against 5.64); outside the
+  training domain the LaBraM half is what keeps it from losing (LEMON 4.63 against 4.95 for the
+  REVE ensemble alone).
+- **Conclusion: REVE is a strong second encoder, not a replacement.** A single REVE model wins
+  only in the training domain and fails the decision rule on four of five folds; the 5-fold REVE
+  ensemble is better than LaBraM's in the training domain and on TDBRAIN and level elsewhere;
+  next to LaBraM it lowers the error everywhere. The best model is both ensembles together: 10
+  fold models with 376 M weights (5 × 5.8 M + 5 × 69.3 M) against 29 M for the P4 ensemble.
 
 **Fold 2.** The SageMaker job (`ml.g5.8xlarge`, 16 loader workers) logged its first training step
 at 11:28 UTC and then nothing more: for 12 hours its GPU use was 0 % and its CPU use about 1.4 %,
@@ -1733,8 +1745,8 @@ visible from outside the container; the pattern (everything idle after the first
 data read that never returned on the streamed (FastFile) input or a deadlocked data-loader
 worker. The same instance type with 16 workers ran fold 0's epochs 1 to 6 without trouble, so it
 is not systematic. The job was stopped after 12.2 hours billed. Fold 2 was resubmitted on 30 Nov,
-10:53 UTC, on the same instance type with 10 loader workers instead of 16; that job trains
-normally (GPU at 100 %, Tables 7.2 and 7.21).
+10:53 UTC, on the same instance type with 10 loader workers instead of 16; that job ran
+normally to the end (GPU at 100 %, Tables 7.2 and 7.21).
 
 ## 8. How to run
 
@@ -1770,6 +1782,11 @@ scripts/external_runs/fm_external.sh table rv4dp RV4DP_L1_f0 <run dir>/analysis/
 # a cross-validation fold k of a run against P4 fold k (Tables 7.22, 7.23)
 scripts/external_runs/fm_external.sh score rv5_f3 RV5_L1_f3=<run dir>
 REF_FOLD=3 BY_REPORT=1 scripts/external_runs/fm_external.sh table rv5_f3 RV5_L1_f3 <run dir>/analysis/test_bag_weights_epoch11.parquet
+# the fold ensemble of a run against the P4 ensemble, and both together (Table 7.24): one --run per
+# fold (fold, score tag, run name, test bag weights at its best epoch)
+python scripts/fm_ensemble_compare.py --by-report --out <csv> \
+    --run 0 rv5 RV5_L1_f0 <fold 0 run>/analysis/test_bag_weights_epoch10.parquet \
+    --run 1 rv5_f1 RV5_L1_f1 <fold 1 run>/analysis/test_bag_weights_epoch13.parquet ...
 # move a SageMaker job to the local GPU at an epoch boundary: fetch its checkpoint folder, start the
 # local run as its own unit, check that it trains, then stop the SageMaker job
 AWS_PROFILE=mfa scripts/mil_runs/resume_local_from_sagemaker.sh fetch RV5_L1 \

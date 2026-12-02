@@ -2,7 +2,7 @@
 
 Generated from the notebook [`notebooks/fm_encoder_summary.ipynb`](../notebooks/fm_encoder_summary.ipynb) (**[PDF version](../notebooks/fm_encoder_summary.pdf)**) by `scripts/make_fm_summary_notebook.py --markdown`; edit the generator, not this file.
 
-State of 28 Nov 2026. This report compares the brain-age model in use, **P4 (LaBraM)**, with the
+State of 2 Dec 2026. This report compares the brain-age model in use, **P4 (LaBraM)**, with the
 best fine-tuned model of each of two other pretrained EEG encoders, **CBraMod** and **REVE**. All
 three were trained and selected on the same fold of the same training data and are scored here on
 the same recordings. Every run, setting and intermediate result is in
@@ -22,7 +22,9 @@ the same recordings. Every run, setting and intermediate result is in
   run `CB5_L1`, CBraMod fine-tuned with its authors' settings. **REVE**: run `RV5_L1`, REVE-base
   fine-tuned with its authors' protocol. **P4ens (LaBraM)**: the mean of the five P4 models, one
   per cross-validation fold; **P4ens (LaBraM) + REVE** (or **+ CBraMod**): that ensemble with the
-  one REVE (CBraMod) model as a sixth member of equal weight.
+  one REVE (CBraMod) model as a sixth member of equal weight. **REVEens**: the mean of the five
+  REVE models (`RV5_L1` on folds 0 to 4); **P4ens (LaBraM) + REVEens**: the mean of the two
+  ensembles, each encoder at equal weight (Section 9).
 * **Error** is the mean absolute error (MAE) in years per recording. **Δ** is a model's MAE minus
   that of P4 (LaBraM) on the same recordings: negative means the model is better. **[lo, hi]** is
   the 95 % interval of Δ. The **gap** of a recording is predicted minus real age: positive means
@@ -52,7 +54,12 @@ the same recordings. Every run, setting and intermediate result is in
   groups, clearly (interval excluding 0) in 6, and REVE keeps the groups' brain-age gaps.
 * **As one more ensemble member** (Section 8) REVE lowers the error of P4ens (LaBraM) on every
   cohort.
-* **One fold only**: REVE's other four folds are training (Section 9).
+* **Cross-validation, all five folds** (Section 9): a single REVE model is better than P4
+  (LaBraM) on the test split on every fold, but passes the decision rule on only two folds of
+  five; on the other three it is worse on LEMON. The ensemble of the five REVE models passes the
+  rule against P4ens (LaBraM), and **the mean of the two ensembles is the best model**: 0.30 years
+  better than P4ens (LaBraM) on the test split, 0.28 on Dortmund and 0.36 on TDBRAIN, and worse on
+  no cohort.
 
 ## 1. Models compared
 
@@ -703,26 +710,115 @@ epoch 15 (Table 4.3).
 - **On CHBP P4ens (LaBraM) is worse than P4 (LaBraM) alone** (7.95 against 7.45 years, Table 3.1):
   the other four P4 models are worse there (7.84 to 9.42 years).
 
-## 9. Conclusions and next steps
+## 9. Cross-validation: all five folds
+
+REVE was trained with the same protocol on the other four folds of P4's split (`RV5_L1` folds 1 to
+4, finished between 30 Nov and 2 Dec; `docs/fm_encoder_onboarding.md`, Section 7.10). Each REVE
+model is compared with the P4 (LaBraM) model of the same fold, which trained on the same people.
+The test split and the external cohorts are the same for every fold; the validation fold is each
+fold's own. The ensemble of a set $S$ of fold models predicts the mean of their predictions, and
+the two encoders together give each ensemble half the weight:
+
+$$ \hat y_S(r) = \frac{1}{\lvert S \rvert} \sum_{k \in S} \hat y_k(r), \qquad \hat y_{\mathrm{both}}(r) = \tfrac{1}{2}\left(\hat y^{\mathrm{P4}}_{\{0,\dots,4\}}(r) + \hat y^{\mathrm{REVE}}_{\{0,\dots,4\}}(r)\right) \tag{9.1} $$
+
+where $\hat y_k(r)$ is the age predicted for recording $r$ by the model of fold $k$
+(`fm_compare.py::_add_cv`). P4ens (LaBraM) and REVEens are $\hat y_S$ with $S = \{0, \dots, 4\}$;
+P4ens (LaBraM) + REVEens is $\hat y_{\mathrm{both}}$.
+
+### Table 9.1. Each REVE model against P4 (LaBraM) on the same fold
+
+One row per fold: Δ (Eq. (2.2)) of REVE fold $k$ against P4 (LaBraM) fold $k$, in years, with its
+95 % interval (people resampled). Validation: the difference of the two models' logged best MAE on
+that fold's own validation recordings (about 19,000 each), without an interval. Decision rule:
+Section 2; "fails (LEMON)" = worse on LEMON. The fold-3 P4 model is scored on the test split at its
+epoch 15 (Table 4.3).
+
+|  | Validation | Test, Harvard | LEMON | Dortmund | TDBRAIN | Decision rule |
+|---|---|---|---|---|---|---|
+| fold 0 | −0.16 | −0.26 [−0.35, −0.17] | +0.09 [−0.38, +0.57] | +0.04 [−0.16, +0.24] | −0.11 [−0.31, +0.09] | passes |
+| fold 1 | −0.22 | −0.20 [−0.30, −0.11] | +0.46 [+0.05, +0.90] | −0.02 [−0.22, +0.19] | −0.08 [−0.30, +0.12] | fails (LEMON) |
+| fold 2 | −0.10 | −0.26 [−0.35, −0.18] | +0.19 [−0.27, +0.64] | +0.17 [−0.04, +0.38] | −0.02 [−0.21, +0.19] | passes |
+| fold 3 | −0.14 | −0.22 [−0.32, −0.14] | +0.52 [+0.06, +0.99] | +0.28 [+0.03, +0.53] | −0.09 [−0.31, +0.12] | fails (LEMON, Dortmund) |
+| fold 4 | −0.13 | −0.24 [−0.33, −0.15] | +0.48 [+0.06, +0.92] | +0.22 [−0.00, +0.43] | +0.08 [−0.11, +0.28] | fails (LEMON) |
+
+- **On the training hospitals REVE wins on every fold** (Table 9.1): 0.10 to 0.22 years on the
+  validation fold and 0.20 to 0.26 on the Harvard test recordings, every interval excluding 0.
+- **Outside them a single REVE model is not reliable.** It is worse on LEMON on folds 1, 3 and 4
+  and on Dortmund on fold 3, so it passes the decision rule on folds 0 and 2 only. TDBRAIN is level
+  on every fold.
+- The same comparison with intervals over recordings instead of people
+  (`docs/fm_encoder_onboarding.md`, Table 7.22) also counts Dortmund as worse on folds 2 and 4;
+  Dortmund has 3,262 recordings of 608 people, so resampling people is the honest interval.
+
+### Table 9.2. The REVE ensemble and both ensembles against P4ens (LaBraM)
+
+MAE in years (Eq. (2.1)) of P4ens (LaBraM), REVEens and **Both** = P4ens (LaBraM) + REVEens
+(Eq. (9.1)); Δ of each against P4ens (LaBraM) (Eq. (2.2)) with its 95 % interval (people
+resampled). P4ens (LaBraM)
+against REVEens is the fair comparison: as many models, trained on the same data. The first row is
+the number of parameters of all models of the ensemble. Report status of the test recordings as in
+Table 6.1.
+
+|  | n | People | P4ens (LaBraM) | REVEens | Both | Δ REVEens | Δ Both |
+|---|---|---|---|---|---|---|---|
+| Parameters | – | – | 29.2 M | 346.3 M | 375.5 M | – | – |
+| Test, all | 7,612 | 6,135 | 5.94 | 5.64 | 5.65 | −0.30 [−0.38, −0.22] | −0.30 [−0.33, −0.25] |
+| Test, Harvard | 7,338 | 5,884 | 5.94 | 5.62 | 5.64 | −0.32 [−0.39, −0.25] | −0.30 [−0.35, −0.27] |
+| Test, Temple | 274 | 251 | 6.02 | 6.26 | 5.97 | +0.24 [−0.15, +0.66] | −0.05 [−0.27, +0.17] |
+| Test, normal report | 1,667 | 1,560 | 5.59 | 5.34 | 5.35 | −0.25 [−0.38, −0.11] | −0.25 [−0.31, −0.17] |
+| Test, abnormal report | 2,378 | 1,922 | 6.56 | 6.29 | 6.27 | −0.27 [−0.42, −0.13] | −0.29 [−0.37, −0.22] |
+| Test, no report | 3,567 | 2,976 | 5.70 | 5.36 | 5.38 | −0.34 [−0.45, −0.23] | −0.32 [−0.38, −0.26] |
+| LEMON | 214 | 214 | 4.67 | 4.95 | 4.63 | +0.28 [−0.11, +0.69] | −0.04 [−0.25, +0.18] |
+| Dortmund | 3,262 | 608 | 5.16 | 5.11 | 4.88 | −0.05 [−0.24, +0.13] | −0.28 [−0.39, −0.18] |
+| TDBRAIN | 2,222 | 1,062 | 5.36 | 5.17 | 4.99 | −0.19 [−0.36, −0.00] | −0.36 [−0.46, −0.27] |
+| SRM | 152 | 110 | 4.84 | 5.19 | 4.47 | +0.35 [−0.46, +1.13] | −0.38 [−0.83, +0.07] |
+| CHBP | 250 | 250 | 7.95 | 8.24 | 7.58 | +0.29 [−0.50, +1.09] | −0.37 [−0.78, +0.04] |
+
+### Figure 9.1. Single fold models and ensembles against P4 (LaBraM) per cohort
+
+Δ in years (Eq. (2.2)), left of the vertical line = better than the P4 (LaBraM) reference. Hollow
+circles: each REVE fold model against the P4 (LaBraM) model of the same fold (the five rows of
+Table 9.1, no interval). Diamond: REVEens against P4ens (LaBraM); square: P4ens (LaBraM) + REVEens
+against P4ens (LaBraM); lines: their 95 % intervals (Table 9.2). Recordings in brackets.
+
+![Figure 9.1](figures/fm_encoders/cv_delta_per_cohort.png)
+
+- **The REVE ensemble passes the decision rule against P4ens (LaBraM)** (Table 9.2): 0.32 years
+  better on the Harvard test recordings, level on LEMON (+0.28) and Dortmund (−0.05), and better on
+  TDBRAIN (−0.19, the interval just excludes 0). On LEMON, SRM and CHBP it is still behind, with
+  intervals that include 0.
+- **The single REVE models scatter more than the ensemble suggests** (Figure 9.1): on LEMON they
+  range from level to half a year worse, on SRM and CHBP over more than a year. Averaging helps REVE
+  more than P4 (LaBraM): on the test split from 5.87 years (mean of the single models) to 5.64,
+  against 6.09 to 5.94 for P4 (LaBraM) (`docs/fm_encoder_onboarding.md`, Tables 7.22 and 7.24), so
+  REVE's fold models differ more from each other.
+- **Both ensembles together are the best model and worse than P4ens (LaBraM) on no cohort**: 0.30
+  years better on the test split, 0.28 on Dortmund and 0.36 on TDBRAIN, intervals excluding 0, and
+  about as much on normal and abnormal reports; LEMON and Temple are level, SRM and CHBP gain about
+  0.4 years with intervals that just include 0. On the test split it is as good as REVEens alone;
+  outside the training hospitals the LaBraM half keeps it from losing (LEMON 4.63 against 4.95).
+
+## 10. Conclusions and next steps
 
 - **REVE-base, fine-tuned with its authors' protocol, is the first encoder that is better than
   P4 (LaBraM) on this task on the same fold**: better on the test split and in every report group
   of the training hospitals, better or level in every Harvard pathology group with the pathology
   gaps kept, and level outside the training data except on SRM and at the age extremes
   (Tables 3.1, 4.2, 6.1, 7.1, 7.3).
-- **Part of REVE's lead is age calibration**: after the linear age-bias correction it is level
-  with P4 (LaBraM) on the test split and better on the external cohorts together, mainly on
-  TDBRAIN (Table 4.4). Which model
-  is better therefore depends on whether the gap is corrected for age, as brain-age studies do.
+- **Across the five folds a single REVE model does not replace P4 (LaBraM)**: it wins on the test
+  split every time but passes the decision rule on two folds of five, failing on LEMON on the
+  others (Table 9.1).
+- **The ensembles carry the gain**: REVEens passes the rule against P4ens (LaBraM), and the mean
+  of both ensembles is better than P4ens (LaBraM) on the test split, Dortmund and TDBRAIN and worse
+  nowhere (Table 9.2, Figure 9.1), at 13 times the weights (375.5 M against 29.2 M parameters) and
+  about 4 times the inference time.
+- **Part of REVE's lead is age calibration**: after the linear age-bias correction the fold-0 REVE
+  model is level with P4 (LaBraM) on the test split and better on the external cohorts together,
+  mainly on TDBRAIN (Table 4.4). Which model is better therefore depends on whether the gap is
+  corrected for age, as brain-age studies do.
 - **CBraMod is not a replacement**: worse than P4 (LaBraM) with either recipe; its predictions are
   shifted about 2 years older below 60.
-- **As one more ensemble member REVE helps on every cohort** (Table 8.1), at a cost: 12 times
-  P4 (LaBraM)'s weights, about 3 times the training time per fold and 3.3 times the inference time.
-- **Open: the other folds.** One fold can show a gain that does not repeat. REVE's folds 1 to 4 run
-  since 28 Nov, 11:20 UTC (folds 2 and 3 on SageMaker, folds 1 and 4 on the local GPU); folds 1 to
-  3 end about 30 Nov, 03:00 UTC, fold 4 about 1 Dec, 19:00 UTC (`docs/fm_encoder_onboarding.md`,
-  Table 7.2). With all five folds this report will compare REVE's 5-fold ensemble with P4ens
-  (LaBraM) and with both together, and every training-cohort recording can be scored once out of
-  fold for the pathology analysis.
-- **Not yet explained:** REVE's loss on SRM and at the age extremes outside the training data,
-  and which settings of the authors' protocol carry the gain over the P4 recipe.
+- **Next steps** (not started): a sixth LaBraM model with another seed as a control for ensemble
+  size; the pathology analysis with every training-cohort recording scored out of fold by both
+  ensembles; REVE's loss on SRM and at the age extremes; which settings of the authors' protocol
+  carry the gain.
