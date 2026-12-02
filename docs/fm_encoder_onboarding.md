@@ -53,7 +53,7 @@ and CBraMod where stated: the notebook **`notebooks/fm_encoder_summary.ipynb`**
     folds 1, 3 and 4 it is worse on LEMON (+0.46 to +0.52) and on folds 2, 3 and 4 on Dortmund
     (+0.17 to +0.28), so **the decision rule holds on fold 0 only: a single REVE model does not
     replace LaBraM** (Table 7.22; with intervals over people instead of recordings it holds on
-    folds 0 and 2, the summary report's Table 3.2). The 5-fold REVE ensemble beats the 5-fold P4 ensemble on test
+    folds 0 and 2, the summary report's Table 3.3). The 5-fold REVE ensemble beats the 5-fold P4 ensemble on test
     (−0.30 years) and on TDBRAIN (−0.19) and is level on LEMON (+0.28) and Dortmund (−0.05),
     both intervals including 0 (Table 7.24). **Both ensembles together are the best model**:
     0.30 years better than the P4 ensemble on test, 0.28 on Dortmund and 0.36 on TDBRAIN, and
@@ -1632,7 +1632,7 @@ Reading Table 7.22:
 - **P4 itself moves between folds by as much as these differences on the small cohorts**
   (per-fold MAEs in the CSV files: LEMON 4.61 to 4.99, SRM 4.66 to 5.35, CHBP 7.45 to 9.42 years),
   which is why the decision needs the folds together, not one.
-- **With intervals over people instead of recordings** (the summary report's Table 3.2,
+- **With intervals over people instead of recordings** (the summary report's Table 3.3,
   `labram/eval/fm_compare.py::cv_single`) the Dortmund intervals are wider, since its 3,262
   recordings come from 608 people: fold 2 (+0.17, −0.04 to +0.38) and fold 4 (+0.22, −0.00 to
   +0.43) then include 0, so the rule holds on folds 0 and 2 and fails on folds 1, 3 and 4 (each on

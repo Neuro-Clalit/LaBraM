@@ -10,6 +10,10 @@ of one fold of P4's 5-fold subject split at its best validation epoch:
 * ``P4ens + REVEens``  the mean of the two ensembles (each encoder at equal weight).
 
 Ensembles exist only on recordings no member trained on: the test split and the external cohorts.
+On the training cohort each fold model is scored on its own validation fold (``cv_validation``):
+every train/val recording once, by the P4 and the REVE model that did not train on it (out of
+fold), and ``P4 + REVE`` = the mean of those two models (the fold-level analogue of
+``P4ens + REVEens``).
 Single fold models: ``P4 (LaBraM)`` = P4_L1 fold 0 (best epoch 15), ``CBraMod`` = CB5_L1 fold 0
 (best epoch 12), ``REVE`` = RV5_L1 fold 0 (best epoch 10) (``SINGLE``); all fold models of both
 encoders are columns ``P4 f<k>`` / ``REVE f<k>`` of ``test_split`` and ``external`` (``cv_single``
@@ -64,6 +68,7 @@ NAME = {"lemon": "LEMON", "dortmund": "Dortmund", "tdbrain": "TDBRAIN", "srm": "
 
 P4, CB, RV = "P4 (LaBraM)", "CBraMod", "REVE"
 P4ENS, REVEENS, BOTH = "P4ens (LaBraM)", "REVEens", "P4ens + REVEens"
+PAIR = "P4 + REVE"                  # out of fold: the mean of the P4 and the REVE model of one fold
 SINGLE = [P4, CB, RV]
 MAIN = [P4ENS, REVEENS, BOTH]
 # reference palette (dataviz skill), validated for all pairs of MAIN (CVD and normal vision); an
@@ -117,6 +122,50 @@ def heldout(min_age=18.0):
         raise ValueError("a recording is in the validation fold and in the test split")
     cohort = cohort.drop(columns=[c for c in ("split",) if c in cohort])   # the cohort's own split column
     return cohort.join(pred, how="inner"), groups
+
+
+# P4 fold models whose validation predictions at the best epoch were not saved during training,
+# re-scored with scripts/eval_age_by_cohort.py --cv-fold (reproduces the logged validation MAE)
+P4_VAL = {0: "/data/runs/fm_probe/p4_f0_val_rescore.json#P4_L1_f0",
+          3: "/data/runs/fm_probe/p4_f3_rescore.json#P4_L1_f3"}
+
+
+def _best_epoch(run_dir):
+    return int(json.load(open(os.path.join(run_dir, "train_state.json")))["best_epoch"])
+
+
+def _p4_fold_val(k):
+    if k in P4_VAL:
+        return read_predictions(P4_VAL[k], "val")
+    d = os.path.join(P4_CV, f"fold_{k}", "cv", f"fold_{k}")
+    return bag_predictions(os.path.join(d, "analysis", f"val_bag_weights_epoch{_best_epoch(d):02d}.parquet"))
+
+
+def _reve_fold_val(k):
+    run, epoch, _ = REVE_CV[k]
+    return bag_predictions(os.path.join(run, "analysis", f"val_bag_weights_epoch{epoch:02d}.parquet"))
+
+
+def cv_validation(min_age=0.0):
+    """Out-of-fold predictions: every recording of the five validation folds with the P4 and the
+    REVE model of its fold (each selected on that fold), their mean (``PAIR``) and the fold number;
+    cohort columns as ``heldout``. Both models of a fold must have scored the same recordings."""
+    _scripts()
+    from pathology_brain_age import load_cohort
+    cohort, _ = load_cohort(COHORT, "multitask_targets_v2.npz", min_age)
+    parts = []
+    for k in FOLDS:
+        p4, rv = _p4_fold_val(k), _reve_fold_val(k)
+        if set(p4.index) != set(rv.index):
+            raise ValueError(f"fold {k}: P4 and REVE scored different validation recordings")
+        parts.append(pd.DataFrame({P4: p4.reindex(rv.index), RV: rv, "fold": k}))
+    pred = pd.concat(parts)
+    if pred.index.has_duplicates:
+        raise ValueError("a recording is in two validation folds")
+    cohort = cohort.drop(columns=[c for c in ("split",) if c in cohort])
+    x = cohort.join(pred, how="inner")
+    x[PAIR] = (x[P4] + x[RV]) / 2
+    return x
 
 
 def _p4_fold_test(k):
@@ -298,6 +347,31 @@ def bias_corrected(x, fit, models):
     return out
 
 
+def gap_line(x, model, ages=(25, 70)):
+    """The set's own linear fit of the gap on the real age (``bias_fit``): slope, the fitted gap at
+    each of ``ages`` and the spread of the gaps around the line (population standard deviation, the
+    part of the gap no linear correction can change; report Eq. (4.3))."""
+    a, b = bias_fit(x, model)
+    g = x[model] - x["age"]
+    out = {"slope": b, **{f"gap {y}": a + b * y for y in ages}}
+    out["spread"] = float(np.std(g - (a + b * x["age"])))
+    return out
+
+
+def band_means(x, models, cluster="subject"):
+    """Mean age, mean gap and its cluster-robust standard error per age band of ``BANDS`` and model
+    (bands below the small-cell limits are left out)."""
+    rows = []
+    for lo, hi, name in BANDS:
+        s = x[(x["age"] >= lo) & (x["age"] < hi)]
+        if len(s) < MIN_N or s[cluster].nunique() < MIN_SUBJECTS:
+            continue
+        for m in models:
+            mean, se = cluster_mean(s[m] - s["age"], s[cluster])
+            rows.append({"band": name, "model": m, "age": s["age"].mean(), "gap": mean, "se": se, "n": len(s)})
+    return pd.DataFrame(rows)
+
+
 def bias_fit(x, model):
     """(a, b) of the OLS fit gap = a + b * age (years, years per year) of one model on ``x``."""
     b, a = np.polyfit(x["age"], x[model] - x["age"], 1)
@@ -413,11 +487,12 @@ def curve(ax, b, color, label, y="gap", band=True, lw=2.0, ls="-"):
                         alpha=0.15, lw=0, zorder=2)
 
 
-def density(ax, x, model, gridsize=40, extent=(15, 100, 15, 100)):
+def density(ax, x, model, gridsize=40, extent=(15, 100, 15, 100), vmax=None):
     """Predicted against chronological age as a hexagon density; hexagons with fewer than
-    ``MIN_SUBJECTS`` recordings are not drawn (small-cell suppression). Returns the collection."""
+    ``MIN_SUBJECTS`` recordings are not drawn (small-cell suppression). ``vmax`` fixes the top of
+    the (log) colour scale, so that several panels share one. Returns the collection."""
     hb = ax.hexbin(x["age"], x[model], gridsize=gridsize, extent=extent, mincnt=MIN_SUBJECTS, bins="log",
-                   cmap="Greys", linewidths=0.2, zorder=1)
+                   cmap="Greys", linewidths=0.2, zorder=1, vmin=MIN_SUBJECTS if vmax else None, vmax=vmax)
     ax.plot(extent[:2], extent[:2], color=INK, lw=1, ls=(0, (4, 3)), zorder=2)
     curve(ax, binned(x, model), COLOR[model], f"{model}: mean prediction", y="pred", band=False)
     ax.set_xlim(extent[:2])

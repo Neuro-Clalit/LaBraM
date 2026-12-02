@@ -21,7 +21,8 @@ from `labram/eval/fm_compare.py`.
   **P4ens (LaBraM)**, the mean prediction of the five LaBraM models (one per fold); **REVEens**,
   the mean of the five REVE models; and **P4ens + REVEens**, the mean of the two ensembles. Single
   models appear only where stated: the development runs of Table 1.2, the fold-by-fold comparison
-  of Table 3.2 and Figure 3.1, and CBraMod (Table 3.3), which was trained on one fold only.
+  of Tables 3.2 and 3.3 and Figure 3.1, and CBraMod (Table 3.4), which was trained on one fold
+  only.
 * **Short names.** Table columns abbreviate the ensembles as P4ens (= P4ens (LaBraM)), REVEens
   and Both (= P4ens + REVEens); text and figures use the full names.
 * **Error** is the mean absolute error (MAE) in years per recording. **Δ** is a model's MAE minus
@@ -31,7 +32,7 @@ from `labram/eval/fm_compare.py`.
 * **Data use.** Recordings of Temple, Harvard, TDBRAIN and SRM appear only as group statistics;
   groups with fewer than 30 recordings or 10 people are not shown. Single recordings are plotted
   only for LEMON, Dortmund and CHBP, whose terms allow per-recording values to be published
-  (Figure 5.3).
+  (Figure 5.5).
 
 **Summary.**
 
@@ -46,22 +47,33 @@ from `labram/eval/fm_compare.py`.
   split (5.64, Δ −0.30 [−0.38, −0.22]). The gain is in every report group and in 9 of 12
   Harvard pathology groups with intervals excluding 0 (Tables 3.1, 6.1). REVEens is better on
   TDBRAIN (−0.19) and level on LEMON, Dortmund, SRM and CHBP. It passes the decision rule.
-* **Single REVE models do not.** Each one beats the LaBraM model of its fold on Harvard (−0.20 to
-  −0.26 years) but is worse on LEMON in three of five folds (Table 3.2). Averaging the five
-  removes most of this fold-to-fold variation (Figure 3.1).
+* **Single REVE models do not.** Each one beats the LaBraM model of its fold on its own validation
+  fold and on Harvard test (−0.20 to −0.26 years) but is worse on LEMON in three of five folds
+  (Tables 3.2, 3.3). Averaging the five removes most of this fold-to-fold variation (Figure 3.1).
+* **Cross-validation.** Every recording of the training cohort, scored out of fold: REVE beats LaBraM on all five
+  validation folds (pooled 6.43 against 6.58 years, Δ −0.15 [−0.18, −0.11], mostly on Harvard).
+  The mean of the two models of a fold gains −0.31 to −0.37 on every fold and −0.33 to −0.34 in
+  every source and report group (Table 3.2).
 * **Where REVE differs.** On the hospital data the three ensembles have the same age bias, and
-  their gaps correlate at 0.90 (Figures 4.2, 3.3, Table 3.4). REVE wins by a narrower spread. On
+  their gaps correlate at 0.90 (Figures 4.2, 3.3, Table 3.5). REVE wins by a narrower spread. On
   the healthy external adults REVE compresses the age range more than LaBraM: it predicts the
   young as older and the old as younger. This is the source of its losses on LEMON, SRM and
-  CHBP. After the usual age-bias correction (Eq. (2.5)), REVEens has the lower MAE on every
-  external cohort (interval excluding 0 on Dortmund, TDBRAIN and SRM). Both is better than
-  P4ens on every cohort except Temple, where it is level (Table 4.2).
+  CHBP.
+* **The age-bias correction** (Eq. (2.5), Table 4.2, Figures 4.3, 4.4) lowers every model's MAE
+  on the test split by about 0.4 years. On four external cohorts it raises P4ens's MAE, because
+  the line fitted on hospital recordings includes the patients' clinical gap. Healthy and
+  psychiatric external adults lie 1–4 years below that line, so the correction leaves them with a
+  negative offset (Table 4.3). REVEens's compressed external predictions happen to lie closer to
+  the hospital line, so after the correction it has the lower MAE on every external cohort. Part of
+  that lead is the left-over offset, not better ranking. Proposed remedies, not applied: fit the
+  line on healthy hospital recordings or on each cohort's own controls, and compare models by
+  the spread around each cohort's own line (Section 4).
 * **Brain age per pathology.** All three see the same groups as older than healthy people of the
   same age and sex: dementia about +2.9, stroke +2.5 to +2.6, abnormal EEG reports +1.9 to +2.0
   years (Table 6.2, Figure 6.1). In units of the reference group's spread, REVEens's gaps are
   larger for the strongest groups (dementia, stroke) and smaller for four weaker ones.
 * **CBraMod** (fold 0 only) is worse than LaBraM on every set: +0.66 years on test and +0.4 to
-  +2.9 externally (Table 3.3). It was not trained on the other folds.
+  +2.9 externally (Table 3.4). It was not trained on the other folds.
 
 ## 1. Models and training
 
@@ -133,7 +145,11 @@ $$ \hat y_{\mathrm{P4ens+REVEens}}(r) = \tfrac{1}{2}\left(\hat y^{\mathrm{P4}}_{
 
 where $\hat y_k(r)$ is the age predicted for recording $r$ by the model of fold $k$, in years
 (`fm_compare.py::_add_cv`). Every member has trained on four of the five folds, so an ensemble can
-only be scored on the test split and the external cohorts.
+only be scored on the test split and the external cohorts; on the training cohort each fold model is
+scored on its own validation fold (Table 3.2). One member is not at its best epoch everywhere: the
+test predictions of the fold-3 LaBraM model at its best epoch 16 were not saved during training, so
+it enters the test split with epoch 15 (both epochs log 6.12 years on test), and its validation
+fold and the external cohorts with epoch 16.
 
 ### Table 1.3. The three models compared from Section 3 on
 
@@ -250,7 +266,7 @@ and "all others"), CHBP healthy adults recorded with a different EEG system (Tab
 ### Figure 3.1. Single fold models and ensembles against LaBraM per cohort
 
 Δ in years (Eq. (2.2)), left of the vertical line = better than the LaBraM reference. Hollow
-circles: each REVE fold model against the LaBraM model of the same fold (the rows of Table 3.2, no
+circles: each REVE fold model against the LaBraM model of the same fold (the rows of Table 3.3, no
 interval); diamond: REVEens and square: P4ens + REVEens, each against P4ens (LaBraM), with their
 95 % intervals (Table 3.1). Recordings in brackets.
 
@@ -282,26 +298,74 @@ interval); diamond: REVEens and square: P4ens + REVEens, each against P4ens (LaB
     LEMON +0.09 to +0.52, SRM −0.10 to +1.25, CHBP −0.44 to +0.92. So any single-fold
     comparison there is mostly noise; the ensemble comparison is not.
 
-**Single models.** Table 3.2 compares each REVE fold model with the LaBraM model of the same fold,
-Table 3.3 the only CBraMod model with the LaBraM model of fold 0.
+**Cross-validation.** Table 3.2 scores each fold model on its own validation fold, so every
+recording of the training cohort is scored once by models that did not train on it. Table 3.3
+compares each REVE fold model with the LaBraM model of the same fold on the test split and the
+external cohorts, Table 3.4 the only CBraMod model with the LaBraM model of fold 0.
 
-### Table 3.2. Each REVE model against LaBraM on the same fold
+### Table 3.2. Cross-validation: every fold model on its own validation fold
 
-One row per fold: Δ (Eq. (2.2)) of REVE fold $k$ against LaBraM (P4_L1) fold $k$, in years, with
-its 95 % interval (people resampled). Validation: the difference of the two models' logged best
-MAE on that fold's own validation recordings (about 19,000), without an interval. Decision rule:
-Section 2; "fails (LEMON)" = worse on LEMON. The fold-3 LaBraM model is scored on the test split at
-its epoch 15 (its best epoch 16 was not saved; both log 6.12 years on test).
+MAE in years (Eq. (2.1)) of the LaBraM model (P4_L1) and the REVE model (RV5_L1) of each fold on that
+fold's validation recordings (all adults, as the whole training cohort), and of P4 + REVE, the mean of the two models' predictions
+(the fold-level counterpart of P4ens + REVEens, Eq. (1.2)); Δ against the LaBraM model (Eq. (2.2))
+with its 95 % interval (people resampled). "Out of fold": the five validation folds together, so
+every recording of the training cohort appears once, scored by the two models of the fold that held
+it out; split by source and report status. Each model selected its best epoch on these recordings,
+so its validation MAE is slightly optimistic; the test split (Table 3.1) is the unbiased measure.
 
-|  | Validation | Test, Harvard | LEMON | Dortmund | TDBRAIN | Decision rule |
-|---|---|---|---|---|---|---|
-| fold 0 | −0.16 | −0.26 [−0.35, −0.17] | +0.09 [−0.38, +0.57] | +0.04 [−0.16, +0.24] | −0.11 [−0.31, +0.09] | passes |
-| fold 1 | −0.22 | −0.20 [−0.30, −0.11] | +0.46 [+0.05, +0.90] | −0.02 [−0.22, +0.19] | −0.08 [−0.30, +0.12] | fails (LEMON) |
-| fold 2 | −0.10 | −0.26 [−0.35, −0.18] | +0.19 [−0.27, +0.64] | +0.17 [−0.04, +0.38] | −0.02 [−0.21, +0.19] | passes |
-| fold 3 | −0.14 | −0.22 [−0.32, −0.14] | +0.52 [+0.06, +0.99] | +0.28 [+0.03, +0.53] | −0.09 [−0.31, +0.12] | fails (LEMON, Dortmund) |
-| fold 4 | −0.13 | −0.24 [−0.33, −0.15] | +0.48 [+0.06, +0.92] | +0.22 [−0.00, +0.43] | +0.08 [−0.11, +0.28] | fails (LEMON) |
+|  | n | People | P4 (LaBraM) | REVE | P4 + REVE | Δ REVE | Δ P4 + REVE |
+|---|---|---|---|---|---|---|---|
+| Fold 0 | 19,071 | 13,197 | 6.59 | 6.43 | 6.25 | −0.16 [−0.24, −0.07] | −0.35 [−0.39, −0.30] |
+| Fold 1 | 18,907 | 13,197 | 6.66 | 6.44 | 6.29 | −0.22 [−0.29, −0.15] | −0.37 [−0.41, −0.33] |
+| Fold 2 | 19,339 | 13,197 | 6.59 | 6.48 | 6.27 | −0.10 [−0.19, −0.02] | −0.31 [−0.36, −0.27] |
+| Fold 3 | 19,054 | 13,197 | 6.50 | 6.36 | 6.18 | −0.14 [−0.21, −0.06] | −0.33 [−0.37, −0.29] |
+| Fold 4 | 19,134 | 13,197 | 6.57 | 6.44 | 6.25 | −0.13 [−0.21, −0.05] | −0.32 [−0.36, −0.27] |
+| Out of fold, all | 95,505 | 65,985 | 6.58 | 6.43 | 6.25 | −0.15 [−0.18, −0.11] | −0.33 [−0.35, −0.31] |
+| Out of fold, Harvard | 64,467 | 52,258 | 6.16 | 5.96 | 5.83 | −0.20 [−0.23, −0.17] | −0.33 [−0.35, −0.31] |
+| Out of fold, Temple | 31,038 | 13,727 | 7.46 | 7.42 | 7.12 | −0.04 [−0.12, +0.05] | −0.34 [−0.38, −0.29] |
+| Out of fold, normal report | 25,058 | 18,487 | 6.14 | 5.96 | 5.81 | −0.18 [−0.24, −0.12] | −0.33 [−0.36, −0.29] |
+| Out of fold, abnormal report | 36,199 | 24,158 | 7.25 | 7.18 | 6.92 | −0.07 [−0.14, −0.01] | −0.33 [−0.37, −0.30] |
+| Out of fold, no report | 34,248 | 27,618 | 6.20 | 5.99 | 5.85 | −0.21 [−0.26, −0.16] | −0.34 [−0.37, −0.32] |
 
-### Table 3.3. CBraMod against LaBraM on fold 0
+**What Table 3.2 shows.**
+
+* **REVE beats LaBraM on every validation fold.** The REVE model is better than the LaBraM model of
+  the same fold by 0.10 to 0.22 years, with intervals excluding 0 on all five folds. Pooled over the
+  95,505 recordings of the training cohort (65,985 people), REVE has 6.43 years against 6.58
+  (Δ −0.15 [−0.18, −0.11]).
+* **The gain is on Harvard, not on Temple.** It is −0.20 on Harvard and −0.04 on Temple, where the
+  interval includes 0. By report status it is −0.18 for normal reports, −0.21 without a report and
+  only −0.07 for abnormal reports. Harvard test shows a similar −0.20 to −0.26 per fold (Table 3.3).
+* **The two models of a fold together gain twice as much.** P4 + REVE has 6.25 years
+  (Δ −0.33 [−0.35, −0.31]). The gain is −0.31 to −0.37 on every fold and −0.33 to −0.34 in every
+  source and report group, Temple and abnormal reports included. So the two encoders' errors
+  partly cancel, even where REVE alone is no better.
+* **Single models gain more from pairing than ensembles do.** A pair of single models gains −0.33
+  over LaBraM, twice REVE's own −0.15. Among the ensembles, P4ens + REVEens and REVEens are equal
+  on the test split (both −0.30, Table 3.1). Five models of one encoder already average out most
+  of the noise that a second encoder removes from a single model.
+* **Validation and test agree once the mix of recordings is the same.** The validation folds are a
+  third Temple (32.5 %), the test split almost only Harvard (96.4 %). Temple recordings have the
+  larger error (7.46 against 6.16 years for LaBraM), so the pooled validation MAE (6.58) is above
+  the test MAE of the fold-0 LaBraM model (6.06). On Harvard the two are close (6.16 on validation,
+  6.05 on test), and so are the differences Δ.
+
+### Table 3.3. Each REVE model against LaBraM on the same fold
+
+One row per fold: Δ (Eq. (2.2)) of REVE fold $k$ against LaBraM (P4_L1) fold $k$ on the Harvard
+test recordings and the external cohorts, in years, with its 95 % interval (people resampled); the
+same pair on its own validation fold is in Table 3.2. Decision rule: Section 2; "fails (LEMON)" =
+worse on LEMON.
+
+|  | Test, Harvard | LEMON | Dortmund | TDBRAIN | Decision rule |
+|---|---|---|---|---|---|
+| fold 0 | −0.26 [−0.35, −0.17] | +0.09 [−0.38, +0.57] | +0.04 [−0.16, +0.24] | −0.11 [−0.31, +0.09] | passes |
+| fold 1 | −0.20 [−0.30, −0.11] | +0.46 [+0.05, +0.90] | −0.02 [−0.22, +0.19] | −0.08 [−0.30, +0.12] | fails (LEMON) |
+| fold 2 | −0.26 [−0.35, −0.18] | +0.19 [−0.27, +0.64] | +0.17 [−0.04, +0.38] | −0.02 [−0.21, +0.19] | passes |
+| fold 3 | −0.22 [−0.32, −0.14] | +0.52 [+0.06, +0.99] | +0.28 [+0.03, +0.53] | −0.09 [−0.31, +0.12] | fails (LEMON, Dortmund) |
+| fold 4 | −0.24 [−0.33, −0.15] | +0.48 [+0.06, +0.92] | +0.22 [−0.00, +0.43] | +0.08 [−0.11, +0.28] | fails (LEMON) |
+
+### Table 3.4. CBraMod against LaBraM on fold 0
 
 MAE in years (Eq. (2.1)) of the fold-0 LaBraM model (P4 (LaBraM)) and of CBraMod (CB5_L1, fold 0)
 on the validation fold, the test split and the external cohorts; Δ CBraMod against P4 (LaBraM)
@@ -319,7 +383,7 @@ on the validation fold, the test split and the external cohorts; Δ CBraMod agai
 | SRM | 152 | 110 | 5.01 | 6.20 | +1.20 [+0.26, +2.14] |
 | CHBP | 250 | 250 | 7.45 | 10.38 | +2.92 [+2.00, +3.95] |
 
-* **Single REVE models** (Table 3.2):
+* **Single REVE models** (Table 3.3):
   * Every REVE model is better than the LaBraM model of the same fold on Harvard (−0.20 to
     −0.26 years) and on its own validation fold (−0.10 to −0.22).
   * Three are worse on LEMON (folds 1, 3, 4: +0.46 to +0.52, intervals excluding 0), and fold 3
@@ -330,7 +394,7 @@ on the validation fold, the test split and the external cohorts; Δ CBraMod agai
   `docs/fm_encoder_onboarding.md`, Table 7.22), the Dortmund intervals of folds 2 and 4 also
   exclude 0. Dortmund has 3,262 recordings of 608 people, so its recordings are not independent;
   people are the right resampling unit.
-* **CBraMod** (Table 3.3) is worse than LaBraM on every set: +0.58 years on the validation fold,
+* **CBraMod** (Table 3.4) is worse than LaBraM on every set: +0.58 years on the validation fold,
   +0.66 on test, +0.40 to +0.46 on LEMON, Dortmund and TDBRAIN, +1.20 on SRM and +2.92 on
   CHBP. It was not trained on the other folds, and is not part of any ensemble.
 
@@ -346,15 +410,15 @@ correction (Eq. (2.5)). Single recordings are not drawn.
 * **As predicted** (Figure 3.2(a)):
   * On the hospital test split the mean gap of all three ensembles is about 0 (−0.05 to −0.23
     years); they were trained on these hospitals.
-  * The external adults are predicted somewhat younger on average (P4ens: LEMON −0.7,
-    Dortmund −0.6, TDBRAIN −0.7 years).
-  * CHBP is predicted much older (P4ens +5.0, REVEens +6.3 years: the EEG-device shift of
-    `docs/chbp_domain_shift.md`), and SRM older by REVEens (+2.4 against +0.7).
+  * The external adults are predicted somewhat younger on average (P4ens (LaBraM): LEMON −0.8,
+    Dortmund −1.1, TDBRAIN −0.7, SRM −1.1 years).
+  * CHBP is predicted much older (P4ens +3.8, REVEens +6.3 years: the EEG-device shift of
+    `docs/chbp_domain_shift.md`), and SRM older by REVEens (+2.4 against −1.1).
 * **After the age-bias correction** (Figure 3.2(b)):
-  * The external cohorts look 1.4–3.2 years younger than hospital patients of the same age
-    (mean corrected gap: LEMON −3.2, TDBRAIN −2.1, Dortmund −1.9 for P4ens and −1.4 for
-    REVEens). That is the expected direction for volunteers outside a hospital.
-  * CHBP's offset shrinks to +1.3 (P4ens) and +2.5 years (REVEens).
+  * The healthy and psychiatric external cohorts get negative gaps: mean corrected gap LEMON
+    −3.2 years for both encoders, TDBRAIN −2.1, Dortmund −2.4 for P4ens and −1.4 for REVEens,
+    SRM −3.5 and −0.2. Section 4 (Figures 4.3, 4.4, Table 4.3) explains why.
+  * CHBP's offset shrinks to +0.1 (P4ens) and +2.5 years (REVEens).
 
 How much do LaBraM and REVE agree on which recordings are hard? For models $A$ and $B$ with gaps
 $g^A_r$ and $g^B_r$ (Eq. (2.3)) on the same $n$ recordings:
@@ -370,7 +434,7 @@ and the share on which the two errors differ by more than 5 years,
 
 $$ p_{>5} = \frac{100}{n} \sum_r \mathbf{1}\big[\, \big\lvert \lvert g^A_r \rvert - \lvert g^B_r \rvert \big\rvert > 5 \,\big] \tag{3.3} $$
 
-### Table 3.4. How much the errors of LaBraM and REVE agree
+### Table 3.5. How much the errors of LaBraM and REVE agree
 
 $A$ = LaBraM, $B$ = REVE, as ensembles (P4ens (LaBraM) against REVEens) and as the single fold-0
 models (P4 (LaBraM) against REVE fold 0): correlation of the gaps and of the absolute errors
@@ -388,7 +452,7 @@ with errors more than 5 years apart (Eq. (3.3), %).
 
 (a) The absolute error of P4ens (LaBraM) against that of REVEens for each adult test recording, as
 a hexagon density (log scale; hexagons with fewer than 10 recordings are not drawn); below the
-dashed diagonal REVEens is better (the correlation and shares are in Table 3.4). (b) MAE per group: each
+dashed diagonal REVEens is better (the correlation and shares are in Table 3.5). (b) MAE per group: each
 point is one group of recordings, MAE of P4ens (LaBraM) across against MAE of REVEens (blue) or
 P4ens + REVEens (orange) up; the marker shows the kind of group (the cohorts and report groups of
 Table 3.1, the age bands of Table 4.1, the Harvard pathology groups of Table 6.1). Below the
@@ -396,7 +460,7 @@ diagonal the model is better than P4ens (LaBraM) for that group.
 
 ![Figure 3.3](figures/fm_encoders/error_pairs.png)
 
-* **The two encoders mostly fail on the same recordings** (Table 3.4).
+* **The two encoders mostly fail on the same recordings** (Table 3.5).
   * On the test split the gaps of P4ens (LaBraM) and REVEens correlate at 0.90 and their
     absolute errors at 0.82.
   * REVEens has the smaller error on 54 % of the recordings. The two errors differ by more than
@@ -505,83 +569,231 @@ Rows as Table 3.1.
 | CHBP | 250 | 7.95 | 7.21 | 8.24 | 6.53 | 7.58 | 6.09 | −0.68 [−1.41, +0.04] | −1.12 [−1.55, −0.73] |
 
 * **Fitted correction lines.** Eq. (2.5) fitted on the adult test split gives nearly the same line
-  for the three ensembles: a = 9.2–9.3 years, b = −0.174. The gap falls by 1.7 years per decade
-  of age.
+  for the three ensembles: a = 9.2–9.3 years, b = −0.174. It subtracts +4.9 years at age 25 and
+  adds 2.9 years at 70 (Figure 4.3, black line).
 * **Test split** (Table 4.2):
   * The correction lowers every model's MAE by about 0.4 years: P4ens (LaBraM) 5.94 → 5.53,
     REVEens 5.64 → 5.25, P4ens + REVEens 5.65 → 5.21.
   * REVEens keeps its lead (−0.28 [−0.35, −0.21]), and P4ens + REVEens becomes the best (−0.32).
-  * Abnormal reports gain most (P4ens 6.56 → 5.89): those patients are older (mean 59 years), so
-    part of their error was age bias.
+  * Abnormal reports gain most (P4ens 6.56 → 5.89).
 * **External cohorts** (Table 4.2):
-  * The line fitted on hospital patients over-corrects P4ens (LaBraM): its MAE rises on LEMON
-    (4.67 → 5.05), Dortmund, TDBRAIN and SRM (4.84 → 5.80).
-  * The reason: P4ens's age bias on healthy external adults is flatter than on the patients. The
-    correction then pushes the young too young (LEMON 18–34 years: mean gap +1.5 before and
-    −3.3 after).
-  * REVEens's steeper external bias is closer to the hospital line. Its MAE falls or stays (LEMON
-    4.95 → 4.70, SRM 5.19 → 4.75, CHBP 8.24 → 6.53).
-* **Result after correction.** REVEens has the lower MAE on every external cohort: Δ −0.34 to
-  −1.06, intervals excluding 0 on Dortmund, TDBRAIN and SRM, level on LEMON and CHBP. P4ens + REVEens is better on
-  every cohort, intervals excluding 0 on all five.
-* **Caveat for a brain-age-gap study.** The correction works when its line fits the population it
-  is applied to. Fitting the line on healthy adults of each cohort would remove the
-  over-correction of P4ens, but needs labelled data from that cohort.
+  * The correction makes P4ens (LaBraM) worse on four of the five cohorts: LEMON 4.67 → 5.05,
+    Dortmund 5.16 → 5.32, TDBRAIN 5.36 → 5.78, SRM 4.84 → 5.80. Only CHBP improves (7.95 → 7.21).
+  * REVEens gets better or stays: LEMON 4.95 → 4.70, SRM 5.19 → 4.75, CHBP 8.24 → 6.53.
+  * After the correction REVEens has the lower MAE on every external cohort (Δ −0.34 to −1.06;
+    intervals excluding 0 on Dortmund, TDBRAIN and SRM, level on LEMON and CHBP), and P4ens +
+    REVEens is better than P4ens on all five. The next subsection shows that these differences
+    come mostly from how well one line fits each cohort, not from better ranking.
+
+### Why the correction makes some cohorts worse
+
+The correction subtracts one line, fitted on the adult hospital test split, from every cohort.
+Write each set's own least-squares fit of the gap (Eq. (2.3)) on the real age as
+
+$$ g_r = a_c + b_c\, y_r + e_r \tag{4.1} $$
+
+with intercept $a_c$ (years), slope $b_c$ (years of gap per year of age) and residual $e_r$
+(years) of recording $r$ in set $c$ (`fm_compare.py::gap_line`). With the hospital line $(a, b)$
+of Eq. (2.5), the corrected gap of a recording of that set is
+
+$$ g^{\mathrm{corr}}_r = g_r - (a + b\, y_r) = \underbrace{(a_c - a) + (b_c - b)\, y_r}_{\text{left-over bias}} + e_r \tag{4.2} $$
+
+The correction removes a set's age bias only when the set's own line equals the hospital line
+($a_c = a$ and $b_c = b$). Otherwise a left-over bias remains, and the MAE of Table 4.2 counts it as
+error. The residual $e_r$ is the same for every linear correction. Its spread,
+
+$$ \sigma_c = \sqrt{\frac{1}{n} \sum_{r \in c} e_r^2} \tag{4.3} $$
+
+(years), measures how well a model orders people of the same age within the set, whatever line is
+subtracted.
+
+### Figure 4.3. Gap per age band as predicted, and the line the correction subtracts
+
+Mean gap (Eq. (2.3)) per age band of Table 4.1, plotted at the band's mean age, with its 95 %
+interval (Eq. (2.4)); one line per ensemble. Black dashed line: the line that Eq. (2.5) subtracts
+(fitted on the adult test split; the three ensembles' lines differ by less than 0.1 years). Bands
+with fewer than 30 recordings or 10 people are left out. (a)–(c) hospital test split: all adult
+recordings (the fit set), the healthy reference group (normal report, health record without any
+pathology group, Section 6) and abnormal reports; (d)–(h) the external cohorts. Recordings in
+brackets.
+
+![Figure 4.3](figures/fm_encoders/bias_lines_before.png)
+
+### Figure 4.4. Gap per age band after the age-bias correction
+
+As Figure 4.3, after the correction (Eq. (2.5)): the distance of each point of Figure 4.3 from the
+black line. A flat line at 0 would mean no left-over bias (Eq. (4.2)).
+
+![Figure 4.4](figures/fm_encoders/bias_lines_after.png)
+
+### Table 4.3. Each set's own gap line
+
+Least-squares line of the gap on the real age (Eq. (4.1)) within each set, for P4ens and REVEens
+(the line of P4ens + REVEens is their average, as a least-squares fit is linear in the gap): slope
+$b_c$, the fitted gap at 25 and at 70 years, and the spread $\sigma_c$ around the line (Eq. (4.3)),
+all in years (slope: years per year). The first row is the line that Eq. (2.5) subtracts. Age:
+mean ± standard deviation of the real age.
+
+|  | n | Age | P4ens slope | P4ens gap at 25 | P4ens gap at 70 | P4ens σ | REVEens slope | REVEens gap at 25 | REVEens gap at 70 | REVEens σ |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Test split, all | 7,610 | 54 ± 20 | −0.17 | 4.88 | −2.95 | 7.19 | −0.17 | 4.96 | −2.85 | 6.86 |
+| Test split, healthy reference | 472 | 46 ± 19 | −0.15 | 3.14 | −3.44 | 6.74 | −0.15 | 3.22 | −3.38 | 6.28 |
+| Test split, abnormal report | 2,376 | 59 ± 19 | −0.22 | 7.44 | −2.58 | 7.57 | −0.22 | 7.49 | −2.50 | 7.28 |
+| LEMON | 214 | 39 ± 20 | −0.17 | 1.66 | −6.00 | 5.21 | −0.22 | 2.54 | −7.51 | 4.82 |
+| Dortmund | 3,262 | 46 ± 15 | −0.15 | 2.11 | −4.82 | 6.13 | −0.17 | 3.59 | −4.17 | 6.11 |
+| TDBRAIN | 2,222 | 45 ± 16 | −0.11 | 1.55 | −3.55 | 6.83 | −0.18 | 2.91 | −5.10 | 6.20 |
+| TDBRAIN, healthy | 354 | 40 ± 17 | −0.12 | 1.42 | −3.86 | 7.43 | −0.21 | 3.23 | −6.41 | 6.48 |
+| SRM | 152 | 39 ± 14 | −0.12 | 0.58 | −4.74 | 5.95 | −0.14 | 4.30 | −2.02 | 6.17 |
+| CHBP | 250 | 32 ± 9 | −0.47 | 6.90 | −14.16 | 8.83 | −0.39 | 8.88 | −8.64 | 7.86 |
+
+**What Figures 4.3, 4.4 and Table 4.3 show.**
+
+1. **The hospital line contains the clinical brain-age gap, not only the statistical age bias.**
+   * Inside the test split, recordings with an abnormal report have a much steeper line than the
+     healthy reference group. For P4ens (LaBraM) the gap at 25 years is +7.4 for abnormal reports
+     and +3.1 for the healthy reference; at 70 it is −2.6 and −3.4 (Table 4.3, Figure 4.3(b),
+     (c)).
+   * Young patients with an abnormal EEG look much older than their age (Figure 5.4). The line of
+     all test recordings (+4.9 at 25, −2.9 at 70) mixes both groups, so at young ages it lies
+     1.7 years above the healthy reference.
+2. **Healthy and psychiatric external adults lie below that line at every age.**
+   * P4ens's gap at 25 is +1.7 on LEMON, +2.1 on Dortmund, +1.5 on TDBRAIN and +0.6 on SRM,
+     against +4.9 for the hospital line. At 70 it is −6.0 on LEMON and −4.8 on Dortmund, against
+     −2.9 (Table 4.3).
+   * So Eq. (4.2) leaves a negative left-over bias at every age: P4ens's corrected gaps are −3 to
+     −5 years for young adults and −1 to −4 for older ones (Figure 4.4(d)–(g)). The MAE counts
+     that offset as error, so the corrected MAE rises.
+   * Part of this offset is real. Healthy volunteers do look younger than hospital patients of the
+     same age, which is the brain-age gap. A lower corrected MAE would here mean a smaller
+     disease contrast, not a better model.
+3. **Why the same line hurts P4ens and helps REVEens.** The line subtracted is the same for both,
+   but each model's own line on a cohort is not.
+   * REVEens compresses the ages of healthy external adults more than P4ens. Its gap at 25 is
+     +2.5 on LEMON, +3.6 on Dortmund, +2.9 on TDBRAIN and +4.3 on SRM, closer to the hospital
+     line's +4.9. So it is left with a smaller offset after the correction: on SRM −0.2 against
+     −3.5 years, on Dortmund −1.4 against −2.4.
+   * The part no linear correction can change is the spread around each cohort's own line, σ
+     (Eq. (4.3), Table 4.3). REVEens's spread is lower on LEMON (4.82 against 5.21 years),
+     TDBRAIN (6.20 against 6.83) and CHBP (7.86 against 8.83), equal on Dortmund (6.11 and
+     6.13) and higher on SRM (6.17 against 5.95).
+   * So REVEens does rank people of the same age better on three of the five cohorts. But its
+     corrected lead on SRM (Δ −1.06 in Table 4.2) and Dortmund comes from the left-over offset,
+     not from better ranking.
+4. **CHBP is a different case.** Its own line is far steeper (slope −0.47 for P4ens, −0.39 for
+   REVEens) and shifted up (+6.9 and +8.9 years at 25). Within ages 18–40 the predictions hardly
+   follow age, the device shift of `docs/chbp_domain_shift.md`. Subtracting the hospital line
+   removes part of the offset, so CHBP improves, but its bias stays.
+5. **The test split improves because the line is fitted on that population.** The line is
+   cross-fitted by person, so no recording corrects itself (Section 2).
+
+**Proposed remedies (not applied in this report).**
+
+* **(a) Fit the line on healthy hospital recordings only.** Use the healthy reference group, or
+  all normal reports, instead of every test recording. Gemein et al. 2024 report this "normal"
+  variant; `labram/eval/research_summary.py` already implements it for out-of-fold predictions.
+  * The healthy reference's line (+3.1 at 25, −3.4 at 70) is close to the external cohorts' lines.
+    It would roughly halve the over-correction of young healthy adults.
+  * Patient groups would then be measured against healthy people, which is what a brain-age gap
+    is meant to show.
+* **(b) Fit the line on each cohort's own healthy controls** (cross-fitted), the usual practice in
+  brain-age studies (de Lange and Cole 2020).
+  * This removes both a site or device offset (CHBP) and the model's cohort-specific compression.
+  * It needs enough controls across the age range, and it uses their real ages. It fits a study
+    with controls (LEMON, Dortmund, SRM, TDBRAIN's healthy group), not a single new recording.
+* **(c) Compare models after correction by the spread σ (Eq. (4.3)), not by corrected MAE.** σ
+  does not depend on which line is subtracted, so the comparison no longer depends on how well one
+  line transfers to a cohort.
 
 ## 5. Predicted against real age
 
-How the predictions spread around the real age on the test split (Figure 5.1), by EEG-report
-status (Figure 5.2), and as single recordings of the open cohorts (Figure 5.3). The data use
-agreements of Harvard and Temple do not allow single recordings to be shown, so Figure 5.1 shows
-how many recordings fall in each small area of the plot and Figure 5.2 the mean gap of each group
-in 5-year age bins; areas with fewer than 10 recordings and bins with fewer than 30 recordings or
-10 people are left out.
+How the predictions spread around the real age, as predicted and after the age-bias correction
+(Eq. (2.5)): on the test split (Figures 5.1, 5.2), by EEG-report status (Figures 5.3, 5.4), and as
+single recordings of the open cohorts (Figures 5.5, 5.6). The data use agreements of Harvard and
+Temple do not allow single recordings to be shown, so Figure 5.1 shows how many recordings fall in
+each small area of the plot and Figure 5.3 the mean gap of each group in 5-year age bins; areas with
+fewer than 10 recordings and bins with fewer than 30 recordings or 10 people are left out.
 
-### Figure 5.1. Predicted against real age, test split
+### Figure 5.1. Predicted against real age on the test split, before and after the correction
 
-(a) P4ens (LaBraM), (b) REVEens, (c) P4ens + REVEens on the adult test recordings: each hexagon is
-shaded by the number of recordings with that real and predicted age (log scale); the dashed
-diagonal is a perfect prediction, the coloured line the mean prediction per 5-year bin of real
-age. (d) The three mean-prediction lines together. A line flatter than the diagonal means the
-model compresses the age range.
+Adult test recordings (7,610). Left column as predicted, right column after the age-bias correction
+(Eq. (2.5)): (a), (b) P4ens (LaBraM); (c), (d) REVEens; (e), (f) P4ens + REVEens. Each hexagon is
+shaded by the number of recordings with that real and predicted age (log scale, one scale for all
+panels); the dashed diagonal is a perfect prediction, the coloured line the mean prediction per
+5-year bin of real age.
 
 ![Figure 5.1](figures/fm_encoders/density.png)
 
-### Figure 5.2. Mean gap by EEG-report status, test split
+### Figure 5.2. Mean prediction per 5-year bin, test split
 
-The gap (Eq. (2.3)) is the vertical distance of a recording from the diagonal of Figure 5.1.
-(a) P4ens (LaBraM), (b) REVEens, (c) P4ens + REVEens: mean gap per 5-year bin of real age for test
-recordings with a normal EEG report, an abnormal report and no report, with 95 % bands
-(Eq. (2.4)). (d) Abnormal minus normal report per bin for the three ensembles: how much older an
-abnormal EEG makes a person look at the same age.
+The coloured lines of Figure 5.1 together: (a) as predicted, (b) after the correction. A line flatter
+than the diagonal means the model compresses the age range.
 
-![Figure 5.2](figures/fm_encoders/report_status.png)
+![Figure 5.2](figures/fm_encoders/mean_prediction_test.png)
 
-### Figure 5.3. Predicted against real age, single recordings of the open cohorts
+### Figure 5.3. Mean gap by EEG-report status, test split, before and after the correction
 
-One point per recording and model: (a) LEMON (214 recordings; LEMON gives ages as 5-year ranges,
-plotted at their midpoints, hence the columns), (b) Dortmund (3,262: up to four recordings per
-session, some people with a second session 5 years later), (c) CHBP (250), all adults; the dashed
-diagonal is a perfect prediction. (d) The mean prediction per 5-year bin of real age, the three
-cohorts together.
+Mean gap (Eq. (2.3)) per 5-year bin of real age for test recordings with a normal EEG report, an
+abnormal report and no report, with 95 % bands (Eq. (2.4)). Left column as predicted, right column
+after the correction (Eq. (2.5)): (a), (b) P4ens (LaBraM); (c), (d) REVEens; (e), (f) P4ens +
+REVEens.
 
-![Figure 5.3](figures/fm_encoders/open_cohorts_scatter.png)
+![Figure 5.3](figures/fm_encoders/report_status.png)
 
-* **Test split** (Figure 5.1):
-  * The three ensembles' mean predictions lie on one curve. It follows the diagonal from about
-    30 to 65 years and flattens above 70 (mean prediction about 77 years at real age 88).
-  * The models explain 84–85 % of the age variance (R² 0.838 for P4ens (LaBraM), 0.849
-    REVEens, 0.851 both).
-  * REVE narrows the spread (median absolute error 4.21 against 4.55 years) without changing
-    the curve.
-* **Report status** (Figure 5.2):
-  * At the same age, recordings with an abnormal report look 3–4.5 years older than those with
-    a normal report between 30 and 50 years, and 1–2.5 years older from 55 to 80.
-  * The pattern is the same for the three models (Figure 5.2(d)).
-  * Recordings without a report lie between the two groups, close to the normal reports.
-* **Open cohorts** (Figure 5.3): the three models' mean predictions are within about 1 year of
-  each other at every age (Figure 5.3(d)). Single recordings scatter most on CHBP, where all
-  three predict young adults too old.
+### Figure 5.4. Abnormal minus normal report
+
+Difference of the mean gaps of Figure 5.3 (abnormal minus normal report) per 5-year bin, with its
+95 % band, for the three ensembles: (a) as predicted, (b) after the correction. It is how much older
+an abnormal EEG makes a person look at the same age. The correction subtracts the same amount from
+both groups at a given age, so it changes the difference only through the small age differences
+inside a bin.
+
+![Figure 5.4](figures/fm_encoders/report_status_difference.png)
+
+### Figure 5.5. Single recordings of the open cohorts, before and after the correction
+
+One point per recording and ensemble; the dashed diagonal is a perfect prediction. Left column as
+predicted, right column after the correction (Eq. (2.5), the line fitted on the adult test split):
+(a), (b) LEMON (214 recordings; LEMON gives ages as 5-year ranges, plotted at their midpoints, hence
+the columns); (c), (d) Dortmund (3,262: up to four recordings per session, some people with a second
+session 5 years later); (e), (f) CHBP (250). All adults.
+
+![Figure 5.5](figures/fm_encoders/open_cohorts_scatter.png)
+
+### Figure 5.6. Mean prediction per 5-year bin, open cohorts
+
+LEMON, Dortmund and CHBP together: (a) as predicted, (b) after the correction.
+
+![Figure 5.6](figures/fm_encoders/mean_prediction_open.png)
+
+* **Test split** (Figures 5.1, 5.2):
+  * As predicted, the three ensembles' mean predictions lie on one curve. It follows the diagonal
+    from about 30 to 65 years and flattens above 70 (mean prediction 77 years at real age 88).
+    The models explain 84–85 % of the age variance (R² 0.838 for P4ens (LaBraM), 0.849 REVEens,
+    0.851 P4ens + REVEens). REVE narrows the spread (median absolute error 4.21 against 4.55
+    years) without changing the curve.
+  * After the correction the curve follows the diagonal from 20 to 75 years; the slope of the
+    corrected prediction on real age is 1.00 for all three. R² rises to 0.868, 0.879 and 0.882.
+  * Above 80 the corrected predictions are still too young (mean 83 years at real age 88). The
+    flattening at old ages is not linear, so a straight line cannot remove it; a quadratic term
+    in Eq. (2.5) (the quadratic variant of Gemein et al. 2024) would.
+* **Report status** (Figures 5.3, 5.4):
+  * As predicted, all three groups share the age bias (young too old, old too young), with
+    abnormal reports above normal ones.
+  * After the correction, normal-report recordings lie at or below 0 at most ages (P4ens: −1 to
+    −2.6 years under 35, 0 to +1.4 at 45–65, −2.5 to −4.8 above 75), and abnormal reports lie
+    above 0 from 33 to 75 years (+1.6 to +4.4). Both groups are still too young above 80.
+  * The difference between the groups does not change (Figure 5.4): at the same age, abnormal
+    reports look 3–4.7 years older than normal reports at 28–50 years and 1–2.4 years older at
+    53–78, for the three ensembles alike. The correction only moves both groups together.
+* **Open cohorts** (Figures 5.5, 5.6):
+  * As predicted they show the same compression: adults under 40 are predicted too old (P4ens
+    +1.0 to +3.9 years, REVEens +2.6 to +4.5) and adults over 60 too young (−4 to −9 years).
+  * After the correction the mean prediction runs nearly parallel to the diagonal but below it:
+    P4ens 1.2 to 3.0 years too young from 18 to 70, REVEens 0.6 years too old to 1.9 years too
+    young below 60. This is the left-over offset of Eq. (4.2) that raises P4ens's corrected MAE
+    on LEMON and Dortmund (Section 4).
+  * On CHBP the correction centres P4ens (mean gap +0.1 years) but leaves REVEens too old
+    (+2.5), and the single recordings stay widely scattered.
 
 ## 6. Brain age per pathology group
 
@@ -720,7 +932,7 @@ recordings are not drawn.
      against 5.94 years. Its MAE is lower in every report group and every Harvard pathology group.
    * It is better on TDBRAIN and level on the other four external cohorts.
    * By the decision rule it replaces P4ens (LaBraM). A single REVE model does not: three of five
-     folds lose on LEMON (Tables 3.1, 3.2).
+     folds lose on LEMON (Tables 3.1, 3.3).
 2. **P4ens + REVEens is the most accurate model overall.**
    * It is as accurate as REVEens on the test split (5.65) and better than P4ens on Dortmund and
      TDBRAIN. It is no worse on any cohort.
@@ -730,13 +942,20 @@ recordings are not drawn.
    * On the hospital data the three ensembles share one age bias, and their gaps correlate at
      0.90.
    * On healthy external adults REVE compresses the age range more than LaBraM. That is what it
-     loses on LEMON, SRM and CHBP, and the age-bias correction removes it (Table 4.2).
-4. **The clinical findings do not depend on the encoder.**
+     loses on LEMON, SRM and CHBP.
+4. **A correction fitted on hospital recordings does not transfer to healthy cohorts.**
+   * It removes the age bias on the test split (MAE −0.4 years for every model), but its line
+     contains the clinical gap of the patients. Healthy external adults are left with a negative
+     offset, which raises LaBraM's corrected MAE on four cohorts (Section 4).
+   * Corrected MAE on an external cohort therefore measures how well the hospital line fits that
+     cohort as much as how good the model is. For comparing models after correction, use the
+     spread around each cohort's own line (Table 4.3), or fit the line on healthy recordings.
+5. **The clinical findings do not depend on the encoder.**
    * The three ensembles give the same brain-age gaps per group: dementia, stroke, multiple
      sclerosis and abnormal EEG about +2 to +3 years against healthy people of the same age and
      sex (Table 6.2).
    * REVEens's gaps are slightly smaller in years for some groups, but less noisy (Figure 6.1(b)).
-5. **CBraMod is not pursued.** It was worse than LaBraM on every set (Table 3.3).
+6. **CBraMod is not pursued.** It was worse than LaBraM on every set (Table 3.4).
 
 **Next steps** (not started):
 
@@ -744,7 +963,8 @@ recordings are not drawn.
   five).
 * The pathology analysis on out-of-fold predictions of all training-cohort recordings, for more
   power than the 7,338 Harvard test recordings.
-* REVE's compression of healthy adults' ages: calibrate on healthy adults, and check whether one
-  correction line can serve all cohorts.
+* The age-bias correction: fit it on healthy hospital recordings (and test a quadratic term for
+  ages above 75), then repeat Table 4.2; for cohorts with enough controls, fit it on those
+  controls.
 * Which settings of the REVE protocol carry its gain: the head-only first epoch, the
   electrode-position noise, mixup α = 1.

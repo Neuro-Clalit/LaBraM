@@ -1,6 +1,11 @@
-| Recordings | Models | n | ρ of gaps | ρ of absolute errors | REVE smaller error (%) | errors > 5 y apart (%) |
-|---|---|---|---|---|---|---|
-| Test split | ensembles | 7,612 | 0.90 | 0.82 | 54 | 11 |
-| Test split | single fold-0 models | 7,612 | 0.86 | 0.76 | 53 | 16 |
-| External cohorts | ensembles | 6,100 | 0.80 | 0.65 | 52 | 16 |
-| External cohorts | single fold-0 models | 6,100 | 0.74 | 0.59 | 50 | 19 |
+|  | n | People | P4 (LaBraM) | CBraMod | Δ CBraMod |
+|---|---|---|---|---|---|
+| Validation fold 0 | 19,071 | 13,197 | 6.59 | 7.18 | +0.58 [+0.50, +0.67] |
+| Test, all | 7,612 | 6,135 | 6.06 | 6.72 | +0.66 [+0.56, +0.76] |
+| Test, Harvard | 7,338 | 5,884 | 6.05 | 6.71 | +0.66 [+0.56, +0.77] |
+| Test, Temple | 274 | 251 | 6.32 | 6.97 | +0.64 [+0.07, +1.18] |
+| LEMON | 214 | 214 | 4.73 | 5.14 | +0.40 [−0.04, +0.89] |
+| Dortmund | 3,262 | 608 | 5.29 | 5.75 | +0.46 [+0.24, +0.68] |
+| TDBRAIN | 2,222 | 1,062 | 5.48 | 5.90 | +0.42 [+0.20, +0.64] |
+| SRM | 152 | 110 | 5.01 | 6.20 | +1.20 [+0.26, +2.14] |
+| CHBP | 250 | 250 | 7.45 | 10.38 | +2.92 [+2.00, +3.95] |
