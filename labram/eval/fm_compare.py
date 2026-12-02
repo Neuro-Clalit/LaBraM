@@ -1,27 +1,27 @@
 """P4 (LaBraM) against the fine-tuned CBraMod and REVE models: data and statistics of
 ``notebooks/fm_encoder_summary.ipynb`` and ``docs/fm_encoder_summary.md``.
 
-Models (all trained and selected on fold 0 of P4's 5-fold subject split):
+The report compares three 5-fold cross-validation ensembles (``MAIN``); each member is the model
+of one fold of P4's 5-fold subject split at its best validation epoch:
 
-* ``P4 (LaBraM)``  P4_L1 fold 0, best epoch 15;
-* ``CBraMod``      CB5_L1 (CBraMod with its authors' fine-tuning settings), best epoch 12;
-* ``REVE``         RV5_L1 (REVE-base with its authors' fine-tuning protocol), best epoch 10;
-  (``SINGLE`` lists them in the report's order: P4 (LaBraM), CBraMod, REVE)
-* ``P4ens (LaBraM)``         the mean of the 5 P4 fold models (test split and external cohorts only:
-                             the other folds trained on fold 0's validation recordings);
-* ``P4ens (LaBraM) + REVE``  that ensemble with REVE as a sixth member of equal weight
-                             (``+ CBraMod`` likewise);
-* ``REVEens``                the mean of the 5 RV5_L1 fold models (``REVE_CV``; test split and
-                             external cohorts only);
-* ``P4ens (LaBraM) + REVEens`` the mean of the two ensembles (each encoder at equal weight).
+* ``P4ens (LaBraM)``   the mean of the 5 P4_L1 fold models (LaBraM-base, P4 recipe);
+* ``REVEens``          the mean of the 5 RV5_L1 fold models (REVE-base, its authors' protocol;
+                       ``REVE_CV``);
+* ``P4ens + REVEens``  the mean of the two ensembles (each encoder at equal weight).
 
-The single fold models of both encoders are kept as columns ``P4 f<k>`` and ``REVE f<k>`` of
-``test_split`` and ``external`` (``cv_single`` pairs them fold by fold).
+Ensembles exist only on recordings no member trained on: the test split and the external cohorts.
+Single fold models: ``P4 (LaBraM)`` = P4_L1 fold 0 (best epoch 15), ``CBraMod`` = CB5_L1 fold 0
+(best epoch 12), ``REVE`` = RV5_L1 fold 0 (best epoch 10) (``SINGLE``); all fold models of both
+encoders are columns ``P4 f<k>`` / ``REVE f<k>`` of ``test_split`` and ``external`` (``cv_single``
+pairs them fold by fold).
 
 Sets: ``heldout`` = the adult recordings of the training cohort (Temple + Harvard) that no fold-0
 model trained on, i.e. fold 0's validation fold and the test split; ``test`` = the test split
 only; ``external`` = the adults of LEMON, Dortmund, TDBRAIN, SRM and CHBP (every window, no trims
 for the short recordings, as ``scripts/external_runs/fm_external.sh``).
+
+Age-bias correction (``corrected``): the linear fit of the gap on the real age, cross-fitted by
+person within the test split and fitted on the whole adult test split for the external cohorts.
 
 Data use: the Temple and Harvard recordings may only be shown as aggregates with small cells
 suppressed (``MIN_N`` recordings, ``MIN_SUBJECTS`` subjects); per-recording points may only be
@@ -63,13 +63,12 @@ OPEN = ("lemon", "dortmund", "chbp")
 NAME = {"lemon": "LEMON", "dortmund": "Dortmund", "tdbrain": "TDBRAIN", "srm": "SRM", "chbp": "CHBP"}
 
 P4, CB, RV = "P4 (LaBraM)", "CBraMod", "REVE"
-P4ENS, P4ENS_RV, P4ENS_CB = "P4ens (LaBraM)", "P4ens (LaBraM) + REVE", "P4ens (LaBraM) + CBraMod"
-REVEENS, BOTH = "REVEens", "P4ens (LaBraM) + REVEens"
+P4ENS, REVEENS, BOTH = "P4ens (LaBraM)", "REVEens", "P4ens + REVEens"
 SINGLE = [P4, CB, RV]
-ALL = [P4, CB, RV, P4ENS, P4ENS_RV]
-# reference palette (docs: dataviz), categorical slots in fixed order; one colour per model everywhere
-COLOR = {RV: "#257de0", CB: "#f47230", P4: "#00b894", P4ENS: "#f2a600", P4ENS_RV: "#ee7fac", P4ENS_CB: "#6a4ce2"}
-COLOR[REVEENS], COLOR[BOTH] = COLOR[RV], COLOR[P4ENS_RV]     # same encoder / same idea, no new hue
+MAIN = [P4ENS, REVEENS, BOTH]
+# reference palette (dataviz skill), validated for all pairs of MAIN (CVD and normal vision); an
+# encoder keeps its colour as single model and as ensemble; CBraMod appears only in tables
+COLOR = {P4: "#00b894", RV: "#257de0", CB: "#6a4ce2", P4ENS: "#00b894", REVEENS: "#257de0", BOTH: "#f47230"}
 STATUS_COLOR = {"normal": "#008a17", "unlabelled": "#6a4ce2", "abnormal": "#ec4647"}
 GROUP_COLOR = {"reference": "#4d4d4d", "stroke": "#ee7fac", "epilepsy": "#008a17", "dementia": "#6a4ce2"}
 INK, MUTED, GRID = "#191919", "#666666", "#e4e3df"
@@ -144,8 +143,6 @@ def _add_cv(x, p4_folds, reve_folds):
     for k in FOLDS:
         x[f"P4 f{k}"], x[f"REVE f{k}"] = p4_folds[k], reve_folds[k]
     x[P4ENS] = p4_folds.mean(axis=1)
-    x[P4ENS_RV] = (p4_folds.sum(axis=1) + x[RV]) / (p4_folds.shape[1] + 1)
-    x[P4ENS_CB] = (p4_folds.sum(axis=1) + x[CB]) / (p4_folds.shape[1] + 1)
     x[REVEENS] = reve_folds.mean(axis=1)
     x[BOTH] = (x[P4ENS] + x[REVEENS]) / 2
     return x
@@ -189,7 +186,7 @@ def external(min_age=18.0):
                                                   f"RV5_L1_f{k}")[f"RV5_L1_f{k}"].reindex(f.index)
                              for k, (_, _, tag) in REVE_CV.items()})
         x = _add_cv(x, p4, reve)
-        if x[ALL + [REVEENS, BOTH, "age"]].isna().any().any():
+        if x[SINGLE + MAIN + ["age"]].isna().any().any():
             raise ValueError(f"{cohort}: the models were not scored on the same recordings")
         out.append(x[x["age"] >= min_age])
     return pd.concat(out)
@@ -299,6 +296,41 @@ def bias_corrected(x, fit, models):
     for m in models:
         out[m] = x["age"] + bias_correct(x[m] - x["age"], x["age"], fit[m] - fit["age"], fit["age"])
     return out
+
+
+def bias_fit(x, model):
+    """(a, b) of the OLS fit gap = a + b * age (years, years per year) of one model on ``x``."""
+    b, a = np.polyfit(x["age"], x[model] - x["age"], 1)
+    return float(a), float(b)
+
+
+def corrected(x, models, fit=None, folds=5, cluster="subject", seed=0):
+    """``x`` with the age-bias correction of each model's prediction (report Eq. (2.5)). With
+    ``fit`` the line is fitted there (the external cohorts: on the adult test split); without it,
+    it is cross-fitted inside ``x`` by person: the people are dealt into ``folds`` parts and each
+    part is corrected with the line fitted on the others, so no recording corrects itself."""
+    if fit is not None:
+        return bias_corrected(x, fit, models)
+    people = x[cluster].unique()
+    part = pd.Series(np.random.default_rng(seed).permutation(len(people)) % folds, index=people)
+    k = part.reindex(x[cluster]).to_numpy()
+    out = x.copy()
+    for j in range(folds):
+        out.loc[k == j, models] = bias_corrected(x[k == j], x[k != j], models)[models]
+    return out
+
+
+def ensemble_json(x, path, models=None):
+    """Write the predictions of ``models`` on ``x`` (the test split) in the format of
+    ``scripts/eval_age_by_cohort.py`` (``{run: {"splits": {"test": {"predictions": ...}}}}``) for
+    ``scripts/fm_pathology_compare.py``; run names without spaces (``P4ens``, ``REVEens``, ``Both``)."""
+    names = {P4ENS: "P4ens", REVEENS: "REVEens", BOTH: "Both"}
+    out = {names.get(m, m): {"splits": {"test": {"predictions": x[m].astype(float).to_dict()}}}
+           for m in (models or MAIN)}
+    os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
+    with open(path, "w") as fh:
+        json.dump(out, fh)
+    return path
 
 
 def md_table(df, index=True, digits=2):

@@ -5,8 +5,10 @@ brain-age model? The review "Replacing LaBraM for EEG Brain-Age Regression" rank
 CBraMod second. This document covers what each model needs as input, how our train and test
 cohorts supply it, the code that makes the encoder a configuration choice, and the first results.
 
-A short report comparing P4 (LaBraM) with the best CBraMod and REVE models, per cohort, age band,
-report status and pathology group: the notebook **`notebooks/fm_encoder_summary.ipynb`**
+A short report, written as the technical description for a paper, comparing the three
+cross-validation ensembles P4ens (LaBraM), REVEens and P4ens + REVEens per cohort, age band (before
+and after the age-bias correction), report status and pathology group, with the single fold models
+and CBraMod where stated: the notebook **`notebooks/fm_encoder_summary.ipynb`**
 ([PDF](../notebooks/fm_encoder_summary.pdf)), also as Markdown in `docs/fm_encoder_summary.md`.
 
 **Status.**
@@ -51,11 +53,12 @@ report status and pathology group: the notebook **`notebooks/fm_encoder_summary.
     folds 1, 3 and 4 it is worse on LEMON (+0.46 to +0.52) and on folds 2, 3 and 4 on Dortmund
     (+0.17 to +0.28), so **the decision rule holds on fold 0 only: a single REVE model does not
     replace LaBraM** (Table 7.22; with intervals over people instead of recordings it holds on
-    folds 0 and 2, the summary report's Table 9.1). The 5-fold REVE ensemble beats the 5-fold P4 ensemble on test
+    folds 0 and 2, the summary report's Table 3.2). The 5-fold REVE ensemble beats the 5-fold P4 ensemble on test
     (−0.30 years) and on TDBRAIN (−0.19) and is level on LEMON (+0.28) and Dortmund (−0.05),
     both intervals including 0 (Table 7.24). **Both ensembles together are the best model**:
     0.30 years better than the P4 ensemble on test, 0.28 on Dortmund and 0.36 on TDBRAIN, and
-    worse nowhere (Table 7.24); every single REVE fold also helps the P4 ensemble (Table 7.23).
+    worse on no cohort (Table 7.24; by age band it is worse at the external extremes, 18–29 and
+    70+, the summary report's Table 4.1); every single REVE fold also helps the P4 ensemble (Table 7.23).
 
 The target of every comparison is the best single model on the same split: **P4_L1 fold 0,
 validation 6.59 years, test 6.06 years** (`docs/mil_stage1_results.md`, Table 13.14).
@@ -1629,13 +1632,13 @@ Reading Table 7.22:
 - **P4 itself moves between folds by as much as these differences on the small cohorts**
   (per-fold MAEs in the CSV files: LEMON 4.61 to 4.99, SRM 4.66 to 5.35, CHBP 7.45 to 9.42 years),
   which is why the decision needs the folds together, not one.
-- **With intervals over people instead of recordings** (the summary report's Table 9.1,
+- **With intervals over people instead of recordings** (the summary report's Table 3.2,
   `labram/eval/fm_compare.py::cv_single`) the Dortmund intervals are wider, since its 3,262
   recordings come from 608 people: fold 2 (+0.17, −0.04 to +0.38) and fold 4 (+0.22, −0.00 to
   +0.43) then include 0, so the rule holds on folds 0 and 2 and fails on folds 1, 3 and 4 (each on
   LEMON, fold 3 also on Dortmund). The conclusion is the same: a single REVE model does not pass
   reliably. For the ensembles resampling people changes no verdict in the rows that Table 7.24
-  shares with the report's Table 9.2.
+  shares with the report's Table 3.1.
 
 ### Table 7.23. The P4 ensemble with one REVE fold as a sixth member
 
