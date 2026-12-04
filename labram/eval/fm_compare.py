@@ -319,7 +319,7 @@ def cv_single(test, ext, cluster="subject"):
     """One row per fold: REVE fold k against P4 fold k. Validation = the difference of their logged
     best validation MAEs (each fold's own recordings, no interval); the other columns are paired
     differences (Δ, lo, hi) with a 95 % people-bootstrap interval, and the decision rule."""
-    sets = [("Test, Harvard", test[test["family"] == "harvard"])]
+    sets = [("Test, Harvard", test[test["family"] == "harvard"]), ("Test, Temple", test[test["family"] == "temple"])]
     sets += [(NAME[c], ext[ext["cohort"] == c]) for c in ("lemon", "dortmund", "tdbrain")]
     rows = []
     for k, (run, _, _) in REVE_CV.items():
@@ -419,6 +419,51 @@ def corrected(x, models, fit=None, folds=5, cluster="subject", seed=0, degree=1,
     for j in range(folds):
         out.loc[k == j, models] = bias_corrected(x[k == j], pick(x[k != j]), models, degree)[models]
     return out
+
+
+def reference_fit_set(x):
+    """Recordings of the quad-ref fit set (report Eq. (6.4)): the healthy reference group, recordings
+    without an EEG report and recordings with headache / migraine, none of them in any other
+    pathology group (a recording without a health record counts as in none)."""
+    _scripts()
+    from pathology_brain_age import LABEL
+    other = [c for c in LABEL if c != "headache_disorders" and c in x]
+    clean = x[other].fillna(0).sum(axis=1) == 0
+    head = (x["headache_disorders"].fillna(0) == 1) if "headache_disorders" in x else False
+    return ((x["reference"] == 1) | (x["label"] == "unlabelled") | head) & clean
+
+
+def reference_corrected(x, models, degree=2, folds=5, cluster="subject", seed=0, by="family"):
+    """quad-ref (report Eqs. (6.4), (6.5)): per source (column ``by``), each model's prediction minus
+    the polynomial of the gap on the real age fitted on that source's fit-set recordings
+    (``reference_fit_set``), cross-fitted by person as in ``corrected``: the people of a source are
+    dealt into ``folds`` parts and each part is corrected with the curve fitted on the others."""
+    out = x.copy()
+    ref = reference_fit_set(x)
+    for _, xs in x.groupby(by):
+        people = xs[cluster].unique()
+        part = pd.Series(np.random.default_rng(seed).permutation(len(people)) % folds, index=people)
+        k = part.reindex(xs[cluster]).to_numpy()
+        r = ref.loc[xs.index].to_numpy()
+        for j in range(folds):
+            out.loc[xs.index[k == j], models] = bias_corrected(xs[k == j], xs[(k != j) & r], models, degree)[models]
+    return out
+
+
+def group_band_gap(x, groups, models, cluster="subject"):
+    """Mean gap (years, Eq. (2.3)) and its cluster-robust standard error (Eq. (2.4)) of each model per
+    group (``groups``: (name, boolean mask on ``x``)) and age band (all ages, then ``BANDS``); n,
+    people and mean real age of the cell. Cells below the small-cell limits have NaN gaps."""
+    rows = []
+    for name, mask in groups:
+        for band, b in band_sets(x[mask]):
+            ok = len(b) >= MIN_N and b[cluster].nunique() >= MIN_SUBJECTS
+            row = {"group": name, "band": band, "n": len(b), "people": b[cluster].nunique(),
+                   "age": b["age"].mean() if len(b) else np.nan}
+            for m in models:
+                row[m], row[m + " se"] = cluster_mean(b[m] - b["age"], b[cluster]) if ok else (np.nan, np.nan)
+            rows.append(row)
+    return pd.DataFrame(rows)
 
 
 def ensemble_json(x, path, models=None):

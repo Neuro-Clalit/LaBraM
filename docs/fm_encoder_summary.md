@@ -83,6 +83,20 @@ from `labram/eval/fm_compare.py`.
   out of fold costs 0.17 years on the test split here, because half of the out-of-fold normal
   reports are Temple's, whose bias is steeper; fitted on Harvard's alone it does not
   (Tables 4.7, 4.8). REVEens stays ahead of P4ens after it (Table 4.6).
+* **Corrections per age band and cohort** (Tables 4.15–4.24, Figures 4.7, 4.8). The corrections
+  differ only below 40 and above 60 years. Fitted on Harvard's out-of-fold normal reports
+  (quad-norm-H), Gemein et al.'s variant gives the lowest MAE on the test split and every Harvard
+  report group (P4ens: Harvard 5.36 against 5.53 after Eq. (2.5)). On the healthy external cohorts every
+  correction lowers the MAE over 60 years; under 40 it lowers REVEens's MAE but raises
+  P4ens's, whose young healthy adults are predicted only 1–2 years too old (Eq. (2.5): +1.1 to
+  +1.9 years at 18–29). CHBP is the one set where Eq. (2.5) is best.
+* **Gap per pathology and age band** (out of fold, Tables 6.3, 6.4, Figures 6.3, 6.4), after a
+  quadratic correction fitted on recordings without a coded pathology (healthy reference, no
+  report, headache / migraine; Eqs. (6.4), (6.5)). Stroke looks older at every age on Harvard,
+  the more so the younger the patient (+5.1 years at 18–29, +0.3 at 70+). Traumatic brain injury
+  (+8.6 at 18–29) and substance use (+1.5 to +4.9 in every band) look older on Temple, the only
+  source that codes them. Dementia is above 0 from 50 on. Epilepsy and clinical seizures do not
+  look older.
 * **Brain age per pathology.** All three see the same groups as older than healthy people of the
   same age and sex: dementia about +2.9, stroke +2.5 to +2.6, abnormal EEG reports +1.9 to +2.0
   years (Table 6.2, Figure 6.1). In units of the reference group's spread, REVEens's gaps are
@@ -275,6 +289,7 @@ recordings it is fitted on:
   this report).
 * **quad-norm**: Eq. (2.7), a quadratic fitted on the out-of-fold recordings with a normal report
   (Gemein et al.).
+* **quad-norm-H**: quad-norm fitted on Harvard's out-of-fold normal reports only (Eq. (4.4)).
 
 Tables 4.7 and 4.8 cross the three choices and add the fit set after a comma: "test" (the test
 split, cross-fitted by person) or "OOF" (out of fold, Eq. (2.6)); for example "lin-norm, OOF" is a
@@ -418,17 +433,18 @@ so its validation MAE is slightly optimistic; the test split (Table 3.1) is the 
 ### Table 3.3. Each REVE model against LaBraM on the same fold
 
 One row per fold: Δ (Eq. (2.2)) of REVE fold $k$ against LaBraM (P4_L1) fold $k$ on the Harvard
-test recordings and the external cohorts, in years, with its 95 % interval (people resampled); the
-same pair on its own validation fold is in Table 3.2. Decision rule: Section 2; "fails (LEMON)" =
-worse on LEMON.
+and the Temple test recordings and the external cohorts, in years, with its 95 % interval (people
+resampled); the same pair on its own validation fold is in Table 3.2. Decision rule: Section 2
+(Harvard test, LEMON, Dortmund; Temple's 274 test recordings are not part of it); "fails (LEMON)"
+= worse on LEMON.
 
-|  | Test, Harvard | LEMON | Dortmund | TDBRAIN | Decision rule |
-|---|---|---|---|---|---|
-| fold 0 | −0.26 [−0.35, −0.17] | +0.09 [−0.38, +0.57] | +0.04 [−0.16, +0.24] | −0.11 [−0.31, +0.09] | passes |
-| fold 1 | −0.20 [−0.30, −0.11] | +0.46 [+0.05, +0.90] | −0.02 [−0.22, +0.19] | −0.08 [−0.30, +0.12] | fails (LEMON) |
-| fold 2 | −0.26 [−0.35, −0.18] | +0.19 [−0.27, +0.64] | +0.17 [−0.04, +0.38] | −0.02 [−0.21, +0.19] | passes |
-| fold 3 | −0.22 [−0.32, −0.14] | +0.52 [+0.06, +0.99] | +0.28 [+0.03, +0.53] | −0.09 [−0.31, +0.12] | fails (LEMON, Dortmund) |
-| fold 4 | −0.24 [−0.33, −0.15] | +0.48 [+0.06, +0.92] | +0.22 [−0.00, +0.43] | +0.08 [−0.11, +0.28] | fails (LEMON) |
+|  | Test, Harvard | Test, Temple | LEMON | Dortmund | TDBRAIN | Decision rule |
+|---|---|---|---|---|---|---|
+| fold 0 | −0.26 [−0.35, −0.17] | +0.15 [−0.40, +0.68] | +0.09 [−0.38, +0.57] | +0.04 [−0.16, +0.24] | −0.11 [−0.31, +0.09] | passes |
+| fold 1 | −0.20 [−0.30, −0.11] | +0.20 [−0.26, +0.68] | +0.46 [+0.05, +0.90] | −0.02 [−0.22, +0.19] | −0.08 [−0.30, +0.12] | fails (LEMON) |
+| fold 2 | −0.26 [−0.35, −0.18] | +0.50 [+0.01, +1.05] | +0.19 [−0.27, +0.64] | +0.17 [−0.04, +0.38] | −0.02 [−0.21, +0.19] | passes |
+| fold 3 | −0.22 [−0.32, −0.14] | +0.45 [−0.06, +0.95] | +0.52 [+0.06, +0.99] | +0.28 [+0.03, +0.53] | −0.09 [−0.31, +0.12] | fails (LEMON, Dortmund) |
+| fold 4 | −0.24 [−0.33, −0.15] | +0.24 [−0.30, +0.77] | +0.48 [+0.06, +0.92] | +0.22 [−0.00, +0.43] | +0.08 [−0.11, +0.28] | fails (LEMON) |
 
 ### Table 3.4. CBraMod against LaBraM on fold 0
 
@@ -453,6 +469,8 @@ on the validation fold, the test split and the external cohorts; Δ CBraMod agai
     −0.26 years) and on its own validation fold (−0.10 to −0.22).
   * Three are worse on LEMON (folds 1, 3, 4: +0.46 to +0.52, intervals excluding 0), and fold 3
     also on Dortmund (+0.28 [+0.03, +0.53]).
+  * On Temple's 274 test recordings every REVE model is level with or worse than the LaBraM model
+    of its fold (+0.15 to +0.50 years); only fold 2's interval excludes 0 (+0.50 [+0.01, +1.05]).
   * The decision rule holds on folds 0 and 2 only, so a single REVE model would not replace
     LaBraM; the ensemble does (Table 3.1).
 * **Resampling unit.** With recordings resampled instead of people (as in
@@ -514,12 +532,17 @@ $$ p_{>5} = \frac{100}{n} \sum_r \mathbf{1}\big[\, \big\lvert \lvert g^A_r \rver
 $A$ = LaBraM, $B$ = REVE, as ensembles (P4ens (LaBraM) against REVEens) and as the single fold-0
 models (P4 (LaBraM) against REVE fold 0): correlation of the gaps and of the absolute errors
 (Eq. (3.1)), the share of recordings with the smaller error for REVE (Eq. (3.2), %) and the share
-with errors more than 5 years apart (Eq. (3.3), %).
+with errors more than 5 years apart (Eq. (3.3), %). Rows: the test split, its Harvard and Temple
+recordings, and the five external cohorts pooled.
 
 | Recordings | Models | n | ρ of gaps | ρ of absolute errors | REVE smaller error (%) | errors > 5 y apart (%) |
 |---|---|---|---|---|---|---|
-| Test split | ensembles | 7,612 | 0.90 | 0.82 | 54 | 11 |
-| Test split | single fold-0 models | 7,612 | 0.86 | 0.76 | 53 | 16 |
+| Test, all | ensembles | 7,612 | 0.90 | 0.82 | 54 | 11 |
+| Test, all | single fold-0 models | 7,612 | 0.86 | 0.76 | 53 | 16 |
+| Test, Harvard | ensembles | 7,338 | 0.90 | 0.82 | 55 | 11 |
+| Test, Harvard | single fold-0 models | 7,338 | 0.86 | 0.76 | 53 | 15 |
+| Test, Temple | ensembles | 274 | 0.90 | 0.82 | 48 | 14 |
+| Test, Temple | single fold-0 models | 274 | 0.84 | 0.73 | 52 | 22 |
 | External cohorts | ensembles | 6,100 | 0.80 | 0.65 | 52 | 16 |
 | External cohorts | single fold-0 models | 6,100 | 0.74 | 0.59 | 50 | 19 |
 
@@ -540,6 +563,8 @@ diagonal the model is better than P4ens (LaBraM) for that group.
     absolute errors at 0.82.
   * REVEens has the smaller error on 54 % of the recordings. The two errors differ by more than
     5 years on 11 %.
+  * Harvard's and Temple's test recordings agree alike (0.90 and 0.82 for both). On Temple REVEens
+    has the smaller error on 48 % (Harvard 55 %).
   * The single fold-0 models agree less (0.86 and 0.76), and the ensembles agree less on the
     external cohorts (0.80 and 0.65).
 * **Why averaging helps.** Averaging the encoders cancels the part of the error they do not
@@ -567,7 +592,8 @@ MAE in years (Eq. (2.1)) of the three ensembles per age band of the adult test r
 the external cohorts together (External, all ages = the five cohorts pooled; for the test split
 that row is Table 3.1's Test, all); Δ against P4ens (LaBraM) (Eq. (2.2)) with its 95 % interval;
 n = recordings, People = the people they come from. The same per source and report status
-(Tables 4.9–4.13) and per external cohort (Table 4.14) is at the end of this section.
+(Tables 4.9–4.13) and per external cohort (Table 4.14), and per age band after each correction
+(Tables 4.15–4.24), is at the end of this section.
 
 |  | n | People | P4ens | REVEens | Both | Δ REVEens | Δ Both |
 |---|---|---|---|---|---|---|---|
@@ -917,39 +943,40 @@ separate lin-all (Eq. (2.5)) from quad-norm (Eq. (2.7)). Row names (Section 2): 
 quad = quadratic), recordings (all, or norm = normal reports only), then the fit set (test = the
 test split, cross-fitted by person; OOF = out of fold, Eq. (2.6)). "lin-all, test" is the current
 correction, "quad-norm, OOF" Gemein et al.'s variant; the last row fits it on the Harvard
-out-of-fold normal reports only (12,944 recordings). Columns: the test split; Harvard (H) and
-Temple (T) test recordings with a normal or an abnormal report; the five external cohorts. Bold
-compares the rows within each column (the best correction for that set).
+out-of-fold normal reports only (12,944 recordings; quad-norm-H in Section 4's age-band tables).
+Columns: the test split; its Harvard and its Temple recordings, all of them and those with a
+normal (H normal, T normal) or an abnormal report; the five external cohorts. Bold compares the
+rows within each column (the best correction for that set).
 
-|  | Test | H normal | H abnormal | T normal | T abnormal | LEMON | Dortmund | TDBRAIN | SRM | CHBP |
-|---|---|---|---|---|---|---|---|---|---|---|
-| as predicted | 5.94 | 5.70 | 6.49 | 4.53 | 7.80 | 4.67 | **5.16** | **5.36** | **4.84** | 7.95 |
-| lin-all, test (current) | 5.53 | 5.48 | 5.84 | 4.51 | 6.67 | 5.05 | 5.32 | 5.78 | 5.80 | **7.21** |
-| quad-all, test | **5.29** | **5.26** | **5.59** | 4.45 | **6.42** | 4.67 | 5.48 | 5.68 | 5.69 | 7.51 |
-| lin-norm, test | 5.50 | 5.34 | 5.93 | **4.30** | 6.76 | 4.66 | **5.06** | 5.54 | 5.39 | **7.14** |
-| quad-norm, test | **5.36** | **5.22** | 5.79 | **4.23** | **6.50** | **4.50** | **5.12** | **5.47** | 5.38 | 7.32 |
-| lin-all, OOF | 5.64 | 5.64 | 5.91 | 4.67 | 6.57 | 5.42 | 5.47 | 6.01 | 6.17 | 7.31 |
-| quad-all, OOF | **5.41** | 5.37 | **5.70** | 4.54 | **6.35** | 4.86 | 5.54 | 5.83 | 5.92 | 7.43 |
-| lin-norm, OOF | 5.62 | 5.47 | 6.06 | 4.39 | 6.71 | 4.84 | **5.13** | 5.69 | 5.61 | **7.13** |
-| quad-norm, OOF (Gemein) | 5.53 | **5.32** | 6.01 | **4.28** | **6.46** | **4.55** | **5.14** | 5.57 | 5.50 | **7.28** |
-| quad-norm, OOF Harvard only | **5.36** | **5.18** | 5.82 | **4.18** | 6.51 | **4.44** | **5.08** | **5.43** | 5.31 | 7.34 |
+|  | Test | Harvard | H normal | H abnormal | Temple | T normal | T abnormal | LEMON | Dortmund | TDBRAIN | SRM | CHBP |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| as predicted | 5.94 | 5.94 | 5.70 | 6.49 | 6.02 | 4.53 | 7.80 | 4.67 | **5.16** | **5.36** | **4.84** | 7.95 |
+| lin-all, test (current) | 5.53 | 5.53 | 5.48 | 5.84 | 5.50 | 4.51 | 6.67 | 5.05 | 5.32 | 5.78 | 5.80 | **7.21** |
+| quad-all, test | **5.29** | **5.28** | **5.26** | **5.59** | **5.35** | 4.45 | **6.42** | 4.67 | 5.48 | 5.68 | 5.69 | 7.51 |
+| lin-norm, test | 5.50 | 5.50 | 5.34 | 5.93 | 5.42 | **4.30** | 6.76 | 4.66 | **5.06** | 5.54 | 5.39 | **7.14** |
+| quad-norm, test | **5.36** | **5.37** | **5.22** | 5.79 | **5.26** | **4.23** | **6.50** | **4.50** | **5.12** | **5.47** | 5.38 | 7.32 |
+| lin-all, OOF | 5.64 | 5.65 | 5.64 | 5.91 | 5.54 | 4.67 | 6.57 | 5.42 | 5.47 | 6.01 | 6.17 | 7.31 |
+| quad-all, OOF | **5.41** | **5.41** | 5.37 | **5.70** | **5.37** | 4.54 | **6.35** | 4.86 | 5.54 | 5.83 | 5.92 | 7.43 |
+| lin-norm, OOF | 5.62 | 5.63 | 5.47 | 6.06 | 5.45 | 4.39 | 6.71 | 4.84 | **5.13** | 5.69 | 5.61 | **7.13** |
+| quad-norm, OOF (Gemein) | 5.53 | 5.54 | **5.32** | 6.01 | **5.27** | **4.28** | **6.46** | **4.55** | **5.14** | 5.57 | 5.50 | **7.28** |
+| quad-norm-H, OOF Harvard only | **5.36** | **5.36** | **5.18** | 5.82 | **5.25** | **4.18** | 6.51 | **4.44** | **5.08** | **5.43** | 5.31 | 7.34 |
 
 ### Table 4.8. Which of the three choices matters, REVEens
 
 As Table 4.7, for REVEens.
 
-|  | Test | H normal | H abnormal | T normal | T abnormal | LEMON | Dortmund | TDBRAIN | SRM | CHBP |
-|---|---|---|---|---|---|---|---|---|---|---|
-| as predicted | 5.64 | 5.41 | 6.18 | 4.66 | 8.18 | 4.95 | 5.11 | 5.17 | 5.19 | 8.24 |
-| lin-all, test (current) | 5.25 | 5.17 | 5.55 | 4.65 | 6.80 | 4.70 | 4.98 | 5.15 | **4.75** | **6.53** |
-| quad-all, test | **5.00** | **4.95** | **5.29** | 4.70 | **6.55** | 4.43 | 5.04 | 5.21 | **4.61** | 6.97 |
-| lin-norm, test | 5.24 | 5.05 | 5.66 | **4.37** | 6.88 | 4.30 | **4.85** | **4.92** | **4.71** | 6.67 |
-| quad-norm, test | **5.10** | **4.92** | 5.53 | **4.42** | 6.63 | **4.17** | **4.81** | **4.89** | **4.62** | 6.86 |
-| lin-all, OOF | 5.40 | 5.37 | 5.63 | 4.85 | 6.64 | 5.06 | 5.12 | 5.37 | 4.93 | **6.41** |
-| quad-all, OOF | 5.17 | 5.10 | **5.44** | 4.86 | **6.43** | 4.59 | 5.11 | 5.32 | **4.71** | 6.70 |
-| lin-norm, OOF | 5.37 | 5.18 | 5.79 | **4.44** | 6.78 | 4.46 | **4.91** | **5.02** | 4.79 | **6.50** |
-| quad-norm, OOF (Gemein) | 5.29 | 5.04 | 5.77 | **4.46** | **6.56** | **4.19** | **4.84** | **4.93** | **4.65** | 6.72 |
-| quad-norm, OOF Harvard only | **5.07** | **4.87** | 5.50 | **4.38** | 6.61 | **4.14** | **4.81** | **4.89** | **4.61** | 6.94 |
+|  | Test | Harvard | H normal | H abnormal | Temple | T normal | T abnormal | LEMON | Dortmund | TDBRAIN | SRM | CHBP |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| as predicted | 5.64 | 5.62 | 5.41 | 6.18 | 6.26 | 4.66 | 8.18 | 4.95 | 5.11 | 5.17 | 5.19 | 8.24 |
+| lin-all, test (current) | 5.25 | 5.23 | 5.17 | 5.55 | 5.63 | 4.65 | 6.80 | 4.70 | 4.98 | 5.15 | **4.75** | **6.53** |
+| quad-all, test | **5.00** | **4.98** | **4.95** | **5.29** | **5.54** | 4.70 | **6.55** | 4.43 | 5.04 | 5.21 | **4.61** | 6.97 |
+| lin-norm, test | 5.24 | 5.22 | 5.05 | 5.66 | **5.51** | **4.37** | 6.88 | 4.30 | **4.85** | **4.92** | **4.71** | 6.67 |
+| quad-norm, test | **5.10** | **5.09** | **4.92** | 5.53 | **5.43** | **4.42** | 6.63 | **4.17** | **4.81** | **4.89** | **4.62** | 6.86 |
+| lin-all, OOF | 5.40 | 5.39 | 5.37 | 5.63 | 5.67 | 4.85 | 6.64 | 5.06 | 5.12 | 5.37 | 4.93 | **6.41** |
+| quad-all, OOF | 5.17 | 5.16 | 5.10 | **5.44** | 5.58 | 4.86 | **6.43** | 4.59 | 5.11 | 5.32 | **4.71** | 6.70 |
+| lin-norm, OOF | 5.37 | 5.37 | 5.18 | 5.79 | **5.51** | **4.44** | 6.78 | 4.46 | **4.91** | **5.02** | 4.79 | **6.50** |
+| quad-norm, OOF (Gemein) | 5.29 | 5.28 | 5.04 | 5.77 | **5.42** | **4.46** | **6.56** | **4.19** | **4.84** | **4.93** | **4.65** | 6.72 |
+| quad-norm-H, OOF Harvard only | **5.07** | **5.06** | **4.87** | 5.50 | **5.40** | **4.38** | 6.61 | **4.14** | **4.81** | **4.89** | **4.61** | 6.94 |
 
 **What Figures 4.5, 4.6 and Tables 4.4–4.8 show.**
 
@@ -1009,7 +1036,7 @@ As Table 4.7, for REVEens.
    * **Fitting out of fold** instead of on the test split costs 0.17 years on the test split with
      the same two choices (quad-norm, OOF 5.53 against quad-norm, test 5.36) and 0.02 to 0.12 years on
      LEMON, Dortmund, TDBRAIN and SRM. The cause is the mix of sources, not the held-out fit: fitted
-     on Harvard's out-of-fold normal reports only (quad-norm, OOF Harvard only), it reaches 5.36 on the test
+     on Harvard's out-of-fold normal reports only (quad-norm-H, OOF Harvard only), it reaches 5.36 on the test
      split and 4.44, 5.08, 5.43 and 5.31 on those four cohorts.
 6. **What follows.**
    * To measure patients against healthy people, Gemein et al.'s choices (normal reports, a
@@ -1108,11 +1135,25 @@ report-group bands have fewer than 30 recordings and are left out.
 
 ### Table 4.14. MAE per age band, external cohorts
 
-As Table 4.9, for each external cohort, and for TDBRAIN also its healthy group and all others.
-LEMON has only young and old adults, SRM and CHBP mostly people under 40 (Table 1.4).
+As Table 4.9, per external cohort (TDBRAIN also healthy / all others), after the adult Harvard and
+Temple test recordings for comparison (Tables 4.9, 4.13). Ages covered: Table 1.4.
 
 |  | n | People | P4ens | REVEens | Both | Δ REVEens | Δ Both |
 |---|---|---|---|---|---|---|---|
+| Harvard test, all ages | 7,338 | 5,884 | 5.94 | **5.62** | **5.64** | −0.32 [−0.39, −0.25] | −0.30 [−0.35, −0.27] |
+| Harvard test, 18–29 | 1,208 | 1,012 | **4.31** | **4.24** | **4.22** | −0.07 [−0.22, +0.07] | −0.09 [−0.17, −0.02] |
+| Harvard test, 30–39 | 797 | 678 | 6.02 | **5.71** | **5.73** | −0.32 [−0.56, −0.07] | −0.30 [−0.42, −0.18] |
+| Harvard test, 40–49 | 847 | 690 | 6.64 | **5.94** | 6.11 | −0.71 [−0.95, −0.48] | −0.54 [−0.68, −0.41] |
+| Harvard test, 50–59 | 1,161 | 981 | 5.93 | **5.53** | **5.54** | −0.40 [−0.59, −0.21] | −0.40 [−0.50, −0.30] |
+| Harvard test, 60–69 | 1,424 | 1,155 | 5.64 | **5.13** | **5.18** | −0.51 [−0.69, −0.34] | −0.46 [−0.56, −0.37] |
+| Harvard test, 70+ | 1,901 | 1,547 | 6.86 | **6.74** | **6.69** | −0.12 [−0.28, +0.04] | −0.16 [−0.25, −0.09] |
+| Temple test, all ages | 272 | 249 | **5.87** | 6.12 | **5.82** | +0.25 [−0.16, +0.67] | −0.05 [−0.27, +0.18] |
+| Temple test, 18–29 | 38 | 38 | **4.64** | 5.29 | 4.92 | +0.65 [−0.39, +1.85] | +0.29 [−0.24, +0.90] |
+| Temple test, 30–39 | 49 | 47 | 4.97 | **4.77** | **4.66** | −0.20 [−1.02, +0.72] | −0.31 [−0.72, +0.13] |
+| Temple test, 40–49 | 52 | 48 | 5.11 | **4.67** | **4.70** | −0.43 [−1.37, +0.56] | −0.40 [−0.94, +0.15] |
+| Temple test, 50–59 | 51 | 44 | **5.36** | 5.90 | **5.40** | +0.54 [−0.42, +1.52] | +0.04 [−0.50, +0.55] |
+| Temple test, 60–69 | 32 | 30 | **6.48** | 7.16 | **6.54** | +0.68 [−0.45, +1.76] | +0.06 [−0.56, +0.69] |
+| Temple test, 70+ | 50 | 44 | **8.59** | 9.15 | 8.76 | +0.56 [−0.36, +1.50] | +0.17 [−0.33, +0.66] |
 | LEMON, all ages | 214 | 214 | **4.67** | 4.95 | **4.63** | +0.28 [−0.11, +0.69] | −0.04 [−0.25, +0.18] |
 | LEMON, 18–29 | 132 | 132 | **3.54** | 3.74 | **3.49** | +0.20 [−0.17, +0.63] | −0.05 [−0.26, +0.18] |
 | LEMON, 60–69 | 42 | 42 | 7.27 | **7.04** | **6.92** | −0.23 [−1.39, +0.99] | −0.35 [−0.95, +0.25] |
@@ -1173,39 +1214,334 @@ LEMON has only young and old adults, SRM and CHBP mostly people under 40 (Table 
     better at 30–69 on TDBRAIN, at 50–69 on Dortmund, at 30–39 on SRM (−0.89) and at 40–49 on CHBP
     (−1.86).
 
+### Age bands by cohort and age-bias correction
+
+Tables 4.9–4.14 compare the models per age band as predicted. Tables 4.15–4.24 and Figures 4.7,
+4.8 compare the corrections instead: the MAE and the mean gap of each ensemble per age band of
+each set after four corrections (short names of Section 2):
+
+* **none**: the predictions as they are.
+* **lin-all**: Eq. (2.5), the line fitted on all test-split recordings (cross-fitted by person; for
+  the external cohorts fitted on the adult test split).
+* **quad-norm**: Eq. (2.7), the quadratic fitted on the out-of-fold normal reports of both sources
+  (Gemein et al.).
+* **quad-norm-H**: Eq. (2.7) with the fit set of Eq. (2.6) restricted to Harvard (Eq. (4.4)), the
+  last row of Tables 4.7 and 4.8.
+
+$$ F_{\mathrm{H}} = \{\, j \in F : \text{recording } j \text{ comes from Harvard} \,\} \tag{4.4} $$
+
+where $F$ is the fit set of Eq. (2.6) (25,058 out-of-fold normal reports) and $F_{\mathrm{H}}$ its
+12,944 Harvard recordings. No correction is fitted on an external cohort itself.
+
+### Table 4.15. MAE per age band and correction, Harvard test split, all recordings
+
+MAE in years (Eq. (2.1)) per age band (rows) of each ensemble (P4ens = P4ens (LaBraM), REVEens,
+Both = P4ens + REVEens; column groups) after each correction (none, lin-all, quad-norm, quad-norm-H
+within each group).
+n = recordings; bands with fewer than 30 recordings or 10 people are left out. Bold compares the
+four corrections of one ensemble within a row: the lowest MAE and every MAE at most 0.15 years
+above it. The tables carry no intervals; the bullets after Figure 4.8 quote paired intervals
+(people resampled) for the differences they name.
+
+|  | n | P4ens none | P4ens lin-all | P4ens quad-norm | P4ens quad-norm-H | REVEens none | REVEens lin-all | REVEens quad-norm | REVEens quad-norm-H | Both none | Both lin-all | Both quad-norm | Both quad-norm-H |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| all ages | 7,338 | 5.94 | 5.53 | 5.54 | **5.36** | 5.62 | 5.23 | 5.28 | **5.06** | 5.64 | 5.20 | 5.23 | **5.03** |
+| 18–29 | 1,208 | 4.31 | 4.70 | 3.97 | **3.79** | 4.24 | 4.84 | 4.11 | **3.82** | 4.22 | 4.68 | 3.94 | **3.71** |
+| 30–39 | 797 | **6.02** | 6.18 | **6.13** | **6.03** | **5.71** | **5.67** | **5.64** | **5.57** | **5.73** | **5.73** | **5.70** | **5.62** |
+| 40–49 | 847 | 6.64 | **6.42** | **6.41** | **6.42** | 5.94 | **5.74** | **5.73** | **5.73** | 6.11 | **5.88** | **5.87** | **5.88** |
+| 50–59 | 1,161 | **5.93** | **6.01** | **6.03** | **5.99** | **5.53** | **5.57** | **5.58** | **5.53** | **5.54** | **5.59** | **5.60** | **5.55** |
+| 60–69 | 1,424 | **5.64** | 5.80 | 6.06 | 5.89 | **5.13** | 5.32 | 5.62 | 5.40 | **5.18** | 5.34 | 5.63 | 5.43 |
+| 70+ | 1,901 | 6.86 | **4.89** | 5.21 | **4.83** | 6.74 | **4.81** | 5.25 | **4.79** | 6.69 | **4.66** | 5.04 | **4.61** |
+
+### Table 4.16. MAE per age band and correction, Harvard test split, normal report
+
+As Table 4.15, for the Harvard test recordings with a normal report.
+
+|  | n | P4ens none | P4ens lin-all | P4ens quad-norm | P4ens quad-norm-H | REVEens none | REVEens lin-all | REVEens quad-norm | REVEens quad-norm-H | Both none | Both lin-all | Both quad-norm | Both quad-norm-H |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| all ages | 1,518 | 5.70 | 5.48 | **5.32** | **5.18** | 5.41 | 5.17 | 5.04 | **4.87** | 5.44 | 5.19 | 5.05 | **4.89** |
+| 18–29 | 358 | 4.56 | 5.08 | 4.27 | **4.06** | 4.58 | 5.13 | 4.40 | **4.13** | 4.52 | 5.03 | 4.26 | **4.01** |
+| 30–39 | 210 | **5.14** | 5.52 | 5.46 | 5.33 | **4.89** | **5.00** | **4.96** | **4.86** | **4.84** | 5.07 | 5.03 | **4.91** |
+| 40–49 | 176 | **6.32** | **6.26** | **6.29** | **6.28** | **5.36** | **5.50** | 5.59 | 5.56 | **5.78** | **5.81** | **5.85** | **5.84** |
+| 50–59 | 259 | **5.73** | **5.82** | **5.84** | **5.81** | **5.23** | **5.29** | **5.31** | **5.27** | **5.33** | **5.43** | **5.46** | **5.41** |
+| 60–69 | 243 | **5.76** | **5.61** | **5.68** | **5.61** | **5.24** | **5.11** | **5.23** | **5.13** | **5.32** | **5.20** | **5.31** | **5.21** |
+| 70+ | 272 | 7.13 | 5.03 | 5.15 | **4.85** | 7.23 | 5.07 | 5.14 | **4.81** | 7.08 | 4.88 | 4.99 | **4.66** |
+
+### Table 4.17. MAE per age band and correction, Harvard test split, abnormal report
+
+As Table 4.15, for the Harvard test recordings with an abnormal report. For patients the gap is
+not expected to be 0 (Section 6), so a lower MAE is not by itself the better correction here.
+
+|  | n | P4ens none | P4ens lin-all | P4ens quad-norm | P4ens quad-norm-H | REVEens none | REVEens lin-all | REVEens quad-norm | REVEens quad-norm-H | Both none | Both lin-all | Both quad-norm | Both quad-norm-H |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| all ages | 2,253 | 6.49 | **5.84** | 6.01 | **5.82** | 6.18 | **5.55** | 5.77 | **5.50** | 6.18 | **5.50** | 5.69 | **5.46** |
+| 18–29 | 276 | 5.42 | 5.11 | **4.67** | **4.63** | 5.32 | 5.22 | 4.66 | **4.50** | 5.31 | 5.07 | **4.54** | **4.47** |
+| 30–39 | 166 | 7.54 | **6.83** | **6.82** | **6.84** | 7.53 | **6.51** | **6.50** | **6.60** | 7.37 | **6.30** | **6.31** | **6.42** |
+| 40–49 | 205 | 8.21 | **7.65** | **7.56** | **7.64** | 7.43 | **6.94** | **6.85** | **6.89** | 7.61 | **7.07** | **6.97** | **7.02** |
+| 50–59 | 317 | **6.39** | **6.48** | **6.50** | **6.45** | **6.15** | **6.17** | **6.17** | **6.12** | **6.08** | **6.12** | **6.13** | **6.07** |
+| 60–69 | 505 | **5.74** | 5.99 | 6.32 | 6.11 | **5.13** | 5.47 | 5.89 | 5.59 | **5.21** | 5.51 | 5.90 | 5.64 |
+| 70+ | 784 | 6.73 | **5.07** | 5.51 | **5.11** | 6.57 | **4.91** | 5.48 | **4.95** | 6.54 | **4.80** | 5.31 | **4.83** |
+
+### Table 4.18. MAE per age band and correction, Harvard test split, no report
+
+As Table 4.15, for the Harvard test recordings with no EEG report.
+
+|  | n | P4ens none | P4ens lin-all | P4ens quad-norm | P4ens quad-norm-H | REVEens none | REVEens lin-all | REVEens quad-norm | REVEens quad-norm-H | Both none | Both lin-all | Both quad-norm | Both quad-norm-H |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| all ages | 3,567 | 5.70 | 5.35 | 5.33 | **5.15** | 5.36 | 5.06 | 5.08 | **4.85** | 5.38 | 5.02 | 5.01 | **4.81** |
+| 18–29 | 574 | 3.63 | 4.28 | 3.45 | **3.21** | 3.51 | 4.47 | 3.66 | **3.29** | 3.51 | 4.28 | 3.45 | **3.16** |
+| 30–39 | 421 | **5.86** | 6.25 | 6.19 | 6.06 | **5.40** | 5.67 | 5.65 | **5.51** | **5.53** | 5.83 | 5.78 | **5.66** |
+| 40–49 | 466 | **6.08** | **5.94** | **5.94** | **5.94** | 5.50 | **5.30** | **5.29** | **5.29** | 5.57 | **5.39** | **5.39** | **5.39** |
+| 50–59 | 585 | **5.77** | **5.84** | **5.85** | **5.81** | **5.33** | **5.37** | **5.37** | **5.33** | **5.33** | **5.38** | **5.38** | **5.34** |
+| 60–69 | 676 | **5.53** | 5.73 | 5.99 | 5.83 | **5.09** | 5.28 | 5.56 | 5.35 | **5.10** | 5.26 | 5.54 | 5.35 |
+| 70+ | 845 | 6.89 | **4.67** | 4.94 | **4.57** | 6.74 | **4.64** | 5.07 | **4.63** | 6.71 | **4.46** | 4.81 | **4.39** |
+
+### Table 4.19. MAE per age band and correction, Temple test split by report status
+
+As Table 4.15, for the adult Temple test recordings: all of them, then each report group. Most
+report-group bands, and the recordings with no report, have fewer than 30 recordings and are left
+out.
+
+|  | n | P4ens none | P4ens lin-all | P4ens quad-norm | P4ens quad-norm-H | REVEens none | REVEens lin-all | REVEens quad-norm | REVEens quad-norm-H | Both none | Both lin-all | Both quad-norm | Both quad-norm-H |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| All, all ages | 272 | 5.87 | 5.38 | **5.14** | **5.11** | 6.12 | 5.53 | **5.30** | **5.27** | 5.82 | 5.29 | **5.05** | **5.01** |
+| All, 18–29 | 38 | 4.64 | 5.03 | 4.39 | **4.16** | 5.29 | 5.73 | 5.22 | **4.94** | 4.92 | 5.28 | 4.71 | **4.44** |
+| All, 30–39 | 49 | **4.97** | **4.90** | **4.88** | **4.84** | **4.77** | **4.69** | **4.71** | **4.62** | 4.66 | **4.56** | **4.56** | **4.50** |
+| All, 40–49 | 52 | **5.11** | **5.16** | **5.18** | **5.13** | **4.67** | **4.66** | **4.66** | **4.64** | **4.70** | **4.77** | **4.79** | **4.76** |
+| All, 50–59 | 51 | **5.36** | **5.41** | **5.46** | **5.41** | **5.90** | **5.87** | **5.86** | **5.87** | **5.40** | **5.42** | **5.44** | **5.42** |
+| All, 60–69 | 32 | 6.48 | **5.94** | **5.88** | **5.89** | 7.16 | **6.81** | **6.71** | **6.77** | 6.54 | **6.31** | **6.28** | **6.29** |
+| All, 70+ | 50 | 8.59 | 5.94 | **5.15** | **5.25** | 9.15 | 5.96 | **5.10** | **5.23** | 8.76 | 5.74 | **4.87** | **4.95** |
+| Normal report, all ages | 149 | 4.53 | 4.51 | **4.28** | **4.18** | 4.66 | 4.65 | **4.46** | **4.38** | 4.42 | 4.39 | **4.18** | **4.09** |
+| Normal report, 18–29 | 31 | **3.01** | 4.05 | 3.19 | **2.88** | **3.39** | 4.46 | 3.78 | **3.40** | **3.15** | 4.14 | 3.37 | **3.01** |
+| Normal report, 30–39 | 38 | **4.36** | 4.62 | 4.61 | 4.52 | **4.43** | 4.67 | 4.72 | 4.59 | **4.16** | 4.35 | 4.39 | **4.25** |
+| Abnormal report, all ages | 123 | 7.49 | 6.43 | **6.19** | **6.23** | 7.90 | 6.61 | **6.31** | **6.35** | 7.52 | 6.38 | **6.10** | **6.12** |
+| Abnormal report, 70+ | 38 | 8.40 | 5.76 | **4.87** | **5.00** | 9.06 | 6.01 | **5.08** | **5.22** | 8.59 | 5.62 | **4.65** | **4.72** |
+
+### Table 4.20. MAE per age band and correction, LEMON
+
+As Table 4.15, for LEMON (young and old adults only). Below it, for comparison, the adult Harvard
+and Temple test recordings in the same age bands (as in Tables 4.15 and 4.19).
+
+|  | n | P4ens none | P4ens lin-all | P4ens quad-norm | P4ens quad-norm-H | REVEens none | REVEens lin-all | REVEens quad-norm | REVEens quad-norm-H | Both none | Both lin-all | Both quad-norm | Both quad-norm-H |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| LEMON, all ages | 214 | 4.67 | 5.05 | **4.55** | **4.44** | 4.95 | 4.70 | **4.19** | **4.14** | 4.63 | 4.69 | **4.19** | **4.09** |
+| LEMON, 18–29 | 132 | **3.54** | 4.63 | 4.02 | 3.77 | 3.74 | 4.23 | 3.79 | **3.54** | **3.49** | 4.34 | 3.81 | **3.54** |
+| LEMON, 60–69 | 42 | 7.27 | 6.27 | **5.91** | 6.10 | 7.04 | 5.66 | **5.14** | 5.43 | 6.92 | 5.56 | **5.07** | 5.33 |
+| Harvard test, all ages | 7,338 | 5.94 | 5.53 | 5.54 | **5.36** | 5.62 | 5.23 | 5.28 | **5.06** | 5.64 | 5.20 | 5.23 | **5.03** |
+| Harvard test, 18–29 | 1,208 | 4.31 | 4.70 | 3.97 | **3.79** | 4.24 | 4.84 | 4.11 | **3.82** | 4.22 | 4.68 | 3.94 | **3.71** |
+| Harvard test, 60–69 | 1,424 | **5.64** | 5.80 | 6.06 | 5.89 | **5.13** | 5.32 | 5.62 | 5.40 | **5.18** | 5.34 | 5.63 | 5.43 |
+| Temple test, all ages | 272 | 5.87 | 5.38 | **5.14** | **5.11** | 6.12 | 5.53 | **5.30** | **5.27** | 5.82 | 5.29 | **5.05** | **5.01** |
+| Temple test, 18–29 | 38 | 4.64 | 5.03 | 4.39 | **4.16** | 5.29 | 5.73 | 5.22 | **4.94** | 4.92 | 5.28 | 4.71 | **4.44** |
+| Temple test, 60–69 | 32 | 6.48 | **5.94** | **5.88** | **5.89** | 7.16 | **6.81** | **6.71** | **6.77** | 6.54 | **6.31** | **6.28** | **6.29** |
+
+### Table 4.21. MAE per age band and correction, Dortmund
+
+As Table 4.20, for the Dortmund Vital Study.
+
+|  | n | P4ens none | P4ens lin-all | P4ens quad-norm | P4ens quad-norm-H | REVEens none | REVEens lin-all | REVEens quad-norm | REVEens quad-norm-H | Both none | Both lin-all | Both quad-norm | Both quad-norm-H |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Dortmund, all ages | 3,262 | **5.16** | 5.32 | **5.14** | **5.08** | 5.11 | 4.98 | **4.84** | **4.81** | 4.88 | 4.86 | **4.70** | **4.65** |
+| Dortmund, 18–29 | 567 | **3.26** | 4.63 | 3.93 | 3.63 | 3.99 | 4.50 | 4.05 | **3.80** | **3.47** | 4.30 | 3.71 | **3.43** |
+| Dortmund, 30–39 | 620 | **5.22** | 5.77 | 5.68 | 5.53 | **5.48** | **5.51** | **5.49** | **5.39** | **5.10** | 5.40 | 5.35 | **5.22** |
+| Dortmund, 40–49 | 579 | **5.29** | 5.48 | 5.54 | 5.49 | **5.48** | **5.35** | **5.37** | **5.36** | **5.06** | **5.09** | **5.14** | **5.11** |
+| Dortmund, 50–59 | 776 | **5.57** | **5.50** | **5.50** | **5.54** | **4.95** | **4.93** | **4.93** | **4.96** | **4.91** | **4.86** | **4.87** | **4.90** |
+| Dortmund, 60–69 | 572 | 5.84 | 5.18 | **5.01** | **5.10** | 5.12 | **4.57** | **4.45** | **4.51** | 5.24 | **4.60** | **4.46** | **4.54** |
+| Dortmund, 70+ | 148 | 7.04 | 5.07 | **4.57** | **4.71** | 7.31 | 4.98 | **4.06** | 4.40 | 7.06 | 4.83 | **4.08** | 4.33 |
+| Harvard test, all ages | 7,338 | 5.94 | 5.53 | 5.54 | **5.36** | 5.62 | 5.23 | 5.28 | **5.06** | 5.64 | 5.20 | 5.23 | **5.03** |
+| Harvard test, 18–29 | 1,208 | 4.31 | 4.70 | 3.97 | **3.79** | 4.24 | 4.84 | 4.11 | **3.82** | 4.22 | 4.68 | 3.94 | **3.71** |
+| Harvard test, 30–39 | 797 | **6.02** | 6.18 | **6.13** | **6.03** | **5.71** | **5.67** | **5.64** | **5.57** | **5.73** | **5.73** | **5.70** | **5.62** |
+| Harvard test, 40–49 | 847 | 6.64 | **6.42** | **6.41** | **6.42** | 5.94 | **5.74** | **5.73** | **5.73** | 6.11 | **5.88** | **5.87** | **5.88** |
+| Harvard test, 50–59 | 1,161 | **5.93** | **6.01** | **6.03** | **5.99** | **5.53** | **5.57** | **5.58** | **5.53** | **5.54** | **5.59** | **5.60** | **5.55** |
+| Harvard test, 60–69 | 1,424 | **5.64** | 5.80 | 6.06 | 5.89 | **5.13** | 5.32 | 5.62 | 5.40 | **5.18** | 5.34 | 5.63 | 5.43 |
+| Harvard test, 70+ | 1,901 | 6.86 | **4.89** | 5.21 | **4.83** | 6.74 | **4.81** | 5.25 | **4.79** | 6.69 | **4.66** | 5.04 | **4.61** |
+| Temple test, all ages | 272 | 5.87 | 5.38 | **5.14** | **5.11** | 6.12 | 5.53 | **5.30** | **5.27** | 5.82 | 5.29 | **5.05** | **5.01** |
+| Temple test, 18–29 | 38 | 4.64 | 5.03 | 4.39 | **4.16** | 5.29 | 5.73 | 5.22 | **4.94** | 4.92 | 5.28 | 4.71 | **4.44** |
+| Temple test, 30–39 | 49 | **4.97** | **4.90** | **4.88** | **4.84** | **4.77** | **4.69** | **4.71** | **4.62** | 4.66 | **4.56** | **4.56** | **4.50** |
+| Temple test, 40–49 | 52 | **5.11** | **5.16** | **5.18** | **5.13** | **4.67** | **4.66** | **4.66** | **4.64** | **4.70** | **4.77** | **4.79** | **4.76** |
+| Temple test, 50–59 | 51 | **5.36** | **5.41** | **5.46** | **5.41** | **5.90** | **5.87** | **5.86** | **5.87** | **5.40** | **5.42** | **5.44** | **5.42** |
+| Temple test, 60–69 | 32 | 6.48 | **5.94** | **5.88** | **5.89** | 7.16 | **6.81** | **6.71** | **6.77** | 6.54 | **6.31** | **6.28** | **6.29** |
+| Temple test, 70+ | 50 | 8.59 | 5.94 | **5.15** | **5.25** | 9.15 | 5.96 | **5.10** | **5.23** | 8.76 | 5.74 | **4.87** | **4.95** |
+
+### Table 4.22. MAE per age band and correction, TDBRAIN by group
+
+As Table 4.20, for the TDBRAIN adults: all of them, the healthy group and all others.
+
+|  | n | P4ens none | P4ens lin-all | P4ens quad-norm | P4ens quad-norm-H | REVEens none | REVEens lin-all | REVEens quad-norm | REVEens quad-norm-H | Both none | Both lin-all | Both quad-norm | Both quad-norm-H |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| TDBRAIN, all ages | 2,222 | **5.36** | 5.78 | 5.57 | **5.43** | 5.17 | 5.15 | **4.93** | **4.89** | **4.99** | 5.18 | **4.95** | **4.86** |
+| TDBRAIN, 18–29 | 475 | **3.10** | 4.96 | 3.96 | 3.58 | 3.66 | 4.28 | 3.64 | **3.39** | **3.26** | 4.43 | 3.60 | **3.31** |
+| TDBRAIN, 30–39 | 403 | **5.14** | 6.10 | 6.02 | 5.82 | **4.83** | 5.40 | 5.39 | 5.22 | **4.71** | 5.47 | 5.44 | 5.25 |
+| TDBRAIN, 40–49 | 458 | **6.22** | **6.34** | 6.38 | **6.35** | **5.60** | **5.66** | **5.72** | **5.69** | **5.63** | **5.76** | 5.82 | 5.79 |
+| TDBRAIN, 50–59 | 476 | **5.81** | **5.74** | **5.74** | **5.75** | **4.81** | **4.75** | **4.76** | **4.81** | **4.96** | **4.89** | **4.88** | **4.91** |
+| TDBRAIN, 60–69 | 264 | 6.32 | **5.97** | **6.00** | **5.97** | 6.30 | 5.42 | **5.14** | 5.30 | 5.94 | **5.23** | **5.10** | **5.15** |
+| TDBRAIN, 70+ | 146 | 7.38 | **5.63** | **5.63** | **5.50** | 8.83 | 6.55 | **5.59** | 5.84 | 7.81 | 5.80 | **5.25** | **5.27** |
+| TDBRAIN, healthy, all ages | 354 | **5.30** | 6.13 | 5.74 | 5.53 | 5.26 | 5.10 | **4.88** | **4.83** | 5.04 | 5.30 | **4.97** | **4.86** |
+| TDBRAIN, healthy, 18–29 | 125 | **3.40** | 5.18 | 4.09 | 3.71 | 4.43 | 4.18 | **3.74** | **3.63** | 3.74 | 4.37 | 3.59 | **3.37** |
+| TDBRAIN, healthy, 30–39 | 67 | **5.53** | 7.19 | 7.06 | 6.77 | **5.59** | 6.52 | 6.48 | 6.30 | **5.41** | 6.58 | 6.52 | 6.31 |
+| TDBRAIN, healthy, 40–49 | 58 | **6.57** | **6.50** | **6.49** | **6.49** | **4.69** | **4.74** | **4.80** | **4.76** | **5.27** | **5.21** | **5.25** | **5.23** |
+| TDBRAIN, healthy, 50–59 | 48 | 6.62 | **6.48** | **6.45** | **6.48** | **4.65** | **4.54** | **4.52** | **4.58** | **5.46** | **5.34** | **5.31** | **5.34** |
+| TDBRAIN, healthy, 60–69 | 38 | 4.94 | **4.74** | 5.00 | **4.86** | 5.56 | 4.46 | **4.19** | **4.34** | 4.74 | **4.04** | **3.95** | **3.96** |
+| TDBRAIN, all others, all ages | 1,868 | **5.37** | 5.72 | 5.53 | **5.41** | 5.16 | 5.16 | **4.94** | **4.90** | **4.99** | 5.15 | **4.95** | **4.86** |
+| TDBRAIN, all others, 18–29 | 350 | **2.99** | 4.89 | 3.91 | 3.54 | **3.38** | 4.31 | 3.61 | **3.31** | **3.09** | 4.45 | 3.61 | 3.28 |
+| TDBRAIN, all others, 30–39 | 336 | **5.06** | 5.89 | 5.82 | 5.64 | **4.68** | 5.17 | 5.17 | 5.00 | **4.57** | 5.25 | 5.22 | 5.04 |
+| TDBRAIN, all others, 40–49 | 400 | **6.17** | **6.32** | 6.36 | 6.33 | **5.73** | **5.80** | **5.85** | **5.83** | **5.68** | 5.84 | 5.91 | 5.87 |
+| TDBRAIN, all others, 50–59 | 428 | **5.72** | **5.66** | **5.66** | **5.67** | **4.83** | **4.78** | **4.79** | **4.84** | **4.91** | **4.84** | **4.84** | **4.86** |
+| TDBRAIN, all others, 60–69 | 226 | 6.55 | **6.18** | **6.16** | **6.15** | 6.43 | 5.58 | **5.30** | 5.46 | 6.14 | **5.43** | **5.29** | **5.35** |
+| TDBRAIN, all others, 70+ | 128 | 6.89 | **5.06** | **5.08** | **4.95** | 8.31 | 6.03 | **5.05** | 5.31 | 7.31 | 5.24 | **4.70** | **4.72** |
+| Harvard test, all ages | 7,338 | 5.94 | 5.53 | 5.54 | **5.36** | 5.62 | 5.23 | 5.28 | **5.06** | 5.64 | 5.20 | 5.23 | **5.03** |
+| Harvard test, 18–29 | 1,208 | 4.31 | 4.70 | 3.97 | **3.79** | 4.24 | 4.84 | 4.11 | **3.82** | 4.22 | 4.68 | 3.94 | **3.71** |
+| Harvard test, 30–39 | 797 | **6.02** | 6.18 | **6.13** | **6.03** | **5.71** | **5.67** | **5.64** | **5.57** | **5.73** | **5.73** | **5.70** | **5.62** |
+| Harvard test, 40–49 | 847 | 6.64 | **6.42** | **6.41** | **6.42** | 5.94 | **5.74** | **5.73** | **5.73** | 6.11 | **5.88** | **5.87** | **5.88** |
+| Harvard test, 50–59 | 1,161 | **5.93** | **6.01** | **6.03** | **5.99** | **5.53** | **5.57** | **5.58** | **5.53** | **5.54** | **5.59** | **5.60** | **5.55** |
+| Harvard test, 60–69 | 1,424 | **5.64** | 5.80 | 6.06 | 5.89 | **5.13** | 5.32 | 5.62 | 5.40 | **5.18** | 5.34 | 5.63 | 5.43 |
+| Harvard test, 70+ | 1,901 | 6.86 | **4.89** | 5.21 | **4.83** | 6.74 | **4.81** | 5.25 | **4.79** | 6.69 | **4.66** | 5.04 | **4.61** |
+| Temple test, all ages | 272 | 5.87 | 5.38 | **5.14** | **5.11** | 6.12 | 5.53 | **5.30** | **5.27** | 5.82 | 5.29 | **5.05** | **5.01** |
+| Temple test, 18–29 | 38 | 4.64 | 5.03 | 4.39 | **4.16** | 5.29 | 5.73 | 5.22 | **4.94** | 4.92 | 5.28 | 4.71 | **4.44** |
+| Temple test, 30–39 | 49 | **4.97** | **4.90** | **4.88** | **4.84** | **4.77** | **4.69** | **4.71** | **4.62** | 4.66 | **4.56** | **4.56** | **4.50** |
+| Temple test, 40–49 | 52 | **5.11** | **5.16** | **5.18** | **5.13** | **4.67** | **4.66** | **4.66** | **4.64** | **4.70** | **4.77** | **4.79** | **4.76** |
+| Temple test, 50–59 | 51 | **5.36** | **5.41** | **5.46** | **5.41** | **5.90** | **5.87** | **5.86** | **5.87** | **5.40** | **5.42** | **5.44** | **5.42** |
+| Temple test, 60–69 | 32 | 6.48 | **5.94** | **5.88** | **5.89** | 7.16 | **6.81** | **6.71** | **6.77** | 6.54 | **6.31** | **6.28** | **6.29** |
+| Temple test, 70+ | 50 | 8.59 | 5.94 | **5.15** | **5.25** | 9.15 | 5.96 | **5.10** | **5.23** | 8.76 | 5.74 | **4.87** | **4.95** |
+
+### Table 4.23. MAE per age band and correction, SRM
+
+As Table 4.20, for SRM (only the bands under 40 pass the small-cell limits).
+
+|  | n | P4ens none | P4ens lin-all | P4ens quad-norm | P4ens quad-norm-H | REVEens none | REVEens lin-all | REVEens quad-norm | REVEens quad-norm-H | Both none | Both lin-all | Both quad-norm | Both quad-norm-H |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| SRM, all ages | 152 | **4.84** | 5.80 | 5.50 | 5.31 | 5.19 | **4.75** | **4.65** | **4.61** | **4.47** | 4.71 | **4.53** | **4.40** |
+| SRM, 18–29 | 42 | **2.91** | 4.54 | 3.61 | 3.25 | 5.10 | 4.04 | **3.78** | **3.75** | 3.83 | 3.80 | 3.18 | **2.94** |
+| SRM, 30–39 | 44 | **4.79** | 6.49 | 6.37 | 6.08 | 4.93 | **4.70** | **4.68** | **4.56** | **3.90** | 4.79 | 4.74 | 4.54 |
+| Harvard test, all ages | 7,338 | 5.94 | 5.53 | 5.54 | **5.36** | 5.62 | 5.23 | 5.28 | **5.06** | 5.64 | 5.20 | 5.23 | **5.03** |
+| Harvard test, 18–29 | 1,208 | 4.31 | 4.70 | 3.97 | **3.79** | 4.24 | 4.84 | 4.11 | **3.82** | 4.22 | 4.68 | 3.94 | **3.71** |
+| Harvard test, 30–39 | 797 | **6.02** | 6.18 | **6.13** | **6.03** | **5.71** | **5.67** | **5.64** | **5.57** | **5.73** | **5.73** | **5.70** | **5.62** |
+| Temple test, all ages | 272 | 5.87 | 5.38 | **5.14** | **5.11** | 6.12 | 5.53 | **5.30** | **5.27** | 5.82 | 5.29 | **5.05** | **5.01** |
+| Temple test, 18–29 | 38 | 4.64 | 5.03 | 4.39 | **4.16** | 5.29 | 5.73 | 5.22 | **4.94** | 4.92 | 5.28 | 4.71 | **4.44** |
+| Temple test, 30–39 | 49 | **4.97** | **4.90** | **4.88** | **4.84** | **4.77** | **4.69** | **4.71** | **4.62** | 4.66 | **4.56** | **4.56** | **4.50** |
+
+### Table 4.24. MAE per age band and correction, CHBP
+
+As Table 4.20, for CHBP.
+
+|  | n | P4ens none | P4ens lin-all | P4ens quad-norm | P4ens quad-norm-H | REVEens none | REVEens lin-all | REVEens quad-norm | REVEens quad-norm-H | Both none | Both lin-all | Both quad-norm | Both quad-norm-H |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| CHBP, all ages | 250 | 7.95 | **7.21** | **7.28** | **7.34** | 8.24 | **6.53** | 6.72 | 6.94 | 7.58 | **6.09** | 6.26 | 6.41 |
+| CHBP, 18–29 | 107 | 8.56 | **6.56** | 6.75 | 6.95 | 9.61 | **6.62** | 7.09 | 7.50 | 8.95 | **6.04** | 6.44 | 6.78 |
+| CHBP, 30–39 | 101 | **7.61** | 7.98 | 7.95 | 7.88 | 8.25 | **7.35** | **7.37** | **7.45** | 7.14 | **6.70** | **6.71** | **6.70** |
+| CHBP, 40–49 | 31 | **5.77** | **5.74** | **5.78** | **5.77** | 3.93 | **3.67** | **3.65** | **3.67** | 3.91 | **3.63** | **3.68** | **3.68** |
+| Harvard test, all ages | 7,338 | 5.94 | 5.53 | 5.54 | **5.36** | 5.62 | 5.23 | 5.28 | **5.06** | 5.64 | 5.20 | 5.23 | **5.03** |
+| Harvard test, 18–29 | 1,208 | 4.31 | 4.70 | 3.97 | **3.79** | 4.24 | 4.84 | 4.11 | **3.82** | 4.22 | 4.68 | 3.94 | **3.71** |
+| Harvard test, 30–39 | 797 | **6.02** | 6.18 | **6.13** | **6.03** | **5.71** | **5.67** | **5.64** | **5.57** | **5.73** | **5.73** | **5.70** | **5.62** |
+| Harvard test, 40–49 | 847 | 6.64 | **6.42** | **6.41** | **6.42** | 5.94 | **5.74** | **5.73** | **5.73** | 6.11 | **5.88** | **5.87** | **5.88** |
+| Temple test, all ages | 272 | 5.87 | 5.38 | **5.14** | **5.11** | 6.12 | 5.53 | **5.30** | **5.27** | 5.82 | 5.29 | **5.05** | **5.01** |
+| Temple test, 18–29 | 38 | 4.64 | 5.03 | 4.39 | **4.16** | 5.29 | 5.73 | 5.22 | **4.94** | 4.92 | 5.28 | 4.71 | **4.44** |
+| Temple test, 30–39 | 49 | **4.97** | **4.90** | **4.88** | **4.84** | **4.77** | **4.69** | **4.71** | **4.62** | 4.66 | **4.56** | **4.56** | **4.50** |
+| Temple test, 40–49 | 52 | **5.11** | **5.16** | **5.18** | **5.13** | **4.67** | **4.66** | **4.66** | **4.64** | **4.70** | **4.77** | **4.79** | **4.76** |
+
+### Figure 4.7. Gap per age band and correction, P4ens (LaBraM)
+
+Mean gap in years (Eq. (2.3)) of P4ens (LaBraM) per age band after each correction, with its 95 %
+interval (±1.96 SE, Eq. (2.4)); after a correction it is the left-over bias of that band (as in
+Eq. (4.2)). Points at the band's mean age, shifted apart by 0.7 years. Bands with fewer than 30
+recordings or 10 people are left out. (a), (b) Harvard test recordings with a normal / abnormal
+report; (c) Temple test recordings; (d)–(h) the external cohorts. Recordings in brackets. For
+healthy people a good correction puts every band at 0; patients keep a positive clinical gap.
+
+![Figure 4.7](figures/fm_encoders/method_bands_p4ens.png)
+
+### Figure 4.8. Gap per age band and correction, REVEens
+
+As Figure 4.7, for REVEens.
+
+![Figure 4.8](figures/fm_encoders/method_bands_reveens.png)
+
+**What Tables 4.15–4.24 and Figures 4.7, 4.8 show.** Differences are paired (same recordings, two
+corrections), with 95 % intervals from resampling people.
+
+1. **The corrections differ below 40 and above 60.** From 40 to 59 years the four stay within 0.3
+   years of each other on every set, except Harvard's abnormal reports at 40–49 (Table 4.17), where
+   each correction lowers the MAE by 0.5–0.7 years: it subtracts part of the patients' gap.
+2. **Hospital test split** (Tables 4.15–4.19):
+   * quad-norm-H has the lowest all-ages MAE for every ensemble on every Harvard report group and
+     on Temple (Harvard: P4ens 5.36 against 5.53 after lin-all, Δ −0.17 [−0.20, −0.13]; Harvard
+     normal reports −0.30 [−0.37, −0.23]; Temple −0.27 [−0.42, −0.13]). On Harvard's abnormal
+     reports it is level with lin-all, on Temple's with quad-norm (within 0.04 years).
+   * At 18–29 lin-all raises the MAE above the uncorrected one (P4ens, Harvard +0.39
+     [+0.14, +0.65], normal reports +0.52 [+0.08, +0.96]); quad-norm-H lowers it (−0.53
+     [−0.68, −0.35]).
+   * At 60–69 every correction raises the MAE of Harvard as a whole (P4ens +0.16 to +0.42 years;
+     gap −0.6 as predicted, +1.4 to +2.4 after), through the abnormal reports and the recordings
+     without a report (Tables 4.17, 4.18); for normal reports it falls slightly (Table 4.16). At
+     70+ all three lower Harvard's MAE, by 1.6–2.0 years; lin-all and quad-norm-H are level there,
+     and quad-norm is 0.37 [+0.32, +0.44] years higher (gap +2.0). On Temple at 70+ quad-norm and quad-norm-H are level and both beat
+     lin-all (P4ens −0.69 [−1.29, −0.10] for quad-norm-H).
+   * Patients keep their clinical gap: after quad-norm-H the abnormal reports' mean gap is +2.1
+     years for P4ens (+0.9 after lin-all), at the same MAE (Figure 4.7(b)).
+3. **Healthy external cohorts** (Tables 4.20–4.23):
+   * Every correction lowers the MAE of people over 60 (quad-norm-H against none: LEMON 60–69
+     −1.18, Dortmund 70+ −2.33, TDBRAIN 70+ −1.88 years for P4ens; −1.61, −2.91, −2.99 for
+     REVEens). quad-norm and quad-norm-H are within 0.35 years of each other there, and lin-all is
+     level with them or higher (up to +0.96 years, TDBRAIN 70+ for REVEens).
+   * Under 40 they part by model. P4ens predicts young healthy adults only 1.3–1.6 years too old
+     (18–29), so every hospital curve over-corrects them. None is the lowest at 18–29 on LEMON,
+     Dortmund, TDBRAIN and SRM, and on TDBRAIN its lead over quad-norm-H has an interval
+     excluding 0 (+0.49 [+0.17, +0.81]). lin-all costs most: +1.09 (LEMON), +1.37 (Dortmund),
+     +1.87 (TDBRAIN), +1.63 (SRM) years at 18–29, and on TDBRAIN's healthy group +1.66 at 30–39
+     (Table 4.22). After it their gap is −3.3 to −3.8 years (Figure 4.7(d)–(g)).
+   * REVEens predicts the same young adults 2.5–4.5 years too old, so quad-norm-H helps it: it has
+     REVEens's lowest MAE at 18–29 on every healthy cohort (SRM −1.34 [−2.09, −0.49] against
+     none).
+   * Over all ages quad-norm-H is REVEens's best correction on LEMON, Dortmund, TDBRAIN and SRM
+     (−0.28 to −0.81 against none, every interval excluding 0). For P4ens it is level with none on
+     LEMON, Dortmund and TDBRAIN and worse on SRM (+0.47 [+0.10, +0.84]).
+   * No curve fitted on hospital recordings removes the healthy volunteers' offset: after
+     quad-norm-H P4ens's gap is still −1.4 to −1.7 years at 18–29 and −1.5 (Dortmund) to −4.2
+     (SRM) at 30–39.
+4. **CHBP** (Table 4.24) is the one set where lin-all is best (P4ens 7.21, REVEens 6.53; quad-norm-H
+   +0.41 [+0.26, +0.58] above it for REVEens). Its young adults are predicted 7.7 (P4ens) and 9.2
+   (REVEens) years too old as predicted, and the steepest curve removes most of that. The offset
+   comes from the recording device (`docs/chbp_domain_shift.md`), which no age curve addresses.
+5. **What follows.** For the hospital test split and for REVEens, quad-norm-H is the best of the
+   four corrections in nearly every band. For P4ens on healthy cohorts no hospital-fitted curve
+   is uniformly better than none: it gains over 60 and loses under 40. A correction for a new
+   cohort should be fitted on that cohort's own healthy people where it has enough of them
+   (remedy (b)).
+
 ## 5. Predicted against real age
 
 How the predictions spread around the real age, as predicted and after the age-bias correction
-(Eq. (2.5)): on the test split (Figures 5.1, 5.2), by EEG-report status on Harvard and by
+(lin-all, Eq. (2.5)): on the test split (Figures 5.1, 5.2), by EEG-report status on Harvard and by
 healthy group on TDBRAIN (Figures 5.3–5.5), and as single recordings of the open cohorts
-(Figures 5.6, 5.7). The data use agreements of Harvard, Temple and TDBRAIN do not allow single
+(Figures 5.6, 5.7). Figures 5.1–5.3 also show Gemein et al.'s variant (quad-norm, Eq. (2.7)), and
+Figure 5.2 quad-norm-H (Eq. (4.4)). The data use agreements of Harvard, Temple and TDBRAIN do not allow single
 recordings to be shown, so Figure 5.1 shows how many recordings fall in each small area of the plot
 and Figures 5.3, 5.4 the mean gap of each group in age bins; areas with fewer than 10 recordings and
 bins with fewer than 30 recordings or 10 people are left out.
 
-### Figure 5.1. Predicted against real age on the test split, before and after the correction
+### Figure 5.1. Predicted against real age on the test split, before and after the corrections
 
-Adult test recordings (7,610). Left column as predicted, right column after the age-bias correction
-(Eq. (2.5)): (a), (b) P4ens (LaBraM); (c), (d) REVEens; (e), (f) P4ens + REVEens. Each hexagon is
-shaded by the number of recordings with that real and predicted age (log scale, one scale for all
-panels); the dashed diagonal is a perfect prediction, the coloured line the mean prediction per
-5-year bin of real age.
+Adult test recordings (7,610). Left column P4ens (LaBraM), right column REVEens: (a), (b) as
+predicted; (c), (d) after lin-all (Eq. (2.5)); (e), (f) after quad-norm (Eq. (2.7)). Each hexagon
+is shaded by the number of recordings with that real and predicted age (log scale, one scale for
+all panels); the dashed diagonal is a perfect prediction, the coloured line the mean prediction
+per 5-year bin of real age. P4ens + REVEens, the mean of the two, is in Figure 5.2.
 
 ![Figure 5.1](figures/fm_encoders/density.png)
 
 ### Figure 5.2. Mean prediction per 5-year bin, test split
 
-The coloured lines of Figure 5.1 together: (a) as predicted, (b) after the correction. A line flatter
-than the diagonal means the model compresses the age range.
+The coloured lines of Figure 5.1 together, for the three ensembles (adult test recordings): (a) as
+predicted, (b) after lin-all (Eq. (2.5)), (c) after quad-norm (Eq. (2.7)), (d) after quad-norm-H
+(Eq. (4.4)). A line flatter than the diagonal means the model compresses the age range.
 
 ![Figure 5.2](figures/fm_encoders/mean_prediction_test.png)
 
-### Figure 5.3. Mean gap by EEG-report status, Harvard test split, before and after the correction
+### Figure 5.3. Mean gap by EEG-report status, Harvard test split, before and after the corrections
 
 Mean gap (Eq. (2.3)) per 5-year bin of real age for the adult Harvard test recordings with a normal
 EEG report (1,518), an abnormal report (2,253) and no report (3,567), with 95 % bands (Eq. (2.4)).
-Left column as predicted, right column after the correction (Eq. (2.5)): (a), (b) P4ens (LaBraM);
-(c), (d) REVEens; (e), (f) P4ens + REVEens. Temple's 274 test recordings are too few for age bins
+Left column P4ens (LaBraM), right column REVEens: (a), (b) as predicted; (c), (d) after lin-all
+(Eq. (2.5)); (e), (f) after quad-norm (Eq. (2.7)). Temple's 274 test recordings are too few for age bins
 (at most two bins per report group reach 30 recordings); their report groups are in Tables 3.1,
 4.2, 4.3 and Figures 3.1, 3.2.
 
@@ -1213,10 +1549,11 @@ Left column as predicted, right column after the correction (Eq. (2.5)): (a), (b
 
 ### Figure 5.4. Mean gap of TDBRAIN's healthy group and all others, before and after the correction
 
-As Figure 5.3 for the adult TDBRAIN recordings, in 10-year bins (fewer recordings): the healthy
-group (354 recordings, 179 people) and all others, mostly adults with a psychiatric indication
-(1,868, 883 people). After the correction = with the line fitted on the hospital test split, as
-for every external cohort.
+Mean gap (Eq. (2.3)) per 10-year bin of real age (fewer recordings than Figure 5.3) for the adult
+TDBRAIN recordings, with 95 % bands (Eq. (2.4)): the healthy group (354 recordings, 179 people) and
+all others, mostly adults with a psychiatric indication (1,868, 883 people). Left column as
+predicted, right column after lin-all (Eq. (2.5), the line fitted on the hospital test split, as
+for every external cohort): (a), (b) P4ens (LaBraM); (c), (d) REVEens; (e), (f) P4ens + REVEens.
 
 ![Figure 5.4](figures/fm_encoders/status_tdbrain.png)
 
@@ -1224,8 +1561,8 @@ for every external cohort.
 
 Difference of the mean gaps per age bin, with its 95 % band, for the three ensembles: (a), (b)
 Harvard test split, abnormal minus normal report (Figure 5.3, 5-year bins); (c), (d) TDBRAIN, all
-others minus the healthy group (Figure 5.4, 10-year bins). Left as predicted, right after the
-correction. It is how much older the patient group looks than the reference group at the same
+others minus the healthy group (Figure 5.4, 10-year bins). Left as predicted, right after lin-all
+(Eq. (2.5)). It is how much older the patient group looks than the reference group at the same
 age. The correction subtracts the same amount from both groups at a given age, so it changes the
 difference only through the small age differences inside a bin.
 
@@ -1255,16 +1592,24 @@ LEMON, Dortmund and CHBP together: (a) as predicted, (b) after the correction.
     years) without changing the curve.
   * After the correction the curve follows the diagonal from 20 to 75 years; the slope of the
     corrected prediction on real age is 1.00 for all three. R² rises to 0.868, 0.879 and 0.882.
-  * Above 80 the corrected predictions are still too young (mean 83 years at real age 88). The
-    flattening at old ages is not linear, so a straight line cannot remove it. Gemein et al.'s
-    quadratic (Eq. (2.6)) follows it (Figure 4.5); Section 4 compares the two corrections.
+  * Above 80 the predictions after lin-all are still too young (mean 83 years at real age 88). The
+    flattening at old ages is not linear, so a straight line cannot remove it.
+  * After quad-norm (Figures 5.1(e), (f), 5.2(c)) the mean prediction follows the diagonal up to
+    the oldest bin (89 years at real age 88 for P4ens), and R² is the same as after lin-all. From
+    48 to 83 years the test split lies 1.7–2.6 years above the diagonal: quad-norm's zero is a
+    person with a normal report, and most test recordings have an abnormal or no report.
+  * After quad-norm-H (Figure 5.2(d)) the slope is 1.01 and R² 0.871, 0.884 and 0.885; above 83
+    years the predictions are about 1 year too young.
 * **Report status on Harvard** (Figures 5.3, 5.5(a), (b)):
   * As predicted, all three groups share the age bias (young too old, old too young), with
     abnormal reports above normal ones.
-  * After the correction, normal-report recordings lie below 0 under 38 years (P4ens −1.1 to
-    −2.8), near 0 from 38 to 72 (−1.0 to +1.3) and below 0 above 72 (−1.7 to −5.0). Abnormal
-    reports lie above 0 from 28 to 77 years (+0.4 to +4.7). Both groups are still too young above
-    80.
+  * After lin-all (Figure 5.3(c), (d)), normal-report recordings lie below 0 under 38 years (P4ens
+    −1.1 to −2.8), near 0 from 38 to 72 (−1.0 to +1.3) and below 0 above 72 (−1.7 to −5.0).
+    Abnormal reports lie above 0 from 28 to 77 years (+0.4 to +4.7). Both groups are still too
+    young above 80.
+  * After quad-norm (Figure 5.3(e), (f)), normal-report recordings lie between −2.2 and +1.8
+    years at every age, the oldest included, and abnormal reports above 0 at every age (+0.4 to
+    +4.5; P4ens). Recordings with no report lie in between (−1.7 to +2.6).
   * The difference between the groups does not change with the correction (Figure 5.5(a), (b)): at
     the same age, abnormal reports look 3.2–4.8 years older than normal reports at 28–52 years and
     0.9–2.5 years older at 53–77, for the three ensembles alike. Under 28 and above 78 the
@@ -1294,7 +1639,9 @@ Recordings: the adult Harvard test recordings (7,338), scored by the three ensem
 report and a health record without any of the pathology groups; and the pathology groups of the
 health records (ICD-10 codes; a person can be in several groups). The Temple test split (274
 recordings) is too small for its pathology groups (all under 30 people); its abnormal reports are
-compared with its own healthy reference group in Table 6.2. Groups with at least 30 people are
+compared with its own healthy reference group in Table 6.2. The out-of-fold recordings of both
+sources give the gap per pathology group and age band at the end of this section (Tables 6.3, 6.4,
+Figures 6.3, 6.4). Groups with at least 30 people are
 shown (all groups: `docs/data/fm_encoders/pathology_ensembles_test.csv`, made by
 `scripts/fm_pathology_compare.py` from the ensembles' test predictions,
 `fm_compare.py::ensemble_json`).
@@ -1378,10 +1725,10 @@ the reference group's spread (Eq. (6.3)).
 
 ### Figure 6.2. Distribution of the brain-age gap per clinical group, Harvard test split
 
-The gap after the age-bias correction (Eq. (2.5)) for the Harvard test recordings of each group and
-the three ensembles; boxes as in Figure 3.2 (quartiles, median, 5th to 95th percentile, mean);
-recordings and mean real age in brackets. A person can be in several pathology groups. Single
-recordings are not drawn.
+The gap of the Harvard test recordings of each group for the three ensembles, (a) after lin-all
+(Eq. (2.5)) and (b) after quad-norm (Eq. (2.7)); boxes as in Figure 3.2 (quartiles, median, 5th to
+95th percentile, mean); recordings and mean real age in brackets. A person can be in several
+pathology groups. Single recordings are not drawn.
 
 ![Figure 6.2](figures/fm_encoders/gap_per_group.png)
 
@@ -1408,11 +1755,162 @@ recordings are not drawn.
     0.35.
   * They are smaller for headache, sleep disorders, CNS tumours and multiple sclerosis.
 * **Corrected gap distributions** (Figure 6.2):
-  * The distributions overlap strongly between groups. The healthy reference group's median
-    corrected gap is about −2 years, against about +0.6 for abnormal reports and +1.2 to +1.5
-    for dementia and stroke.
+  * The distributions overlap strongly between groups. After lin-all (Figure 6.2(a)) the healthy
+    reference group's median gap is about −2 years, against about +0.6 for abnormal reports and
+    +1.2 to +1.5 for dementia and stroke.
+  * After quad-norm (Figure 6.2(b)) every group's median moves up by 1.1–3.4 years, the most for
+    the oldest group (dementia +3.2 for P4ens): the healthy reference group's median is about −0.4
+    years, abnormal reports +2.5, stroke +3.8 and dementia +4.4 (P4ens). So the healthy reference
+    group sits near 0 and the patients above it. The order of the groups does not change, and the
+    adjusted gaps of Table 6.2, which compare groups at the same age, hardly depend on a
+    correction that is a function of age.
   * The three ensembles' boxes are almost identical, so the choice of ensemble does not change
     which groups look older.
+
+### Gap per pathology group and age band, out of fold
+
+Tables 6.1, 6.2 and Figures 6.1, 6.2 use the 7,338 Harvard test recordings and compare groups at
+the same age by regression (Eq. (6.1)). Here the gap itself is shown per age band, to see whether
+pathologies that age the brain (stroke, trauma, …) push the predicted age up, and at which ages.
+For power this uses the out-of-fold recordings (Table 3.2): every adult recording of the training
+cohort, scored by the P4 (LaBraM) and the REVE fold model that did not train on it, and by their
+mean (P4 + REVE). That gives 64,467 Harvard and 31,038 Temple recordings. The ensembles cannot be
+scored out of fold, because each of their members trained on four of the five folds.
+
+**Correction quad-ref.** Its zero is a hospital recording without a coded pathology. The fit set
+of source $s$ (Harvard or Temple) is
+
+$$ \begin{aligned} F_{\mathrm{ref},s} = \{\, j \in s :\;& \big(j \in \text{healthy reference} \;\lor\; j \text{ has no EEG report} \\ & \;\lor\; j \in \text{headache / migraine}\big) \\ & \land\; j \notin \text{any other pathology group} \,\} \end{aligned} \tag{6.4} $$
+
+A recording without a health record counts as in no pathology group. The quadratic of Eq. (2.6)
+is fitted on $F_{\mathrm{ref},s}$ and subtracted as in Eq. (2.7), for each model and source:
+
+$$ \hat y^{\mathrm{ref}}_r = \hat y_r - \big(q_{0,s} + q_{1,s}\, y_r + q_{2,s}\, y_r^2\big) \tag{6.5} $$
+
+It is cross-fitted by person (`fm_compare.py::reference_corrected`): the people of a source are
+dealt into 5 parts, and each part is corrected with the curve fitted on the others. The fit sets
+are 23,860 Harvard recordings (84 % without a report) and 12,832 Temple recordings (81 % healthy
+reference; Temple's records code no headache). The gap of group $G$ in age band $b$ is
+
+$$ \bar g_{G,b} = \frac{1}{n_{G,b}} \sum_{r \in G,\; y_r \in b} \big(\hat y^{\mathrm{ref}}_r - y_r\big) \tag{6.6} $$
+
+with the cluster-robust standard error of Eq. (2.4) (clusters = people). Unlike Eq. (6.1) it is
+not adjusted for sex. Trauma (traumatic brain injury), substance use and bipolar disorder are
+coded only in Temple's records.
+
+### Table 6.3. Gap per group and age band, Harvard, out of fold
+
+Mean gap after quad-ref (Eq. (6.6)) in years, ± the half-width of its 95 % interval (1.96 SE,
+Eq. (2.4)), of P4 + REVE (the mean of the two fold models) per group (rows) and age band
+(columns). Bold: the interval lies above 0, so the group looks older than the zero of Eq. (6.5).
+n, People and Age (mean real age, years) are of the group at all ages. Cells with fewer than 30
+recordings or 10 people are left out (–). The first rows are the fit set (Eq. (6.4)) and the
+report groups; the pathology groups with at least 30 people follow, sorted by mean age.
+
+| Group | n | People | Age | all ages | 18–29 | 30–39 | 40–49 | 50–59 | 60–69 | 70+ |
+|---|---|---|---|---|---|---|---|---|---|---|
+| fit set, Eq. (6.4) | 23,860 | 21,066 | 53 | +0.0 ± 0.1 | **+0.2 ± 0.2** | −0.7 ± 0.3 | −0.4 ± 0.3 | +0.2 ± 0.3 | **+0.4 ± 0.2** | −0.0 ± 0.2 |
+| healthy reference | 2,782 | 2,657 | 45 | −0.7 ± 0.2 | +0.1 ± 0.4 | −1.2 ± 0.7 | −2.0 ± 0.7 | −0.7 ± 0.7 | −0.6 ± 0.7 | −0.8 ± 0.6 |
+| no report | 31,790 | 26,915 | 54 | −0.1 ± 0.1 | **+0.3 ± 0.2** | −0.8 ± 0.3 | −0.5 ± 0.3 | −0.0 ± 0.2 | +0.2 ± 0.2 | +0.0 ± 0.1 |
+| normal report | 12,944 | 11,961 | 48 | −0.9 ± 0.1 | **+0.3 ± 0.2** | −1.4 ± 0.3 | −1.8 ± 0.3 | −1.4 ± 0.3 | −1.0 ± 0.3 | −1.0 ± 0.3 |
+| abnormal report | 19,733 | 16,102 | 58 | **+0.7 ± 0.1** | **+2.1 ± 0.4** | **+1.1 ± 0.5** | **+1.1 ± 0.4** | **+0.9 ± 0.3** | **+0.8 ± 0.2** | −0.2 ± 0.2 |
+| clinical seizures | 20,671 | 14,500 | 50 | −0.2 ± 0.1 | **+0.7 ± 0.2** | −0.8 ± 0.3 | −0.7 ± 0.3 | −0.4 ± 0.3 | −0.1 ± 0.3 | −0.5 ± 0.2 |
+| epilepsy | 20,576 | 14,417 | 50 | −0.2 ± 0.1 | **+0.7 ± 0.2** | −0.8 ± 0.3 | −0.7 ± 0.3 | −0.4 ± 0.3 | −0.1 ± 0.3 | −0.5 ± 0.2 |
+| multiple sclerosis | 835 | 659 | 51 | **+0.6 ± 0.6** | +1.3 ± 1.6 | −0.4 ± 1.6 | +0.2 ± 1.1 | **+1.9 ± 1.2** | +0.6 ± 1.4 | −0.5 ± 1.2 |
+| other diagnosis | 2,905 | 2,230 | 53 | **+0.3 ± 0.3** | **+1.1 ± 0.6** | −1.0 ± 0.8 | −0.2 ± 1.0 | −0.1 ± 0.9 | +0.3 ± 0.7 | +0.4 ± 0.5 |
+| headache / migraine | 16,173 | 12,152 | 54 | −0.3 ± 0.1 | **+0.9 ± 0.3** | −0.9 ± 0.4 | −0.9 ± 0.3 | −0.6 ± 0.3 | −0.2 ± 0.3 | −0.2 ± 0.2 |
+| electrographic seizures | 4,658 | 4,210 | 54 | +0.1 ± 0.2 | **+2.0 ± 0.7** | +0.1 ± 0.7 | +0.0 ± 0.7 | −0.3 ± 0.6 | +0.2 ± 0.5 | −0.8 ± 0.4 |
+| depression | 11,676 | 8,753 | 55 | **+0.2 ± 0.1** | **+1.5 ± 0.4** | −0.3 ± 0.5 | −0.1 ± 0.4 | −0.2 ± 0.3 | **+0.5 ± 0.3** | +0.1 ± 0.2 |
+| CNS tumours | 3,712 | 2,722 | 57 | −0.0 ± 0.3 | **+2.2 ± 1.1** | +0.7 ± 1.0 | **+1.1 ± 0.8** | +0.1 ± 0.6 | −0.2 ± 0.4 | −1.6 ± 0.5 |
+| sleep disorders | 12,951 | 9,841 | 57 | −0.2 ± 0.1 | **+1.5 ± 0.5** | −0.3 ± 0.5 | −0.8 ± 0.4 | −0.7 ± 0.3 | +0.2 ± 0.3 | −0.3 ± 0.2 |
+| movement disorders | 8,454 | 6,170 | 59 | **+0.6 ± 0.2** | **+3.0 ± 0.7** | **+1.0 ± 0.7** | +0.5 ± 0.6 | +0.3 ± 0.4 | **+0.4 ± 0.3** | −0.0 ± 0.3 |
+| stroke | 6,626 | 4,815 | 65 | **+1.0 ± 0.2** | **+5.1 ± 1.7** | **+3.0 ± 1.4** | **+2.4 ± 0.8** | **+1.3 ± 0.5** | **+0.9 ± 0.4** | **+0.3 ± 0.2** |
+| dementia | 4,473 | 3,206 | 72 | **+0.6 ± 0.2** | – | +2.6 ± 3.0 | +0.7 ± 2.2 | **+1.6 ± 0.9** | **+0.6 ± 0.5** | **+0.4 ± 0.2** |
+
+### Table 6.4. Gap per group and age band, Temple, out of fold
+
+As Table 6.3, for the Temple recordings (their own quad-ref curve).
+
+| Group | n | People | Age | all ages | 18–29 | 30–39 | 40–49 | 50–59 | 60–69 | 70+ |
+|---|---|---|---|---|---|---|---|---|---|---|
+| fit set, Eq. (6.4) | 12,832 | 6,075 | 49 | −0.0 ± 0.2 | +0.2 ± 0.7 | −0.6 ± 0.7 | −0.1 ± 0.5 | −0.1 ± 0.5 | **+0.5 ± 0.5** | −0.1 ± 0.6 |
+| healthy reference | 10,374 | 5,538 | 49 | −0.3 ± 0.2 | −0.6 ± 0.6 | −0.9 ± 0.8 | −0.7 ± 0.5 | −0.1 ± 0.5 | +0.5 ± 0.6 | +0.3 ± 0.6 |
+| no report | 2,458 | 703 | 52 | **+1.2 ± 0.7** | **+4.9 ± 2.8** | +1.8 ± 2.1 | **+3.0 ± 1.4** | +0.2 ± 1.4 | +0.6 ± 1.1 | −1.6 ± 1.6 |
+| normal report | 12,114 | 6,526 | 48 | −0.4 ± 0.2 | −0.6 ± 0.5 | −0.7 ± 0.7 | −0.8 ± 0.4 | −0.5 ± 0.5 | **+0.6 ± 0.5** | +0.1 ± 0.6 |
+| abnormal report | 16,466 | 8,056 | 55 | **+2.0 ± 0.2** | **+3.2 ± 0.9** | **+2.6 ± 0.9** | **+2.7 ± 0.5** | **+1.8 ± 0.4** | **+1.7 ± 0.4** | **+1.0 ± 0.4** |
+| anxiety | 122 | 71 | 42 | −1.8 ± 3.6 | – | −0.3 ± 5.0 | – | −2.2 ± 9.2 | – | – |
+| bipolar disorder | 314 | 223 | 45 | +0.9 ± 1.0 | −1.3 ± 1.4 | −0.7 ± 1.9 | **+2.2 ± 2.2** | +1.4 ± 2.3 | +1.4 ± 3.0 | – |
+| depression | 129 | 76 | 46 | −0.4 ± 1.8 | – | −0.9 ± 4.3 | – | – | – | – |
+| schizophrenia | 92 | 42 | 46 | +1.3 ± 4.3 | – | – | – | – | – | – |
+| traumatic brain injury | 364 | 189 | 47 | **+3.0 ± 1.7** | **+8.6 ± 3.2** | +3.3 ± 4.5 | −2.2 ± 1.9 | +1.0 ± 2.1 | **+3.8 ± 2.1** | +0.5 ± 2.1 |
+| substance use | 1,204 | 679 | 47 | **+2.9 ± 0.8** | **+4.9 ± 2.3** | **+3.4 ± 2.5** | **+3.4 ± 1.3** | **+1.5 ± 1.4** | **+2.5 ± 1.5** | **+2.7 ± 2.4** |
+| multiple sclerosis | 66 | 37 | 48 | +2.2 ± 4.9 | – | – | – | – | – | – |
+| clinical seizures | 2,228 | 1,042 | 48 | +0.1 ± 0.6 | +0.1 ± 1.4 | −0.1 ± 1.3 | −0.2 ± 1.6 | −1.2 ± 1.9 | **+2.4 ± 1.5** | −0.5 ± 1.3 |
+| epilepsy | 846 | 287 | 50 | +0.3 ± 1.2 | −0.6 ± 1.9 | +2.3 ± 2.9 | +0.5 ± 2.9 | −3.2 ± 3.8 | **+3.1 ± 1.9** | −0.7 ± 2.3 |
+| electrographic seizures | 378 | 57 | 58 | +0.3 ± 1.9 | – | – | – | −1.6 ± 3.7 | −0.1 ± 3.3 | −1.4 ± 2.1 |
+| stroke | 1,121 | 496 | 63 | **+2.1 ± 0.9** | **+9.0 ± 4.5** | **+4.4 ± 4.3** | **+3.1 ± 2.6** | +1.6 ± 2.2 | **+3.1 ± 1.7** | +0.5 ± 1.4 |
+| dementia | 82 | 47 | 75 | +1.5 ± 2.8 | – | – | – | – | – | +1.3 ± 3.5 |
+
+### Figure 6.3. Gap per age band of selected groups, Harvard, out of fold
+
+Mean gap after quad-ref (Eq. (6.6)) in years per age band of the group, with its 95 % interval
+(±1.96 SE, Eq. (2.4)), for the P4 (LaBraM) and the REVE fold models and their mean (P4 + REVE).
+Points sit at the band's mean real age, shifted apart by 0.8 years. Grey dashed line and band: the
+healthy reference group (P4 + REVE). Cells with fewer than 30 recordings or 10 people are left
+out. Panels: (a) abnormal report; (b)–(h) the pathology groups in decreasing order of mean age:
+dementia, stroke, movement disorders, sleep disorders, CNS tumours, depression and multiple
+sclerosis. Recordings in brackets.
+
+![Figure 6.3](figures/fm_encoders/pathology_bands_harvard.png)
+
+### Figure 6.4. Gap per age band of selected groups, Temple, out of fold
+
+As Figure 6.3, for Temple (its own quad-ref curve): (a) abnormal report; (b)–(f) stroke, epilepsy,
+substance use, traumatic brain injury and bipolar disorder (decreasing mean age). Temple's
+pathology groups are smaller (189–679 people), so the intervals are wider.
+
+![Figure 6.4](figures/fm_encoders/pathology_bands_temple.png)
+
+**What Tables 6.3, 6.4 and Figures 6.3, 6.4 show** (P4 + REVE unless named; ± = half-width of the
+95 % interval).
+
+1. **The zero.** The fit set lies within 0.7 years of 0 in every band, as it should. On Harvard it
+   is 84 % recordings without a report, and the healthy reference group lies 0.7 years below it at
+   all ages (−2.0 at 40–49). So a gap measured against healthy people would be about 0.7 years
+   larger than the values here. On Temple the fit set is mostly the healthy reference group
+   (−0.3). Temple's recordings without a report lie 1.2 years above its zero (+4.9 at 18–29): on
+   Temple, no report does not mean healthy.
+2. **Stroke looks older at every age, the more so the younger the patient.**
+   * Harvard: +5.1 ± 1.7 years at 18–29, +3.0 ± 1.4 at 30–39, +2.4 ± 0.8 at 40–49,
+     +1.3 ± 0.5 at 50–59, +0.9 ± 0.4 at 60–69 and +0.3 ± 0.3 at 70+. Every interval lies above 0
+     (Figure 6.3(c)).
+   * Temple: the same shape, with wider intervals: +9.0 ± 4.5 at 18–29 (32 recordings, 18
+     people), +4.4 ± 4.3 at 30–39, +3.1 ± 2.6 at 40–49, +3.1 ± 1.7 at 60–69; at 50–59 and 70+ the
+     interval includes 0 (Figure 6.4(b)).
+3. **Traumatic brain injury** (Temple only): +3.0 ± 1.7 years at all ages, +8.6 ± 3.2 at 18–29
+   and +3.8 ± 2.1 at 60–69. At 40–49 it lies below 0 (−2.2 ± 1.9; 41 recordings, 27 people), and
+   the other bands include 0. Every band holds only 41–99 recordings from 27–43 people (Figure
+   6.4(e)).
+4. **Substance use** (Temple only) lies above 0 in all six bands (+1.5 to +4.9 years; +2.9 ± 0.8
+   at all ages; Figure 6.4(d)).
+5. **Dementia** (Harvard) lies above 0 from 50 years on: +1.6 ± 0.9 at 50–59, +0.6 ± 0.5 at 60–69,
+   +0.4 ± 0.3 at 70+ (Figure 6.3(b)). The younger bands are too small for a clear answer.
+6. **Young patients look older whatever the diagnosis.** At 18–29 almost every Harvard group lies
+   above 0: abnormal reports +2.1, movement disorders +3.0, CNS tumours +2.2, electrographic
+   seizures +2.0, depression and sleep disorders +1.5 years. From 30 years on most of them return
+   to within about 1 year of 0, while stroke stays above 0 in every band. CNS tumours fall below 0 at 70+
+   (−1.6 ± 0.5).
+7. **Epilepsy and clinical seizures do not look older.** On Harvard they lie at or below 0 from
+   30 years on (−0.1 to −0.8; +0.7 at 18–29).
+8. **The models agree.** At all ages P4 (LaBraM) and REVE differ by at most 0.3 years on every
+   Harvard group. On Temple the difference reaches 0.9 years for bipolar disorder and 1.8 for
+   dementia (82 recordings).
+9. **Against Section 6's test-split results** (Table 6.2): stroke, dementia, multiple sclerosis
+   and movement disorders look oldest on Harvard in both, and epilepsy and clinical seizures not
+   older. Electrographic seizures, +1.8 to +1.9 years in Table 6.2, are near 0 here (+0.1). The
+   gaps here are smaller (stroke +1.0 against +2.5), partly because this zero lies 0.7 years
+   above the healthy reference (point 1). Per age band, the gap of stroke shrinks from the
+   youngest to the oldest patients, which a single adjusted gap (Eq. (6.2)) averages away.
 
 ## 7. Conclusions and next steps
 
@@ -1447,19 +1945,27 @@ recordings are not drawn.
      does not remove it. It lowers the corrected MAE on LEMON, Dortmund, TDBRAIN and SRM by
      0.1–0.5 years and leaves the test split unchanged. It is best fitted on the source that matches the
      corrected recordings (Section 4, Tables 4.7, 4.8).
+   * Per age band the choice matters below 40 and above 60 years (Tables 4.15–4.24). Fitted on
+     Harvard (quad-norm-H) it is the best of the four corrections on the test split and for
+     REVEens on the healthy cohorts; for P4ens's young healthy adults no hospital-fitted curve
+     beats the uncorrected prediction.
 5. **The clinical findings do not depend on the encoder.**
    * The three ensembles give the same brain-age gaps per group: dementia, stroke, multiple
      sclerosis and abnormal EEG about +2 to +3 years against healthy people of the same age and
      sex (Table 6.2).
    * REVEens's gaps are slightly smaller in years for some groups, but less noisy (Figure 6.1(b)).
+   * Per age band, out of fold (Tables 6.3, 6.4): stroke looks older at every age, most in young
+     patients (+5.1 years at 18–29 on Harvard), and so do traumatic brain injury and substance use
+     on Temple; the P4 and REVE fold models agree within 0.3 years on every Harvard group.
 6. **CBraMod is not pursued.** It was worse than LaBraM on every set (Table 3.4).
 
 **Next steps** (not started):
 
 * A sixth LaBraM model with another seed, as a control for ensemble size (ten models against
   five).
-* The pathology analysis on out-of-fold predictions of all training-cohort recordings, for more
-  power than the 7,338 Harvard test recordings.
+* The adjusted gaps of Eq. (6.1) on the out-of-fold predictions of all training-cohort recordings
+  (Tables 6.3, 6.4 give the unadjusted gap per age band), for more power than the 7,338 Harvard
+  test recordings.
 * The age-bias correction: adopt Gemein et al.'s variant fitted per source (Harvard out-of-fold
   normal reports for Harvard and the external cohorts) as the report's correction, then repeat
   Tables 4.2, 4.3 and Section 5. For cohorts with enough controls, fit it on those controls.

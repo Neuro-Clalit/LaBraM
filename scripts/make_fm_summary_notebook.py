@@ -26,8 +26,9 @@ TABLES = os.path.join(REPO, "docs", "data", "fm_encoders", "tables")
 cells = []
 
 
-def md(s):
-    cells.append(nbf.v4.new_markdown_cell(s.strip("\n")))
+def md(s, tags=()):
+    # tags=("pdf-newpage",): the PDF starts a new page at this cell (scripts/nbconvert_templates/pdf_report)
+    cells.append(nbf.v4.new_markdown_cell(s.strip("\n"), metadata={"tags": list(tags)} if tags else {}))
 
 
 def code(s, tags=()):
@@ -121,6 +122,20 @@ from `labram/eval/fm_compare.py`.
   out of fold costs 0.17 years on the test split here, because half of the out-of-fold normal
   reports are Temple's, whose bias is steeper; fitted on Harvard's alone it does not
   (Tables 4.7, 4.8). REVEens stays ahead of P4ens after it (Table 4.6).
+* **Corrections per age band and cohort** (Tables 4.15–4.24, Figures 4.7, 4.8). The corrections
+  differ only below 40 and above 60 years. Fitted on Harvard's out-of-fold normal reports
+  (quad-norm-H), Gemein et al.'s variant gives the lowest MAE on the test split and every Harvard
+  report group (P4ens: Harvard 5.36 against 5.53 after Eq. (2.5)). On the healthy external cohorts every
+  correction lowers the MAE over 60 years; under 40 it lowers REVEens's MAE but raises
+  P4ens's, whose young healthy adults are predicted only 1–2 years too old (Eq. (2.5): +1.1 to
+  +1.9 years at 18–29). CHBP is the one set where Eq. (2.5) is best.
+* **Gap per pathology and age band** (out of fold, Tables 6.3, 6.4, Figures 6.3, 6.4), after a
+  quadratic correction fitted on recordings without a coded pathology (healthy reference, no
+  report, headache / migraine; Eqs. (6.4), (6.5)). Stroke looks older at every age on Harvard,
+  the more so the younger the patient (+5.1 years at 18–29, +0.3 at 70+). Traumatic brain injury
+  (+8.6 at 18–29) and substance use (+1.5 to +4.9 in every band) look older on Temple, the only
+  source that codes them. Dementia is above 0 from 50 on. Epilepsy and clinical seizures do not
+  look older.
 * **Brain age per pathology.** All three see the same groups as older than healthy people of the
   same age and sex: dementia about +2.9, stroke +2.5 to +2.6, abnormal EEG reports +1.9 to +2.0
   years (Table 6.2, Figure 6.1). In units of the reference group's spread, REVEens's gaps are
@@ -160,16 +175,19 @@ plt.rcParams.update({"figure.dpi": 110, "font.size": 10.5, "axes.titlesize": 12,
 pd.set_option("display.width", 220)
 
 
-def table(df, number, digits=2, best=(), best_rows=(), star=()):
+def table(df, number, digits=2, best=(), best_rows=(), star=(), mark=None):
     # Show a numbered table (its title is the Markdown heading above) and keep a Markdown copy.
     # Column names use the short names of the ensembles (P4ens, REVEens, Both); Δ cells do not wrap.
     # best: column groups whose MAEs are compared within each row, best_rows: row groups compared
     # within each column; the lowest MAE and every MAE at most fc.BEST_WITHIN years above it are bold.
-    # star: (a, b) column pairs; the lower MAE of the two gets a *.
+    # star: (a, b) column pairs; the lower MAE of the two gets a *. mark: a boolean frame of further
+    # cells to show in bold (Tables 6.3, 6.4: gaps whose 95 % interval lies above 0).
     short = lambda c: str(c).replace(fc.BOTH, "Both").replace(fc.P4ENS, "P4ens")  # noqa: E731
     df = df.rename(columns=short)
     bold, starred = fc.best_marks(df, [[short(c) for c in g] for g in best], best_rows,
                                   [(short(a), short(b)) for a, b in star], digits)
+    if mark is not None:
+        bold = bold | mark.rename(columns=short).reindex(index=bold.index, columns=bold.columns, fill_value=False)
     fmt = lambda v: f"{v:.{digits}f}"  # noqa: E731
     shown = df.copy()
     for c in {short(c) for pair in star for c in pair}:
@@ -437,6 +455,7 @@ recordings it is fitted on:
   this report).
 * **quad-norm**: Eq. (2.7), a quadratic fitted on the out-of-fold recordings with a normal report
   (Gemein et al.).
+* **quad-norm-H**: quad-norm fitted on Harvard's out-of-fold normal reports only (Eq. (4.4)).
 
 Tables 4.7 and 4.8 cross the three choices and add the fit set after a comma: "test" (the test
 split, cross-fitted by person) or "OOF" (out of fold, Eq. (2.6)); for example "lin-norm, OOF" is a
@@ -586,14 +605,15 @@ md(r"""
 ### Table 3.3. Each REVE model against LaBraM on the same fold
 
 One row per fold: Δ (Eq. (2.2)) of REVE fold $k$ against LaBraM (P4_L1) fold $k$ on the Harvard
-test recordings and the external cohorts, in years, with its 95 % interval (people resampled); the
-same pair on its own validation fold is in Table 3.2. Decision rule: Section 2; "fails (LEMON)" =
-worse on LEMON.
+and the Temple test recordings and the external cohorts, in years, with its 95 % interval (people
+resampled); the same pair on its own validation fold is in Table 3.2. Decision rule: Section 2
+(Harvard test, LEMON, Dortmund; Temple's 274 test recordings are not part of it); "fails (LEMON)"
+= worse on LEMON.
 """)
 code(r"""
 TS = fc.cv_single(test_all, ext).drop(columns=["Validation"])
 shown33 = TS.copy()
-for c in ("Test, Harvard", "LEMON", "Dortmund", "TDBRAIN"):
+for c in ("Test, Harvard", "Test, Temple", "LEMON", "Dortmund", "TDBRAIN"):
     shown33[c] = [fc.fmt_delta(*v) for v in TS[c]]
 shown33.index = [f"fold {k}" for k in TS.index]
 shown33.index.name = ""
@@ -620,6 +640,8 @@ md(r"""
     −0.26 years) and on its own validation fold (−0.10 to −0.22).
   * Three are worse on LEMON (folds 1, 3, 4: +0.46 to +0.52, intervals excluding 0), and fold 3
     also on Dortmund (+0.28 [+0.03, +0.53]).
+  * On Temple's 274 test recordings every REVE model is level with or worse than the LaBraM model
+    of its fold (+0.15 to +0.50 years); only fold 2's interval excludes 0 (+0.50 [+0.01, +1.05]).
   * The decision rule holds on folds 0 and 2 only, so a single REVE model would not replace
     LaBraM; the ensemble does (Table 3.1).
 * **Resampling unit.** With recordings resampled instead of people (as in
@@ -700,11 +722,13 @@ $$ p_{>5} = \frac{100}{n} \sum_r \mathbf{1}\big[\, \big\lvert \lvert g^A_r \rver
 $A$ = LaBraM, $B$ = REVE, as ensembles (P4ens (LaBraM) against REVEens) and as the single fold-0
 models (P4 (LaBraM) against REVE fold 0): correlation of the gaps and of the absolute errors
 (Eq. (3.1)), the share of recordings with the smaller error for REVE (Eq. (3.2), %) and the share
-with errors more than 5 years apart (Eq. (3.3), %).
+with errors more than 5 years apart (Eq. (3.3), %). Rows: the test split, its Harvard and Temple
+recordings, and the five external cohorts pooled.
 """)
 code(r"""
 rows = []
-for name, x in (("Test split", test_all), ("External cohorts", ext)):
+for name, x in (("Test, all", test_all), ("Test, Harvard", test_all[test_all["family"] == "harvard"]),
+                ("Test, Temple", test_all[test_all["family"] == "temple"]), ("External cohorts", ext)):
     for kind, a, b in (("ensembles", fc.P4ENS, fc.REVEENS), ("single fold-0 models", fc.P4, fc.RV)):
         ga, gb = x[a] - x["age"], x[b] - x["age"]
         rows.append({"Recordings": name, "Models": kind, "n": f"{len(x):,}",
@@ -775,6 +799,8 @@ md(r"""
     absolute errors at 0.82.
   * REVEens has the smaller error on 54 % of the recordings. The two errors differ by more than
     5 years on 11 %.
+  * Harvard's and Temple's test recordings agree alike (0.90 and 0.82 for both). On Temple REVEens
+    has the smaller error on 48 % (Harvard 55 %).
   * The single fold-0 models agree less (0.86 and 0.76), and the ensembles agree less on the
     external cohorts (0.80 and 0.65).
 * **Why averaging helps.** Averaging the encoders cancels the part of the error they do not
@@ -805,7 +831,8 @@ MAE in years (Eq. (2.1)) of the three ensembles per age band of the adult test r
 the external cohorts together (External, all ages = the five cohorts pooled; for the test split
 that row is Table 3.1's Test, all); Δ against P4ens (LaBraM) (Eq. (2.2)) with its 95 % interval;
 n = recordings, People = the people they come from. The same per source and report status
-(Tables 4.9–4.13) and per external cohort (Table 4.14) is at the end of this section.
+(Tables 4.9–4.13) and per external cohort (Table 4.14), and per age band after each correction
+(Tables 4.15–4.24), is at the end of this section.
 """)
 code(r"""
 parts = []
@@ -953,7 +980,8 @@ $$ \sigma_c = \sqrt{\frac{1}{n} \sum_{r \in c} e_r^2} \tag{4.3} $$
 
 (years), measures how well a model orders people of the same age within the set, whatever line is
 subtracted.
-
+""")
+md(r"""
 ### Figure 4.3. Gap per age band as predicted, and the line the correction subtracts
 
 Mean gap (Eq. (2.3)) per age band of Table 4.1, plotted at the band's mean age, with its 95 %
@@ -963,7 +991,7 @@ with fewer than 30 recordings or 10 people are left out. (a) All adult test reco
 set); (b), (c) the Harvard test recordings of the healthy reference group (normal report, health
 record without any pathology group, Section 6) and those with an abnormal report; (d)–(h) the
 external cohorts. Recordings in brackets.
-""")
+""", tags=("pdf-newpage",))
 code(r"""
 FIT_LINE = FIT[fc.P4ENS]
 HARV = lambda t: t[t["family"] == "harvard"]
@@ -974,7 +1002,7 @@ SETS43 += [(fc.NAME[c], (lambda c: lambda t, e: e[e["cohort"] == c])(c)) for c i
 
 
 def band_panels(t, e, after, name):
-    fig, axes = plt.subplots(4, 2, figsize=(10.5, 12.0), sharex=True, sharey=True)
+    fig, axes = plt.subplots(4, 2, figsize=(10.5, 10.2), sharex=True, sharey=True)
     axes = list(axes.flat)
     ages = np.linspace(18, 90, 50)
     for ax, (title, pick) in zip(axes, SETS43):
@@ -1228,9 +1256,10 @@ separate lin-all (Eq. (2.5)) from quad-norm (Eq. (2.7)). Row names (Section 2): 
 quad = quadratic), recordings (all, or norm = normal reports only), then the fit set (test = the
 test split, cross-fitted by person; OOF = out of fold, Eq. (2.6)). "lin-all, test" is the current
 correction, "quad-norm, OOF" Gemein et al.'s variant; the last row fits it on the Harvard
-out-of-fold normal reports only (12,944 recordings). Columns: the test split; Harvard (H) and
-Temple (T) test recordings with a normal or an abnormal report; the five external cohorts. Bold
-compares the rows within each column (the best correction for that set).
+out-of-fold normal reports only (12,944 recordings; quad-norm-H in Section 4's age-band tables).
+Columns: the test split; its Harvard and its Temple recordings, all of them and those with a
+normal (H normal, T normal) or an abnormal report; the five external cohorts. Bold compares the
+rows within each column (the best correction for that set).
 """)
 code(r"""
 VARIANTS = [("as predicted", test_all, ext)]
@@ -1246,15 +1275,16 @@ for where in ("test", "OOF"):
             name = f"{'lin' if deg == 1 else 'quad'}-{recs}, {where}"
             VARIANTS.append((name + {"lin-all, test": " (current)", "quad-norm, OOF": " (Gemein)"}.get(name, ""), t, e))
 H_OOF = oof[oof["family"] == "harvard"]
-VARIANTS.append(("quad-norm, OOF Harvard only", fc.gemein(test_all, M, H_OOF), fc.gemein(ext, M, H_OOF)))
+VARIANTS.append(("quad-norm-H, OOF Harvard only", fc.gemein(test_all, M, H_OOF), fc.gemein(ext, M, H_OOF)))
 
 
 def pick(t, fam, lab):
     return t[(t["family"] == fam) & (t["label"] == lab)]
 
 
-COLS = [("Test", lambda t, e: t), ("H normal", lambda t, e: pick(t, "harvard", "normal")),
-        ("H abnormal", lambda t, e: pick(t, "harvard", "abnormal")), ("T normal", lambda t, e: pick(t, "temple", "normal")),
+COLS = [("Test", lambda t, e: t), ("Harvard", lambda t, e: t[t["family"] == "harvard"]),
+        ("H normal", lambda t, e: pick(t, "harvard", "normal")), ("H abnormal", lambda t, e: pick(t, "harvard", "abnormal")),
+        ("Temple", lambda t, e: t[t["family"] == "temple"]), ("T normal", lambda t, e: pick(t, "temple", "normal")),
         ("T abnormal", lambda t, e: pick(t, "temple", "abnormal"))]
 COLS += [(fc.NAME[c], (lambda c: lambda t, e: e[e["cohort"] == c])(c)) for c in fc.EXTERNAL]
 
@@ -1339,7 +1369,7 @@ md(r"""
    * **Fitting out of fold** instead of on the test split costs 0.17 years on the test split with
      the same two choices (quad-norm, OOF 5.53 against quad-norm, test 5.36) and 0.02 to 0.12 years on
      LEMON, Dortmund, TDBRAIN and SRM. The cause is the mix of sources, not the held-out fit: fitted
-     on Harvard's out-of-fold normal reports only (quad-norm, OOF Harvard only), it reaches 5.36 on the test
+     on Harvard's out-of-fold normal reports only (quad-norm-H, OOF Harvard only), it reaches 5.36 on the test
      split and 4.44, 5.08, 5.43 and 5.31 on those four cohorts.
 6. **What follows.**
    * To measure patients against healthy people, Gemein et al.'s choices (normal reports, a
@@ -1429,11 +1459,11 @@ table(fc.shown(T413, DELTAS), "4.13", best=[M])
 md(r"""
 ### Table 4.14. MAE per age band, external cohorts
 
-As Table 4.9, for each external cohort, and for TDBRAIN also its healthy group and all others.
-LEMON has only young and old adults, SRM and CHBP mostly people under 40 (Table 1.4).
+As Table 4.9, per external cohort (TDBRAIN also healthy / all others), after the adult Harvard and
+Temple test recordings for comparison (Tables 4.9, 4.13). Ages covered: Table 1.4.
 """)
 code(r"""
-blocks = []
+blocks = [("Harvard test", test[test["family"] == "harvard"]), ("Temple test", test[test["family"] == "temple"])]
 for c in fc.EXTERNAL:
     x = ext[ext["cohort"] == c]
     blocks.append((fc.NAME[c], x))
@@ -1466,39 +1496,317 @@ md(r"""
     (−1.86).
 """)
 
+md(r"""
+### Age bands by cohort and age-bias correction
+
+Tables 4.9–4.14 compare the models per age band as predicted. Tables 4.15–4.24 and Figures 4.7,
+4.8 compare the corrections instead: the MAE and the mean gap of each ensemble per age band of
+each set after four corrections (short names of Section 2):
+
+* **none**: the predictions as they are.
+* **lin-all**: Eq. (2.5), the line fitted on all test-split recordings (cross-fitted by person; for
+  the external cohorts fitted on the adult test split).
+* **quad-norm**: Eq. (2.7), the quadratic fitted on the out-of-fold normal reports of both sources
+  (Gemein et al.).
+* **quad-norm-H**: Eq. (2.7) with the fit set of Eq. (2.6) restricted to Harvard (Eq. (4.4)), the
+  last row of Tables 4.7 and 4.8.
+
+$$ F_{\mathrm{H}} = \{\, j \in F : \text{recording } j \text{ comes from Harvard} \,\} \tag{4.4} $$
+
+where $F$ is the fit set of Eq. (2.6) (25,058 out-of-fold normal reports) and $F_{\mathrm{H}}$ its
+12,944 Harvard recordings. No correction is fitted on an external cohort itself.
+
+### Table 4.15. MAE per age band and correction, Harvard test split, all recordings
+
+MAE in years (Eq. (2.1)) per age band (rows) of each ensemble (P4ens = P4ens (LaBraM), REVEens,
+Both = P4ens + REVEens; column groups) after each correction (none, lin-all, quad-norm, quad-norm-H
+within each group).
+n = recordings; bands with fewer than 30 recordings or 10 people are left out. Bold compares the
+four corrections of one ensemble within a row: the lowest MAE and every MAE at most 0.15 years
+above it. The tables carry no intervals; the bullets after Figure 4.8 quote paired intervals
+(people resampled) for the differences they name.
+""")
+code(r"""
+METHODS = {"none": (test_all, ext), "lin-all": (test_c, ext_c), "quad-norm": (test_g, ext_g),
+           "quad-norm-H": (fc.gemein(test_all, M, H_OOF), fc.gemein(ext, M, H_OOF))}   # Eq. (4.4)
+ENS = {fc.P4ENS: "P4ens", fc.REVEENS: "REVEens", fc.BOTH: "Both"}
+MCOLS = [[f"{ENS[m]} {k}" for k in METHODS] for m in M]
+
+
+def subset(t, family=None, label=None):
+    # adult test recordings of one source and report status
+    t = t[t["age"] >= 18]
+    if family:
+        t = t[t["family"] == family]
+    return t if label is None else t[t["label"] == label]
+
+
+def cohort(c, healthy=None):
+    # one external cohort; healthy=True / False: its healthy group / all others
+    def pick(t, e):
+        x = e[e["cohort"] == c]
+        return x if healthy is None else x[(x["label"] == "normal") == healthy]
+    return pick
+
+
+def method_table(blocks):
+    # MAE (Eq. (2.1)) per age band of each ensemble after each correction of METHODS. blocks: (name,
+    # pick) with pick(t, e) the set's recordings in the corrected test split t and external cohorts e;
+    # an empty name gives the bands alone as row names; bands below the small-cell limits are left out
+    rows = {}
+    for name, pick in blocks:
+        for k, (t, e) in METHODS.items():
+            for band, s in fc.band_sets(pick(t, e)):
+                if len(s) < fc.MIN_N or s["subject"].nunique() < fc.MIN_SUBJECTS:
+                    continue
+                r = rows.setdefault(f"{name}, {band}" if name else band, {"n": len(s)})
+                for m in M:
+                    r[f"{ENS[m]} {k}"] = (s[m] - s["age"]).abs().mean()
+    out = pd.DataFrame.from_dict(rows, orient="index")[["n"] + sum(MCOLS, [])]   # columns grouped by ensemble
+    out["n"] = [f"{int(v):,}" for v in out["n"]]
+    out.index.name = ""
+    return out
+
+
+REFS = [("Harvard test", lambda t, e: subset(t, "harvard")), ("Temple test", lambda t, e: subset(t, "temple"))]
+
+
+def show_methods(blocks, number, refs=False):
+    # refs: append the Harvard and Temple test recordings in the age bands the blocks have
+    out = method_table(blocks)
+    if refs:
+        bands = {i.split(", ")[-1] for i in out.index}
+        r = method_table(REFS)
+        out = pd.concat([out, r[[i.split(", ")[-1] in bands for i in r.index]]])
+    table(out, number, best=MCOLS)
+
+
+show_methods([("", lambda t, e: subset(t, "harvard"))], "4.15")
+""", tags=("md-table:4.15",))
+md(r"""
+### Table 4.16. MAE per age band and correction, Harvard test split, normal report
+
+As Table 4.15, for the Harvard test recordings with a normal report.
+""")
+code(r"""
+show_methods([("", lambda t, e: subset(t, "harvard", "normal"))], "4.16")
+""", tags=("md-table:4.16",))
+md(r"""
+### Table 4.17. MAE per age band and correction, Harvard test split, abnormal report
+
+As Table 4.15, for the Harvard test recordings with an abnormal report. For patients the gap is
+not expected to be 0 (Section 6), so a lower MAE is not by itself the better correction here.
+""")
+code(r"""
+show_methods([("", lambda t, e: subset(t, "harvard", "abnormal"))], "4.17")
+""", tags=("md-table:4.17",))
+md(r"""
+### Table 4.18. MAE per age band and correction, Harvard test split, no report
+
+As Table 4.15, for the Harvard test recordings with no EEG report.
+""")
+code(r"""
+show_methods([("", lambda t, e: subset(t, "harvard", "unlabelled"))], "4.18")
+""", tags=("md-table:4.18",))
+md(r"""
+### Table 4.19. MAE per age band and correction, Temple test split by report status
+
+As Table 4.15, for the adult Temple test recordings: all of them, then each report group. Most
+report-group bands, and the recordings with no report, have fewer than 30 recordings and are left
+out.
+""")
+code(r"""
+show_methods([("All", lambda t, e: subset(t, "temple"))]
+             + [(STATUS_TITLE[l], (lambda l: lambda t, e: subset(t, "temple", l))(l)) for l in STATUS_TITLE], "4.19")
+""", tags=("md-table:4.19",))
+md(r"""
+### Table 4.20. MAE per age band and correction, LEMON
+
+As Table 4.15, for LEMON (young and old adults only). Below it, for comparison, the adult Harvard
+and Temple test recordings in the same age bands (as in Tables 4.15 and 4.19).
+""")
+code(r"""
+show_methods([("LEMON", cohort("lemon"))], "4.20", refs=True)
+""", tags=("md-table:4.20",))
+md(r"""
+### Table 4.21. MAE per age band and correction, Dortmund
+
+As Table 4.20, for the Dortmund Vital Study.
+""")
+code(r"""
+show_methods([("Dortmund", cohort("dortmund"))], "4.21", refs=True)
+""", tags=("md-table:4.21",))
+md(r"""
+### Table 4.22. MAE per age band and correction, TDBRAIN by group
+
+As Table 4.20, for the TDBRAIN adults: all of them, the healthy group and all others.
+""")
+code(r"""
+show_methods([("TDBRAIN", cohort("tdbrain")), ("TDBRAIN, healthy", cohort("tdbrain", True)),
+              ("TDBRAIN, all others", cohort("tdbrain", False))], "4.22", refs=True)
+""", tags=("md-table:4.22",))
+md(r"""
+### Table 4.23. MAE per age band and correction, SRM
+
+As Table 4.20, for SRM (only the bands under 40 pass the small-cell limits).
+""")
+code(r"""
+show_methods([("SRM", cohort("srm"))], "4.23", refs=True)
+""", tags=("md-table:4.23",))
+md(r"""
+### Table 4.24. MAE per age band and correction, CHBP
+
+As Table 4.20, for CHBP.
+""")
+code(r"""
+show_methods([("CHBP", cohort("chbp"))], "4.24", refs=True)
+""", tags=("md-table:4.24",))
+md(r"""
+### Figure 4.7. Gap per age band and correction, P4ens (LaBraM)
+
+Mean gap in years (Eq. (2.3)) of P4ens (LaBraM) per age band after each correction, with its 95 %
+interval (±1.96 SE, Eq. (2.4)); after a correction it is the left-over bias of that band (as in
+Eq. (4.2)). Points at the band's mean age, shifted apart by 0.7 years. Bands with fewer than 30
+recordings or 10 people are left out. (a), (b) Harvard test recordings with a normal / abnormal
+report; (c) Temple test recordings; (d)–(h) the external cohorts. Recordings in brackets. For
+healthy people a good correction puts every band at 0; patients keep a positive clinical gap.
+""")
+code(r"""
+METHOD_STYLE = {"none": ("#4d4d4d", "o", (0, (4, 2))), "lin-all": ("#6a4ce2", "s", "-"),
+                "quad-norm": ("#ee7fac", "^", "-"), "quad-norm-H": ("#008a17", "D", "-")}
+FIG_SETS = [("Harvard test, normal report", lambda t, e: subset(t, "harvard", "normal")),
+            ("Harvard test, abnormal report", lambda t, e: subset(t, "harvard", "abnormal")),
+            ("Temple test", lambda t, e: subset(t, "temple"))]
+FIG_SETS += [(fc.NAME[c], cohort(c)) for c in fc.EXTERNAL]
+
+
+def method_panels(model, name):
+    fig, axes = plt.subplots(4, 2, figsize=(10.5, 10.2), sharex=True, sharey=True)
+    axes = list(axes.flat)
+    for ax, (title, pick) in zip(axes, FIG_SETS):
+        ax.axhline(0, color=fc.MUTED, lw=1, zorder=1)
+        for k, (meth, (t, e)) in enumerate(METHODS.items()):
+            x = pick(t, e)
+            b = fc.band_means(x, [model])
+            color, marker, ls = METHOD_STYLE[meth]
+            ax.errorbar(b["age"] + (k - 1.5) * 0.7, b["gap"], yerr=1.96 * b["se"], color=color, marker=marker,
+                        ms=5, lw=1.8, ls=ls, capsize=2.5, zorder=3, label=meth)
+        ax.set_title(f"{title} ({len(x):,})")
+        ax.set_xlim(15, 92)
+        ax.set_ylim(-11, 11)
+        fc.style(ax)
+    for ax in axes[-2:]:
+        ax.set_xlabel("real age (years)")
+    for ax in axes[::2]:
+        ax.set_ylabel("mean gap (years)")
+    handles, labels = axes[0].get_legend_handles_labels()
+    fig.legend(handles, labels, loc="lower center", ncol=4, fontsize=9.5, frameon=False)
+    finish(fig, axes, name, rect=(0, 0.035, 1, 1))
+
+
+method_panels(fc.P4ENS, "method_bands_p4ens.png")
+""", tags=("md-figure:method_bands_p4ens.png",))
+md(r"""
+### Figure 4.8. Gap per age band and correction, REVEens
+
+As Figure 4.7, for REVEens.
+""")
+code(r"""
+method_panels(fc.REVEENS, "method_bands_reveens.png")
+""", tags=("md-figure:method_bands_reveens.png",))
+md(r"""
+**What Tables 4.15–4.24 and Figures 4.7, 4.8 show.** Differences are paired (same recordings, two
+corrections), with 95 % intervals from resampling people.
+
+1. **The corrections differ below 40 and above 60.** From 40 to 59 years the four stay within 0.3
+   years of each other on every set, except Harvard's abnormal reports at 40–49 (Table 4.17), where
+   each correction lowers the MAE by 0.5–0.7 years: it subtracts part of the patients' gap.
+2. **Hospital test split** (Tables 4.15–4.19):
+   * quad-norm-H has the lowest all-ages MAE for every ensemble on every Harvard report group and
+     on Temple (Harvard: P4ens 5.36 against 5.53 after lin-all, Δ −0.17 [−0.20, −0.13]; Harvard
+     normal reports −0.30 [−0.37, −0.23]; Temple −0.27 [−0.42, −0.13]). On Harvard's abnormal
+     reports it is level with lin-all, on Temple's with quad-norm (within 0.04 years).
+   * At 18–29 lin-all raises the MAE above the uncorrected one (P4ens, Harvard +0.39
+     [+0.14, +0.65], normal reports +0.52 [+0.08, +0.96]); quad-norm-H lowers it (−0.53
+     [−0.68, −0.35]).
+   * At 60–69 every correction raises the MAE of Harvard as a whole (P4ens +0.16 to +0.42 years;
+     gap −0.6 as predicted, +1.4 to +2.4 after), through the abnormal reports and the recordings
+     without a report (Tables 4.17, 4.18); for normal reports it falls slightly (Table 4.16). At
+     70+ all three lower Harvard's MAE, by 1.6–2.0 years; lin-all and quad-norm-H are level there,
+     and quad-norm is 0.37 [+0.32, +0.44] years higher (gap +2.0). On Temple at 70+ quad-norm and quad-norm-H are level and both beat
+     lin-all (P4ens −0.69 [−1.29, −0.10] for quad-norm-H).
+   * Patients keep their clinical gap: after quad-norm-H the abnormal reports' mean gap is +2.1
+     years for P4ens (+0.9 after lin-all), at the same MAE (Figure 4.7(b)).
+3. **Healthy external cohorts** (Tables 4.20–4.23):
+   * Every correction lowers the MAE of people over 60 (quad-norm-H against none: LEMON 60–69
+     −1.18, Dortmund 70+ −2.33, TDBRAIN 70+ −1.88 years for P4ens; −1.61, −2.91, −2.99 for
+     REVEens). quad-norm and quad-norm-H are within 0.35 years of each other there, and lin-all is
+     level with them or higher (up to +0.96 years, TDBRAIN 70+ for REVEens).
+   * Under 40 they part by model. P4ens predicts young healthy adults only 1.3–1.6 years too old
+     (18–29), so every hospital curve over-corrects them. None is the lowest at 18–29 on LEMON,
+     Dortmund, TDBRAIN and SRM, and on TDBRAIN its lead over quad-norm-H has an interval
+     excluding 0 (+0.49 [+0.17, +0.81]). lin-all costs most: +1.09 (LEMON), +1.37 (Dortmund),
+     +1.87 (TDBRAIN), +1.63 (SRM) years at 18–29, and on TDBRAIN's healthy group +1.66 at 30–39
+     (Table 4.22). After it their gap is −3.3 to −3.8 years (Figure 4.7(d)–(g)).
+   * REVEens predicts the same young adults 2.5–4.5 years too old, so quad-norm-H helps it: it has
+     REVEens's lowest MAE at 18–29 on every healthy cohort (SRM −1.34 [−2.09, −0.49] against
+     none).
+   * Over all ages quad-norm-H is REVEens's best correction on LEMON, Dortmund, TDBRAIN and SRM
+     (−0.28 to −0.81 against none, every interval excluding 0). For P4ens it is level with none on
+     LEMON, Dortmund and TDBRAIN and worse on SRM (+0.47 [+0.10, +0.84]).
+   * No curve fitted on hospital recordings removes the healthy volunteers' offset: after
+     quad-norm-H P4ens's gap is still −1.4 to −1.7 years at 18–29 and −1.5 (Dortmund) to −4.2
+     (SRM) at 30–39.
+4. **CHBP** (Table 4.24) is the one set where lin-all is best (P4ens 7.21, REVEens 6.53; quad-norm-H
+   +0.41 [+0.26, +0.58] above it for REVEens). Its young adults are predicted 7.7 (P4ens) and 9.2
+   (REVEens) years too old as predicted, and the steepest curve removes most of that. The offset
+   comes from the recording device (`docs/chbp_domain_shift.md`), which no age curve addresses.
+5. **What follows.** For the hospital test split and for REVEens, quad-norm-H is the best of the
+   four corrections in nearly every band. For P4ens on healthy cohorts no hospital-fitted curve
+   is uniformly better than none: it gains over 60 and loses under 40. A correction for a new
+   cohort should be fitted on that cohort's own healthy people where it has enough of them
+   (remedy (b)).
+""")
+
 # ---------------------------------------------------------------------------------------------- 5
 md(r"""
 ## 5. Predicted against real age
 
 How the predictions spread around the real age, as predicted and after the age-bias correction
-(Eq. (2.5)): on the test split (Figures 5.1, 5.2), by EEG-report status on Harvard and by
+(lin-all, Eq. (2.5)): on the test split (Figures 5.1, 5.2), by EEG-report status on Harvard and by
 healthy group on TDBRAIN (Figures 5.3–5.5), and as single recordings of the open cohorts
-(Figures 5.6, 5.7). The data use agreements of Harvard, Temple and TDBRAIN do not allow single
+(Figures 5.6, 5.7). Figures 5.1–5.3 also show Gemein et al.'s variant (quad-norm, Eq. (2.7)), and
+Figure 5.2 quad-norm-H (Eq. (4.4)). The data use agreements of Harvard, Temple and TDBRAIN do not allow single
 recordings to be shown, so Figure 5.1 shows how many recordings fall in each small area of the plot
 and Figures 5.3, 5.4 the mean gap of each group in age bins; areas with fewer than 10 recordings and
 bins with fewer than 30 recordings or 10 people are left out.
-
-### Figure 5.1. Predicted against real age on the test split, before and after the correction
-
-Adult test recordings (7,610). Left column as predicted, right column after the age-bias correction
-(Eq. (2.5)): (a), (b) P4ens (LaBraM); (c), (d) REVEens; (e), (f) P4ens + REVEens. Each hexagon is
-shaded by the number of recordings with that real and predicted age (log scale, one scale for all
-panels); the dashed diagonal is a perfect prediction, the coloured line the mean prediction per
-5-year bin of real age.
 """)
+md(r"""
+### Figure 5.1. Predicted against real age on the test split, before and after the corrections
+
+Adult test recordings (7,610). Left column P4ens (LaBraM), right column REVEens: (a), (b) as
+predicted; (c), (d) after lin-all (Eq. (2.5)); (e), (f) after quad-norm (Eq. (2.7)). Each hexagon
+is shaded by the number of recordings with that real and predicted age (log scale, one scale for
+all panels); the dashed diagonal is a perfect prediction, the coloured line the mean prediction
+per 5-year bin of real age. P4ens + REVEens, the mean of the two, is in Figure 5.2.
+""", tags=("pdf-newpage",))
 code(r"""
-TC = test_c[test_c["age"] >= 18]
-fig, axes = plt.subplots(3, 2, figsize=(10.5, 12.6))
+TC = test_c[test_c["age"] >= 18]                       # after lin-all, Eq. (2.5)
+TQ = test_g[test_g["age"] >= 18]                       # after quad-norm, Eq. (2.7)
+TQH = METHODS["quad-norm-H"][0]
+TQH = TQH[TQH["age"] >= 18]                            # after quad-norm-H, Eq. (4.4)
+STATES = [(test, "as predicted"), (TC, "after lin-all"), (TQ, "after quad-norm")]
+fig, axes = plt.subplots(3, 2, figsize=(10.5, 10.4))
 axes = list(axes.flat)
 VMAX = 150
-for row, m in enumerate(M):
-    for col, (x, what) in enumerate(((test, "as predicted"), (TC, "corrected"))):
+for row, (x, what) in enumerate(STATES):
+    for col, m in enumerate((fc.P4ENS, fc.REVEENS)):
         ax = axes[2 * row + col]
         hb = fc.density(ax, x, m, vmax=VMAX)
         ax.set_aspect("auto")          # wider than tall, so the six panels fit one PDF page
         ax.set_title(f"{m}, {what}")
         ax.set_xlabel("real age (years)")
-        ax.set_ylabel("predicted age (years)" if col == 0 else "corrected predicted age (years)")
+        ax.set_ylabel("predicted age (years)" if row == 0 else "corrected predicted age (years)")
         fc.style(ax)
 fig.tight_layout(rect=(0, 0.04, 1, 1))
 panel_labels(axes)
@@ -1511,81 +1819,87 @@ plt.show()
 md(r"""
 ### Figure 5.2. Mean prediction per 5-year bin, test split
 
-The coloured lines of Figure 5.1 together: (a) as predicted, (b) after the correction. A line flatter
-than the diagonal means the model compresses the age range.
+The coloured lines of Figure 5.1 together, for the three ensembles (adult test recordings): (a) as
+predicted, (b) after lin-all (Eq. (2.5)), (c) after quad-norm (Eq. (2.7)), (d) after quad-norm-H
+(Eq. (4.4)). A line flatter than the diagonal means the model compresses the age range.
 """)
 code(r"""
-fig, axes = plt.subplots(1, 2, figsize=(11, 5.4), sharey=True)
-for ax, (x, title) in zip(axes, ((test, "As predicted"), (TC, "After the correction"))):
+fig, axes = plt.subplots(2, 2, figsize=(10.5, 10.4), sharex=True, sharey=True)
+axes = list(axes.flat)
+for ax, (x, title) in zip(axes, ((test, "As predicted"), (TC, "After lin-all"), (TQ, "After quad-norm"),
+                                 (TQH, "After quad-norm-H"))):
     ax.plot([15, 100], [15, 100], color=fc.INK, lw=1, ls=(0, (4, 3)), label="perfect prediction")
     for m in M:
         fc.curve(ax, fc.binned(x, m), fc.COLOR[m], m, y="pred", band=False)
     ax.set_xlim(15, 100)
     ax.set_ylim(15, 100)
     ax.set_aspect("equal")
-    ax.set_xlabel("real age (years)")
-    ax.set_ylabel("mean predicted age (years)")
     ax.set_title(title)
     fc.style(ax)
+for ax in axes[2:]:
+    ax.set_xlabel("real age (years)")
+for ax in axes[::2]:
+    ax.set_ylabel("mean predicted age (years)")
 axes[0].legend(loc="upper left")
-finish(fig, list(axes), "mean_prediction_test.png")
+finish(fig, axes, "mean_prediction_test.png")
 """, tags=("md-figure:mean_prediction_test.png",))
 md(r"""
-### Figure 5.3. Mean gap by EEG-report status, Harvard test split, before and after the correction
+### Figure 5.3. Mean gap by EEG-report status, Harvard test split, before and after the corrections
 
 Mean gap (Eq. (2.3)) per 5-year bin of real age for the adult Harvard test recordings with a normal
 EEG report (1,518), an abnormal report (2,253) and no report (3,567), with 95 % bands (Eq. (2.4)).
-Left column as predicted, right column after the correction (Eq. (2.5)): (a), (b) P4ens (LaBraM);
-(c), (d) REVEens; (e), (f) P4ens + REVEens. Temple's 274 test recordings are too few for age bins
+Left column P4ens (LaBraM), right column REVEens: (a), (b) as predicted; (c), (d) after lin-all
+(Eq. (2.5)); (e), (f) after quad-norm (Eq. (2.7)). Temple's 274 test recordings are too few for age bins
 (at most two bins per report group reach 30 recordings); their report groups are in Tables 3.1,
 4.2, 4.3 and Figures 3.1, 3.2.
-""")
+""", tags=("pdf-newpage",))
 code(r"""
-HV, HVC = test[test["family"] == "harvard"], TC[TC["family"] == "harvard"]
+HV, HVC, HVQ = test[test["family"] == "harvard"], TC[TC["family"] == "harvard"], TQ[TQ["family"] == "harvard"]
 TD, TDC = ext[ext["cohort"] == "tdbrain"], ext_c[ext_c["cohort"] == "tdbrain"]
 HV_GROUPS = [("normal", NAMES["normal"]), ("unlabelled", NAMES["unlabelled"]), ("abnormal", NAMES["abnormal"])]
 TD_GROUPS = [("normal", "healthy"), ("unlabelled", "all others")]
 
 
-def status_panels(raw, cor, groups, width, name):
-    # rows: the three ensembles; columns: as predicted, corrected; one line per group
+def status_panels(panels, groups, width, name):
+    # panels: (recordings, model, title) in reading order on a 3 x 2 grid; one line per group
     fig, axes = plt.subplots(3, 2, figsize=(11, 11.4), sharey=True)
     axes = list(axes.flat)
-    for row, m in enumerate(M):
-        for col, (x, what) in enumerate(((raw, "as predicted"), (cor, "corrected"))):
-            ax = axes[2 * row + col]
-            ax.axhline(0, color=fc.MUTED, lw=1)
-            for lab, text in groups:
-                fc.curve(ax, fc.binned(x[x["label"] == lab], m, width=width), fc.STATUS_COLOR[lab], text)
-            ax.set_xlim(15, 92)
-            ax.set_title(f"{m}, {what}")
-            ax.set_xlabel("real age (years)")
-            ax.set_ylabel("mean gap (years)")
-            fc.style(ax)
+    for ax, (x, m, title) in zip(axes, panels):
+        ax.axhline(0, color=fc.MUTED, lw=1)
+        for lab, text in groups:
+            fc.curve(ax, fc.binned(x[x["label"] == lab], m, width=width), fc.STATUS_COLOR[lab], text)
+        ax.set_xlim(15, 92)
+        ax.set_title(title)
+        ax.set_xlabel("real age (years)")
+        ax.set_ylabel("mean gap (years)")
+        fc.style(ax)
     axes[0].legend(loc="lower left")
     finish(fig, axes, name)
 
 
-status_panels(HV, HVC, HV_GROUPS, 5.0, "report_status_harvard.png")
+status_panels([(x, m, f"{m}, {what}") for x, what in ((HV, "as predicted"), (HVC, "after lin-all"), (HVQ, "after quad-norm"))
+               for m in (fc.P4ENS, fc.REVEENS)], HV_GROUPS, 5.0, "report_status_harvard.png")
 """, tags=("md-figure:report_status_harvard.png",))
 md(r"""
 ### Figure 5.4. Mean gap of TDBRAIN's healthy group and all others, before and after the correction
 
-As Figure 5.3 for the adult TDBRAIN recordings, in 10-year bins (fewer recordings): the healthy
-group (354 recordings, 179 people) and all others, mostly adults with a psychiatric indication
-(1,868, 883 people). After the correction = with the line fitted on the hospital test split, as
-for every external cohort.
+Mean gap (Eq. (2.3)) per 10-year bin of real age (fewer recordings than Figure 5.3) for the adult
+TDBRAIN recordings, with 95 % bands (Eq. (2.4)): the healthy group (354 recordings, 179 people) and
+all others, mostly adults with a psychiatric indication (1,868, 883 people). Left column as
+predicted, right column after lin-all (Eq. (2.5), the line fitted on the hospital test split, as
+for every external cohort): (a), (b) P4ens (LaBraM); (c), (d) REVEens; (e), (f) P4ens + REVEens.
 """)
 code(r"""
-status_panels(TD, TDC, TD_GROUPS, 10.0, "status_tdbrain.png")
+status_panels([(x, m, f"{m}, {what}") for m in M for x, what in ((TD, "as predicted"), (TDC, "after lin-all"))],
+              TD_GROUPS, 10.0, "status_tdbrain.png")
 """, tags=("md-figure:status_tdbrain.png",))
 md(r"""
 ### Figure 5.5. Difference between the groups per cohort
 
 Difference of the mean gaps per age bin, with its 95 % band, for the three ensembles: (a), (b)
 Harvard test split, abnormal minus normal report (Figure 5.3, 5-year bins); (c), (d) TDBRAIN, all
-others minus the healthy group (Figure 5.4, 10-year bins). Left as predicted, right after the
-correction. It is how much older the patient group looks than the reference group at the same
+others minus the healthy group (Figure 5.4, 10-year bins). Left as predicted, right after lin-all
+(Eq. (2.5)). It is how much older the patient group looks than the reference group at the same
 age. The correction subtracts the same amount from both groups at a given age, so it changes the
 difference only through the small age differences inside a bin.
 """)
@@ -1625,7 +1939,7 @@ session 5 years later); (e), (f) CHBP (250). All adults.
 code(r"""
 O = ext[ext["cohort"].isin(fc.OPEN)]
 OC = ext_c[ext_c["cohort"].isin(fc.OPEN)]
-fig, axes = plt.subplots(3, 2, figsize=(10.5, 12.0), sharex=True, sharey=True)
+fig, axes = plt.subplots(3, 2, figsize=(10.5, 10.4), sharex=True, sharey=True)
 axes = list(axes.flat)
 for row, c in enumerate(fc.OPEN):
     for col, (src, what) in enumerate(((O, "as predicted"), (OC, "corrected"))):
@@ -1674,16 +1988,24 @@ md(r"""
     years) without changing the curve.
   * After the correction the curve follows the diagonal from 20 to 75 years; the slope of the
     corrected prediction on real age is 1.00 for all three. R² rises to 0.868, 0.879 and 0.882.
-  * Above 80 the corrected predictions are still too young (mean 83 years at real age 88). The
-    flattening at old ages is not linear, so a straight line cannot remove it. Gemein et al.'s
-    quadratic (Eq. (2.6)) follows it (Figure 4.5); Section 4 compares the two corrections.
+  * Above 80 the predictions after lin-all are still too young (mean 83 years at real age 88). The
+    flattening at old ages is not linear, so a straight line cannot remove it.
+  * After quad-norm (Figures 5.1(e), (f), 5.2(c)) the mean prediction follows the diagonal up to
+    the oldest bin (89 years at real age 88 for P4ens), and R² is the same as after lin-all. From
+    48 to 83 years the test split lies 1.7–2.6 years above the diagonal: quad-norm's zero is a
+    person with a normal report, and most test recordings have an abnormal or no report.
+  * After quad-norm-H (Figure 5.2(d)) the slope is 1.01 and R² 0.871, 0.884 and 0.885; above 83
+    years the predictions are about 1 year too young.
 * **Report status on Harvard** (Figures 5.3, 5.5(a), (b)):
   * As predicted, all three groups share the age bias (young too old, old too young), with
     abnormal reports above normal ones.
-  * After the correction, normal-report recordings lie below 0 under 38 years (P4ens −1.1 to
-    −2.8), near 0 from 38 to 72 (−1.0 to +1.3) and below 0 above 72 (−1.7 to −5.0). Abnormal
-    reports lie above 0 from 28 to 77 years (+0.4 to +4.7). Both groups are still too young above
-    80.
+  * After lin-all (Figure 5.3(c), (d)), normal-report recordings lie below 0 under 38 years (P4ens
+    −1.1 to −2.8), near 0 from 38 to 72 (−1.0 to +1.3) and below 0 above 72 (−1.7 to −5.0).
+    Abnormal reports lie above 0 from 28 to 77 years (+0.4 to +4.7). Both groups are still too
+    young above 80.
+  * After quad-norm (Figure 5.3(e), (f)), normal-report recordings lie between −2.2 and +1.8
+    years at every age, the oldest included, and abnormal reports above 0 at every age (+0.4 to
+    +4.5; P4ens). Recordings with no report lie in between (−1.7 to +2.6).
   * The difference between the groups does not change with the correction (Figure 5.5(a), (b)): at
     the same age, abnormal reports look 3.2–4.8 years older than normal reports at 28–52 years and
     0.9–2.5 years older at 53–77, for the three ensembles alike. Under 28 and above 78 the
@@ -1716,7 +2038,9 @@ Recordings: the adult Harvard test recordings (7,338), scored by the three ensem
 report and a health record without any of the pathology groups; and the pathology groups of the
 health records (ICD-10 codes; a person can be in several groups). The Temple test split (274
 recordings) is too small for its pathology groups (all under 30 people); its abnormal reports are
-compared with its own healthy reference group in Table 6.2. Groups with at least 30 people are
+compared with its own healthy reference group in Table 6.2. The out-of-fold recordings of both
+sources give the gap per pathology group and age band at the end of this section (Tables 6.3, 6.4,
+Figures 6.3, 6.4). Groups with at least 30 people are
 shown (all groups: `docs/data/fm_encoders/pathology_ensembles_test.csv`, made by
 `scripts/fm_pathology_compare.py` from the ensembles' test predictions,
 `fm_compare.py::ensemble_json`).
@@ -1821,30 +2145,38 @@ finish(fig, list(axes), "pathology_gap_harvard.png")
 md(r"""
 ### Figure 6.2. Distribution of the brain-age gap per clinical group, Harvard test split
 
-The gap after the age-bias correction (Eq. (2.5)) for the Harvard test recordings of each group and
-the three ensembles; boxes as in Figure 3.2 (quartiles, median, 5th to 95th percentile, mean);
-recordings and mean real age in brackets. A person can be in several pathology groups. Single
-recordings are not drawn.
+The gap of the Harvard test recordings of each group for the three ensembles, (a) after lin-all
+(Eq. (2.5)) and (b) after quad-norm (Eq. (2.7)); boxes as in Figure 3.2 (quartiles, median, 5th to
+95th percentile, mean); recordings and mean real age in brackets. A person can be in several
+pathology groups. Single recordings are not drawn.
 """)
 code(r"""
-Hc = test_c[test_c["family"] == "harvard"]
-Hc = Hc[Hc["age"] >= 18]
 pg62 = H[H["kind"] == "pathology"].sort_values("gapadj_P4ens")
-G62 = [("healthy reference", Hc["reference"] == 1), ("normal report", Hc["label"] == "normal"),
-       ("no report", Hc["label"] == "unlabelled"), ("abnormal report", Hc["label"] == "abnormal")]
-G62 += [(lab, Hc[g] == 1) for g, lab in zip(pg62["group"], pg62["label"])]
-fig, ax = plt.subplots(figsize=(11, 8.6))
-base = np.arange(len(G62))[::-1].astype(float)
-ax.axvline(0, color=fc.MUTED, lw=1.2, zorder=1)
-handles = [fc.gap_boxes(ax, [(Hc[m] - Hc["age"])[mask].to_numpy() for _, mask in G62], base + 0.27 - 0.27 * k,
-                        fc.COLOR[m], label=m) for k, m in enumerate(M)]
-ax.set_yticks(base)
-ax.set_yticklabels([f"{n} ({int(mask.sum()):,}; {Hc.loc[mask, 'age'].mean():.0f} y)" for n, mask in G62])
-ax.set_xlabel("gap after the age-bias correction (years)")
-ax.set_xlim(-22, 25)
-ax.legend(handles=handles, loc="lower right")
-fc.style(ax, "x")
-finish(fig, None, "gap_per_group.png")
+
+
+def groups62(x):
+    # (label, mask) of the report groups and the pathology groups on the adult Harvard test recordings x
+    g = [("healthy reference", x["reference"] == 1), ("normal report", x["label"] == "normal"),
+         ("no report", x["label"] == "unlabelled"), ("abnormal report", x["label"] == "abnormal")]
+    return g + [(lab, x[grp] == 1) for grp, lab in zip(pg62["group"], pg62["label"])]
+
+
+fig, axes = plt.subplots(1, 2, figsize=(11.5, 8.8), sharey=True)
+for ax, (src, what) in zip(axes, ((test_c, "After lin-all, Eq. (2.5)"), (test_g, "After quad-norm, Eq. (2.7)"))):
+    Hc = src[(src["family"] == "harvard") & (src["age"] >= 18)]
+    G62 = groups62(Hc)
+    base = np.arange(len(G62))[::-1].astype(float)
+    ax.axvline(0, color=fc.MUTED, lw=1.2, zorder=1)
+    handles = [fc.gap_boxes(ax, [(Hc[m] - Hc["age"])[mask].to_numpy() for _, mask in G62], base + 0.27 - 0.27 * k,
+                            fc.COLOR[m], label=m) for k, m in enumerate(M)]
+    ax.set_yticks(base)
+    ax.set_yticklabels([f"{n} ({int(mask.sum()):,}; {Hc.loc[mask, 'age'].mean():.0f} y)" for n, mask in G62])
+    ax.set_xlabel("gap after the correction (years)")
+    ax.set_xlim(-22, 25)
+    ax.set_title(what)
+    fc.style(ax, "x")
+fig.legend(handles=handles, loc="lower center", ncol=3, fontsize=9, frameon=False)
+finish(fig, list(axes), "gap_per_group.png", rect=(0, 0.035, 1, 1))
 """, tags=("md-figure:gap_per_group.png",))
 md(r"""
 * **MAE** (Table 6.1):
@@ -1870,11 +2202,212 @@ md(r"""
     0.35.
   * They are smaller for headache, sleep disorders, CNS tumours and multiple sclerosis.
 * **Corrected gap distributions** (Figure 6.2):
-  * The distributions overlap strongly between groups. The healthy reference group's median
-    corrected gap is about −2 years, against about +0.6 for abnormal reports and +1.2 to +1.5
-    for dementia and stroke.
+  * The distributions overlap strongly between groups. After lin-all (Figure 6.2(a)) the healthy
+    reference group's median gap is about −2 years, against about +0.6 for abnormal reports and
+    +1.2 to +1.5 for dementia and stroke.
+  * After quad-norm (Figure 6.2(b)) every group's median moves up by 1.1–3.4 years, the most for
+    the oldest group (dementia +3.2 for P4ens): the healthy reference group's median is about −0.4
+    years, abnormal reports +2.5, stroke +3.8 and dementia +4.4 (P4ens). So the healthy reference
+    group sits near 0 and the patients above it. The order of the groups does not change, and the
+    adjusted gaps of Table 6.2, which compare groups at the same age, hardly depend on a
+    correction that is a function of age.
   * The three ensembles' boxes are almost identical, so the choice of ensemble does not change
     which groups look older.
+""")
+
+md(r"""
+### Gap per pathology group and age band, out of fold
+
+Tables 6.1, 6.2 and Figures 6.1, 6.2 use the 7,338 Harvard test recordings and compare groups at
+the same age by regression (Eq. (6.1)). Here the gap itself is shown per age band, to see whether
+pathologies that age the brain (stroke, trauma, …) push the predicted age up, and at which ages.
+For power this uses the out-of-fold recordings (Table 3.2): every adult recording of the training
+cohort, scored by the P4 (LaBraM) and the REVE fold model that did not train on it, and by their
+mean (P4 + REVE). That gives 64,467 Harvard and 31,038 Temple recordings. The ensembles cannot be
+scored out of fold, because each of their members trained on four of the five folds.
+
+**Correction quad-ref.** Its zero is a hospital recording without a coded pathology. The fit set
+of source $s$ (Harvard or Temple) is
+
+$$ \begin{aligned} F_{\mathrm{ref},s} = \{\, j \in s :\;& \big(j \in \text{healthy reference} \;\lor\; j \text{ has no EEG report} \\ & \;\lor\; j \in \text{headache / migraine}\big) \\ & \land\; j \notin \text{any other pathology group} \,\} \end{aligned} \tag{6.4} $$
+
+A recording without a health record counts as in no pathology group. The quadratic of Eq. (2.6)
+is fitted on $F_{\mathrm{ref},s}$ and subtracted as in Eq. (2.7), for each model and source:
+
+$$ \hat y^{\mathrm{ref}}_r = \hat y_r - \big(q_{0,s} + q_{1,s}\, y_r + q_{2,s}\, y_r^2\big) \tag{6.5} $$
+
+It is cross-fitted by person (`fm_compare.py::reference_corrected`): the people of a source are
+dealt into 5 parts, and each part is corrected with the curve fitted on the others. The fit sets
+are 23,860 Harvard recordings (84 % without a report) and 12,832 Temple recordings (81 % healthy
+reference; Temple's records code no headache). The gap of group $G$ in age band $b$ is
+
+$$ \bar g_{G,b} = \frac{1}{n_{G,b}} \sum_{r \in G,\; y_r \in b} \big(\hat y^{\mathrm{ref}}_r - y_r\big) \tag{6.6} $$
+
+with the cluster-robust standard error of Eq. (2.4) (clusters = people). Unlike Eq. (6.1) it is
+not adjusted for sex. Trauma (traumatic brain injury), substance use and bipolar disorder are
+coded only in Temple's records.
+""")
+md(r"""
+### Table 6.3. Gap per group and age band, Harvard, out of fold
+
+Mean gap after quad-ref (Eq. (6.6)) in years, ± the half-width of its 95 % interval (1.96 SE,
+Eq. (2.4)), of P4 + REVE (the mean of the two fold models) per group (rows) and age band
+(columns). Bold: the interval lies above 0, so the group looks older than the zero of Eq. (6.5).
+n, People and Age (mean real age, years) are of the group at all ages. Cells with fewer than 30
+recordings or 10 people are left out (–). The first rows are the fit set (Eq. (6.4)) and the
+report groups; the pathology groups with at least 30 people follow, sorted by mean age.
+""", tags=("pdf-newpage",))
+code(r"""
+fc._scripts()
+from pathology_brain_age import LABEL
+
+MO = [fc.P4, fc.RV, fc.PAIR]                                   # fold models out of fold, and their mean
+OOF_A = oof[oof["age"] >= 18]
+OOF_REF = fc.reference_corrected(OOF_A, MO)                    # Eqs. (6.4), (6.5)
+OOF_FIT = fc.reference_fit_set(OOF_A)                          # Eq. (6.4)
+BAND_COLS = ["all ages"] + [b[2] for b in fc.BANDS]
+
+
+def path_groups(x):
+    # (name, mask): the fit set, the report groups, then the pathology groups with >= 30 people by mean age
+    g = [("fit set, Eq. (6.4)", OOF_FIT.loc[x.index]), ("healthy reference", x["reference"] == 1),
+         ("no report", x["label"] == "unlabelled"), ("normal report", x["label"] == "normal"),
+         ("abnormal report", x["label"] == "abnormal")]
+    p = [(LABEL[c], x[c] == 1) for c in LABEL if c in x and x.loc[x[c] == 1, "subject"].nunique() >= 30]
+    return g + sorted(p, key=lambda q: x.loc[q[1], "age"].mean())
+
+
+def gap_table(fam, number):
+    # Eq. (6.6) of P4 + REVE per group and age band, "gap ± 1.96 SE"; bold where the interval is above 0
+    x = OOF_REF[OOF_REF["family"] == fam]
+    t = fc.group_band_gap(x, path_groups(x), MO)
+    order = list(dict.fromkeys(t["group"]))
+    piv = lambda v: t.pivot(index="group", columns="band", values=v).reindex(index=order, columns=BAND_COLS)  # noqa: E731
+    g, se = piv(fc.PAIR), piv(fc.PAIR + " se")
+    cell = lambda v, s: "–" if pd.isna(v) else f"{v:+.1f}\u00a0±\u00a0{1.96 * s:.1f}".replace("-", "−")  # noqa: E731
+    shown = pd.DataFrame({c: [cell(v, s) for v, s in zip(g[c], se[c])] for c in BAND_COLS}, index=order)
+    info = t[t["band"] == "all ages"].set_index("group").reindex(order)
+    shown.insert(0, "Age", [f"{a:.0f}" for a in info["age"]])
+    shown.insert(0, "People", [f"{int(v):,}" for v in info["people"]])
+    shown.insert(0, "n", [f"{int(v):,}" for v in info["n"]])
+    shown.index.name = "Group"
+    mark = (g - 1.96 * se > 0).reindex(columns=shown.columns, fill_value=False)
+    table(shown, number, mark=mark)
+    return t
+
+
+T63 = gap_table("harvard", "6.3")
+""", tags=("md-table:6.3",))
+md(r"""
+### Table 6.4. Gap per group and age band, Temple, out of fold
+
+As Table 6.3, for the Temple recordings (their own quad-ref curve).
+""")
+code(r"""
+T64 = gap_table("temple", "6.4")
+""", tags=("md-table:6.4",))
+md(r"""
+### Figure 6.3. Gap per age band of selected groups, Harvard, out of fold
+
+Mean gap after quad-ref (Eq. (6.6)) in years per age band of the group, with its 95 % interval
+(±1.96 SE, Eq. (2.4)), for the P4 (LaBraM) and the REVE fold models and their mean (P4 + REVE).
+Points sit at the band's mean real age, shifted apart by 0.8 years. Grey dashed line and band: the
+healthy reference group (P4 + REVE). Cells with fewer than 30 recordings or 10 people are left
+out. Panels: (a) abnormal report; (b)–(h) the pathology groups in decreasing order of mean age:
+dementia, stroke, movement disorders, sleep disorders, CNS tumours, depression and multiple
+sclerosis. Recordings in brackets.
+""")
+code(r"""
+MO_COLOR = {fc.P4: fc.COLOR[fc.P4], fc.RV: fc.COLOR[fc.RV], fc.PAIR: fc.COLOR[fc.BOTH]}
+MO_MARK = {fc.P4: "o", fc.RV: "s", fc.PAIR: "D"}
+
+
+def group_band_panels(fam, names, name):
+    x = OOF_REF[OOF_REF["family"] == fam]
+    groups = dict(path_groups(x))
+    rows = (len(names) + 1) // 2
+    fig, axes = plt.subplots(rows, 2, figsize=(10.5, 2.45 * rows + 0.4), sharex=True, sharey=True)
+    axes = list(axes.flat)
+    ref = fc.group_band_gap(x, [("healthy reference", groups["healthy reference"])], [fc.PAIR])
+    ref = ref[(ref["band"] != "all ages") & ref[fc.PAIR].notna()]
+    for ax, g in zip(axes, names):
+        t = fc.group_band_gap(x, [(g, groups[g])], MO)
+        t = t[(t["band"] != "all ages") & t[fc.PAIR].notna()]
+        ax.axhline(0, color=fc.MUTED, lw=1, zorder=1)
+        ax.fill_between(ref["age"], ref[fc.PAIR] - 1.96 * ref[fc.PAIR + " se"], ref[fc.PAIR] + 1.96 * ref[fc.PAIR + " se"],
+                        color="#4d4d4d", alpha=0.13, lw=0, zorder=1)
+        ax.plot(ref["age"], ref[fc.PAIR], color="#4d4d4d", lw=1.4, ls=(0, (4, 2)), zorder=2,
+                label="healthy reference (P4 + REVE)")
+        for k, m in enumerate(MO):
+            ax.errorbar(t["age"] + (k - 1) * 0.8, t[m], yerr=1.96 * t[m + " se"], color=MO_COLOR[m], marker=MO_MARK[m],
+                        ms=5, lw=2.4 if m == fc.PAIR else 1.4, capsize=2.5, zorder=3 + (m == fc.PAIR), label=m)
+        ax.set_title(f"{g} ({int(groups[g].sum()):,})")
+        ax.set_xlim(15, 92)
+        fc.style(ax)
+    for ax in axes[-2:]:
+        ax.set_xlabel("real age (years)")
+    for ax in axes[::2]:
+        ax.set_ylabel("mean gap after quad-ref (years)")
+    handles, labels = axes[0].get_legend_handles_labels()
+    fig.legend(handles, labels, loc="lower center", ncol=4, fontsize=9, frameon=False)
+    finish(fig, axes, name, rect=(0, 0.035 * 4 / rows, 1, 1))
+
+
+group_band_panels("harvard", ["abnormal report", "dementia", "stroke", "movement disorders", "sleep disorders",
+                              "CNS tumours", "depression", "multiple sclerosis"], "pathology_bands_harvard.png")
+""", tags=("md-figure:pathology_bands_harvard.png",))
+md(r"""
+### Figure 6.4. Gap per age band of selected groups, Temple, out of fold
+
+As Figure 6.3, for Temple (its own quad-ref curve): (a) abnormal report; (b)–(f) stroke, epilepsy,
+substance use, traumatic brain injury and bipolar disorder (decreasing mean age). Temple's
+pathology groups are smaller (189–679 people), so the intervals are wider.
+""")
+code(r"""
+group_band_panels("temple", ["abnormal report", "stroke", "epilepsy", "substance use", "traumatic brain injury",
+                             "bipolar disorder"], "pathology_bands_temple.png")
+""", tags=("md-figure:pathology_bands_temple.png",))
+md(r"""
+**What Tables 6.3, 6.4 and Figures 6.3, 6.4 show** (P4 + REVE unless named; ± = half-width of the
+95 % interval).
+
+1. **The zero.** The fit set lies within 0.7 years of 0 in every band, as it should. On Harvard it
+   is 84 % recordings without a report, and the healthy reference group lies 0.7 years below it at
+   all ages (−2.0 at 40–49). So a gap measured against healthy people would be about 0.7 years
+   larger than the values here. On Temple the fit set is mostly the healthy reference group
+   (−0.3). Temple's recordings without a report lie 1.2 years above its zero (+4.9 at 18–29): on
+   Temple, no report does not mean healthy.
+2. **Stroke looks older at every age, the more so the younger the patient.**
+   * Harvard: +5.1 ± 1.7 years at 18–29, +3.0 ± 1.4 at 30–39, +2.4 ± 0.8 at 40–49,
+     +1.3 ± 0.5 at 50–59, +0.9 ± 0.4 at 60–69 and +0.3 ± 0.3 at 70+. Every interval lies above 0
+     (Figure 6.3(c)).
+   * Temple: the same shape, with wider intervals: +9.0 ± 4.5 at 18–29 (32 recordings, 18
+     people), +4.4 ± 4.3 at 30–39, +3.1 ± 2.6 at 40–49, +3.1 ± 1.7 at 60–69; at 50–59 and 70+ the
+     interval includes 0 (Figure 6.4(b)).
+3. **Traumatic brain injury** (Temple only): +3.0 ± 1.7 years at all ages, +8.6 ± 3.2 at 18–29
+   and +3.8 ± 2.1 at 60–69. At 40–49 it lies below 0 (−2.2 ± 1.9; 41 recordings, 27 people), and
+   the other bands include 0. Every band holds only 41–99 recordings from 27–43 people (Figure
+   6.4(e)).
+4. **Substance use** (Temple only) lies above 0 in all six bands (+1.5 to +4.9 years; +2.9 ± 0.8
+   at all ages; Figure 6.4(d)).
+5. **Dementia** (Harvard) lies above 0 from 50 years on: +1.6 ± 0.9 at 50–59, +0.6 ± 0.5 at 60–69,
+   +0.4 ± 0.3 at 70+ (Figure 6.3(b)). The younger bands are too small for a clear answer.
+6. **Young patients look older whatever the diagnosis.** At 18–29 almost every Harvard group lies
+   above 0: abnormal reports +2.1, movement disorders +3.0, CNS tumours +2.2, electrographic
+   seizures +2.0, depression and sleep disorders +1.5 years. From 30 years on most of them return
+   to within about 1 year of 0, while stroke stays above 0 in every band. CNS tumours fall below 0 at 70+
+   (−1.6 ± 0.5).
+7. **Epilepsy and clinical seizures do not look older.** On Harvard they lie at or below 0 from
+   30 years on (−0.1 to −0.8; +0.7 at 18–29).
+8. **The models agree.** At all ages P4 (LaBraM) and REVE differ by at most 0.3 years on every
+   Harvard group. On Temple the difference reaches 0.9 years for bipolar disorder and 1.8 for
+   dementia (82 recordings).
+9. **Against Section 6's test-split results** (Table 6.2): stroke, dementia, multiple sclerosis
+   and movement disorders look oldest on Harvard in both, and epilepsy and clinical seizures not
+   older. Electrographic seizures, +1.8 to +1.9 years in Table 6.2, are near 0 here (+0.1). The
+   gaps here are smaller (stroke +1.0 against +2.5), partly because this zero lies 0.7 years
+   above the healthy reference (point 1). Per age band, the gap of stroke shrinks from the
+   youngest to the oldest patients, which a single adjusted gap (Eq. (6.2)) averages away.
 """)
 
 # ---------------------------------------------------------------------------------------------- 7
@@ -1912,19 +2445,27 @@ md(r"""
      does not remove it. It lowers the corrected MAE on LEMON, Dortmund, TDBRAIN and SRM by
      0.1–0.5 years and leaves the test split unchanged. It is best fitted on the source that matches the
      corrected recordings (Section 4, Tables 4.7, 4.8).
+   * Per age band the choice matters below 40 and above 60 years (Tables 4.15–4.24). Fitted on
+     Harvard (quad-norm-H) it is the best of the four corrections on the test split and for
+     REVEens on the healthy cohorts; for P4ens's young healthy adults no hospital-fitted curve
+     beats the uncorrected prediction.
 5. **The clinical findings do not depend on the encoder.**
    * The three ensembles give the same brain-age gaps per group: dementia, stroke, multiple
      sclerosis and abnormal EEG about +2 to +3 years against healthy people of the same age and
      sex (Table 6.2).
    * REVEens's gaps are slightly smaller in years for some groups, but less noisy (Figure 6.1(b)).
+   * Per age band, out of fold (Tables 6.3, 6.4): stroke looks older at every age, most in young
+     patients (+5.1 years at 18–29 on Harvard), and so do traumatic brain injury and substance use
+     on Temple; the P4 and REVE fold models agree within 0.3 years on every Harvard group.
 6. **CBraMod is not pursued.** It was worse than LaBraM on every set (Table 3.4).
 
 **Next steps** (not started):
 
 * A sixth LaBraM model with another seed, as a control for ensemble size (ten models against
   five).
-* The pathology analysis on out-of-fold predictions of all training-cohort recordings, for more
-  power than the 7,338 Harvard test recordings.
+* The adjusted gaps of Eq. (6.1) on the out-of-fold predictions of all training-cohort recordings
+  (Tables 6.3, 6.4 give the unadjusted gap per age band), for more power than the 7,338 Harvard
+  test recordings.
 * The age-bias correction: adopt Gemein et al.'s variant fitted per source (Harvard out-of-fold
   normal reports for Harvard and the external cohorts) as the report's correction, then repeat
   Tables 4.2, 4.3 and Section 5. For cohorts with enough controls, fit it on those controls.

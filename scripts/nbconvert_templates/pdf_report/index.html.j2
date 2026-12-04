@@ -9,7 +9,7 @@
 <style>
 @page { margin: 12mm 10mm; }
 @media print {
-  .jp-RenderedHTMLCommon table { font-size: 8px !important; line-height: 1.25 !important;
+  .jp-RenderedHTMLCommon table { font-size: 8px !important; line-height: 1.2 !important;
                                  table-layout: auto !important; width: 100% !important; }
   .jp-RenderedHTMLCommon td, .jp-RenderedHTMLCommon th, .jp-RenderedHTMLCommon tr {
     padding: 2px 4px !important; overflow-wrap: break-word; hyphens: auto; }
@@ -19,6 +19,9 @@
      the page of the table or figure in the next cell */
   .jp-MarkdownCell:has(h3), .jp-MarkdownCell:has(h4) { break-after: avoid-page; }
   .jp-RenderedImage, .jp-RenderedImage img { break-inside: avoid-page; max-width: 100% !important; }
+  /* a cell tagged pdf-newpage starts a new page (a heading that would otherwise end a page apart
+     from its figure) */
+  .celltag_pdf-newpage { break-before: page !important; }
   /* --with-code: wrap long source lines instead of cutting them at the page edge */
   .jp-InputArea-editor pre, .jp-InputArea-editor .highlight pre {
     white-space: pre-wrap !important; overflow-wrap: anywhere !important; }
