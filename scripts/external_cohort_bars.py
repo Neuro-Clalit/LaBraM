@@ -33,8 +33,9 @@ SOTA = {
                 ("zero-shot", 8.36, "Hajhassani 2026, healthy 20-90")],
     "lemon": [("within", 7.75, "Engemann 2022"), ("zero-shot", 9.91, "Hajhassani 2026")],
     "chbp": [("within", 6.48, "Engemann 2022")],
-    # conference abstract, 10-fold CV inside the cohort, runs per fold not stated (docs/dortmund_onboarding.md S10)
-    "dortmund": [("within", 2.24, "Azami and Zandbagleh 2025")],
+    # Hajhassani 2026 (arXiv:2609.31195): trained on TUEG, one prediction per participant, median of 50 seeds.
+    # Azami and Zandbagleh 2025 (2.24 within the cohort) is a conference abstract without a method description
+    "dortmund": [("zero-shot", 7.69, "Hajhassani 2026")],
 }
 MODELS = [("E2L", "E2L"), ("P3ens", "P3 ensemble"), ("P4ens", "P4 ensemble")]
 COLORS = ["#2a78d6", "#eb6834", "#1baf7a"]          # categorical slots 1-3, fixed order

@@ -199,6 +199,9 @@ class Converter:
             ("LINEBELOW", (0, 1), (-1, -1), 0.3, RULE),
             ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
             ("TOPPADDING", (0, 0), (-1, -1), 3), ("BOTTOMPADDING", (0, 0), (-1, -1), 3),
+            # side padding = the 9 pt added to each column's floor above, so a column at
+            # its floor still holds its longest word (reportlab's default is 6 + 6 pt)
+            ("LEFTPADDING", (0, 0), (-1, -1), 4.5), ("RIGHTPADDING", (0, 0), (-1, -1), 4.5),
         ]))
         return [t, Spacer(1, 8)]
 
