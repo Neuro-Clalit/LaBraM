@@ -66,9 +66,19 @@ from `labram/eval/fm_compare.py`.
   psychiatric external adults lie 1–4 years below that line, so the correction leaves them with a
   negative offset (Table 4.3). REVEens's compressed external predictions happen to lie closer to
   the hospital line, so after the correction it has the lower MAE on every external cohort. Part of
-  that lead is the left-over offset, not better ranking. Proposed remedies, not applied: fit the
-  line on healthy hospital recordings or on each cohort's own controls, and compare models by
-  the spread around each cohort's own line (Section 4).
+  that lead is the left-over offset, not better ranking. Proposed remedies: fit the line on
+  healthy hospital recordings or on each cohort's own controls, and compare models by the spread
+  around each cohort's own line (Section 4).
+* **Gemein et al.'s variant** of the correction is a quadratic fitted on out-of-fold recordings
+  with a normal EEG report (Eqs. (2.6), (2.7)). Against Eq. (2.5) it leaves the test-split MAE
+  unchanged (P4ens 5.53 after both). It lowers the corrected MAE on LEMON, Dortmund, TDBRAIN and
+  SRM by 0.18–0.50 years for P4ens and keeps the patients' clinical gap (Harvard abnormal reports
+  +2.5 years; Tables 4.4, 4.5). P4ens's healthy external adults still lie 1.5–3 years below its
+  zero.
+  Fitting on normal reports helps the healthy cohorts; the quadratic helps the test split. Fitting
+  out of fold costs 0.17 years on the test split here, because half of the out-of-fold normal
+  reports are Temple's, whose bias is steeper; fitted on Harvard's alone it does not
+  (Table 4.7). REVEens stays ahead of P4ens after it (Table 4.6).
 * **Brain age per pathology.** All three see the same groups as older than healthy people of the
   same age and sex: dementia about +2.9, stroke +2.5 to +2.6, abnormal EEG reports +1.9 to +2.0
   years (Table 6.2, Figure 6.1). In units of the reference group's spread, REVEens's gaps are
@@ -214,10 +224,9 @@ where $s$ runs over the $G$ people of the set (`fm_compare.py::cluster_mean`).
 
 **Age-bias correction.** Brain-age models predict too old at young and too young at old ages.
 Brain-age studies remove this age-dependent part of the gap before they interpret it, by a linear
-fit of the gap on the real age (Beheshti et al. 2019; de Lange and Cole 2020; the "gap linear"
-correction of Gemein et al. 2024, *Imaging Neuroscience* 2, doi:10.1162/imag_a_00210). With $a, b$
-fitted by least squares for each model ($g_r = a + b\,y_r$, `labram/eval/cv_compare.py::bias_correct`),
-the corrected prediction is
+fit of the gap on the real age (Beheshti et al. 2019; de Lange and Cole 2020; Smith et al. 2019,
+"$\delta_2$"). With $a, b$ fitted by least squares for each model ($g_r = a + b\,y_r$,
+`labram/eval/fm_compare.py::bias_corrected`, degree 1), the corrected prediction is
 
 $$ \hat y_r^{\mathrm{corr}} = \hat y_r - (a + b\, y_r) \tag{2.5} $$
 
@@ -225,9 +234,34 @@ The line is fitted on hospital recordings the model has not trained on. A test r
 corrected with the line fitted on the other people of the test split (the test people are dealt
 into five parts; each part is corrected with the fit on the other four), so no recording corrects
 itself; the external cohorts are corrected with the fit on the whole adult test split
-(`fm_compare.py::corrected`). The correction uses the real age of each recording, so the
-corrected error is not a prediction error: it measures how well a model ranks people of the same
-age, which is what a brain-age gap is used for.
+(`fm_compare.py::corrected`). The line is fitted on all recordings, whatever their EEG report, so a
+corrected gap of 0 means "as expected for an average hospital patient of this age". The correction
+uses the real age of each recording, so the corrected error is not a prediction error: it measures
+how well a model ranks people of the same age, which is what a brain-age gap is used for. Eq. (2.5)
+is the correction of Tables 4.2, 4.3 and Section 5.
+
+**Gemein et al.'s variant.** Gemein et al. 2024 (*Imaging Neuroscience* 2, doi:10.1162/imag_a_00210)
+correct EEG brain age with a quadratic of the gap on the real age, fitted during cross-validation
+on non-pathological recordings only (`notebooks/brain_age_bias_correction.ipynb`, "gap quad,
+normal"). It differs from Eq. (2.5) in three choices: the fit set (held-out predictions of the
+training cohort instead of the test split), the recordings (normal EEG reports only instead of all)
+and the degree (2 instead of 1). Here the fit set $F$ is the out-of-fold recordings with a normal
+report: each fold model scored on its own validation fold (Table 3.2), 25,058 recordings (12,944
+Harvard, 12,114 Temple) of 18,487 people, none of them in the test split. With the gap $g_j$
+(Eq. (2.3)) of the fold model that held recording $j$ out,
+
+$$ (q_0, q_1, q_2) = \arg\min_{q} \sum_{j \in F} \big( g_j - q_0 - q_1\, y_j - q_2\, y_j^2 \big)^2 \tag{2.6} $$
+
+and every test and external recording is corrected with the same curve:
+
+$$ \hat y_r^{\mathrm{G}} = \hat y_r - \big( q_0 + q_1\, y_r + q_2\, y_r^2 \big) \tag{2.7} $$
+
+An ensemble's curve is fitted on the fold models it averages: P4ens (LaBraM) on the LaBraM fold
+models, REVEens on the REVE fold models, P4ens + REVEens on the mean of a fold's two
+(`fm_compare.py::gemein`; for the TUAB experiments the same correction is
+`labram/eval/research_summary.py::bias_corrected_test(degree=2, fit_status=("normal",))`). Its zero
+is "as expected for a person with a normal EEG report of this age", so patient groups keep their
+clinical gap above 0. Section 4 compares it with Eq. (2.5) (Figures 4.5, 4.6, Tables 4.4–4.7).
 
 **Decision rule** (fixed before the runs). A difference counts when its 95 % interval excludes 0
 ("better" or "worse"); otherwise the models are "level". A difference without an interval counts
@@ -727,11 +761,12 @@ report group (normal, abnormal, no report) and Harvard's healthy reference group
 5. **The test split improves because the line is fitted on that population.** The line is
    cross-fitted by person, so no recording corrects itself (Section 2).
 
-**Proposed remedies (not applied in this report).**
+**Proposed remedies (not applied to the report's numbers; (a) is tested in the next subsection).**
 
 * **(a) Fit the line on healthy hospital recordings only.** Use the healthy reference group, or
-  all normal reports, instead of every test recording. Gemein et al. 2024 report this "normal"
-  variant; `labram/eval/research_summary.py` already implements it for out-of-fold predictions.
+  all normal reports, instead of every test recording. Gemein et al.'s variant (Eqs. (2.6),
+  (2.7)) does this with out-of-fold normal reports and a quadratic; the next subsection compares
+  it with Eq. (2.5).
   * The Harvard healthy reference's line (+3.4 at 25, −3.0 at 70) is closer to the external
     cohorts' lines at young ages. At 25 it would cut the over-correction of healthy adults by a
     third (SRM, 4.3 → 2.8 years) to a half (LEMON 3.2 → 1.7, Dortmund 2.8 → 1.3, TDBRAIN
@@ -746,6 +781,213 @@ report group (normal, abnormal, no report) and Harvard's healthy reference group
 * **(c) Compare models after correction by the spread σ (Eq. (4.3)), not by corrected MAE.** σ
   does not depend on which line is subtracted, so the comparison no longer depends on how well one
   line transfers to a cohort.
+
+### Gemein et al.'s variant against the current correction
+
+Gemein et al.'s variant (Eqs. (2.6), (2.7)) changes three choices of Eq. (2.5) at once: it is
+fitted out of fold instead of on the test split, on normal reports instead of all recordings, and
+with a quadratic instead of a line. Figure 4.5 shows the two curves and the recordings they are
+fitted on, Tables 4.4 and 4.5 the MAE and the mean gap after each, Table 4.6 the model comparison
+after Gemein's variant, Figure 4.6 its left-over bias per age band, and Table 4.7 the effect of
+each of the three choices on its own. Eq. (2.5) stays the correction of the rest of the report.
+
+### Figure 4.5. The line of Eq. (2.5), Gemein et al.'s curve and the recordings they are fitted on
+
+Mean gap (Eq. (2.3)) per 5-year age bin, plotted at the bin's mean age, with its 95 % interval
+(Eq. (2.4)); bins with fewer than 30 recordings or 10 people are left out. Grey squares: the adult
+test split scored by the ensemble, the fit set of Eq. (2.5). Purple and orange circles: the
+out-of-fold recordings with a normal report from Harvard and from Temple, scored by the fold
+models, together the fit set of Eq. (2.6). Black dashed: the line of Eq. (2.5); black solid:
+the curve of Eq. (2.6). (a) P4ens (LaBraM) and its LaBraM fold models, (b) REVEens and its REVE
+fold models. Recordings in brackets.
+
+![Figure 4.5](figures/fm_encoders/gemein_curves.png)
+
+### Table 4.4. MAE after the current correction and after Gemein et al.'s variant
+
+MAE in years (Eq. (2.1)) of P4ens (LaBraM) and REVEens after Eq. (2.5) ("(2.5)", the "after"
+columns of Table 4.2) and after Gemein et al.'s variant ("(2.7)"); Δ = MAE after Eq. (2.7) minus
+MAE after Eq. (2.5) of the same model on the same recordings (Eq. (2.2)), with its 95 % interval
+(people resampled): negative when Gemein's variant gives the lower corrected MAE. Rows as
+Table 3.1.
+
+|  | n | P4ens (2.5) | P4ens (2.7) | Δ P4ens | REVEens (2.5) | REVEens (2.7) | Δ REVEens |
+|---|---|---|---|---|---|---|---|
+| Test, all | 7,612 | 5.53 | 5.53 | −0.00 [−0.05, +0.04] | 5.25 | 5.29 | +0.04 [−0.01, +0.09] |
+| Test, Harvard | 7,338 | 5.53 | 5.54 | +0.01 [−0.04, +0.05] | 5.23 | 5.28 | +0.05 [+0.00, +0.10] |
+| Test, Harvard, normal report | 1,518 | 5.48 | 5.32 | −0.16 [−0.24, −0.08] | 5.17 | 5.04 | −0.13 [−0.22, −0.05] |
+| Test, Harvard, abnormal report | 2,253 | 5.84 | 6.01 | +0.17 [+0.08, +0.25] | 5.55 | 5.77 | +0.21 [+0.12, +0.31] |
+| Test, Harvard, no report | 3,567 | 5.35 | 5.33 | −0.03 [−0.09, +0.03] | 5.06 | 5.08 | +0.02 [−0.04, +0.09] |
+| Test, Temple | 274 | 5.50 | 5.27 | −0.22 [−0.42, −0.02] | 5.63 | 5.42 | −0.21 [−0.43, −0.01] |
+| Test, Temple, normal report | 149 | 4.51 | 4.28 | −0.23 [−0.41, −0.04] | 4.65 | 4.46 | −0.19 [−0.37, −0.01] |
+| Test, Temple, abnormal report | 125 | 6.67 | 6.46 | −0.21 [−0.58, +0.15] | 6.80 | 6.56 | −0.24 [−0.65, +0.13] |
+| LEMON | 214 | 5.05 | 4.55 | −0.50 [−0.66, −0.33] | 4.70 | 4.19 | −0.51 [−0.66, −0.35] |
+| Dortmund | 3,262 | 5.32 | 5.14 | −0.18 [−0.23, −0.13] | 4.98 | 4.84 | −0.14 [−0.19, −0.10] |
+| TDBRAIN | 2,222 | 5.78 | 5.57 | −0.22 [−0.27, −0.16] | 5.15 | 4.93 | −0.22 [−0.28, −0.17] |
+| TDBRAIN, healthy | 354 | 6.13 | 5.74 | −0.39 [−0.54, −0.25] | 5.10 | 4.88 | −0.23 [−0.38, −0.07] |
+| TDBRAIN, all others | 1,868 | 5.72 | 5.53 | −0.19 [−0.25, −0.13] | 5.16 | 4.94 | −0.22 [−0.28, −0.16] |
+| SRM | 152 | 5.80 | 5.50 | −0.30 [−0.43, −0.17] | 4.75 | 4.65 | −0.10 [−0.23, +0.04] |
+| CHBP | 250 | 7.21 | 7.28 | +0.06 [−0.05, +0.18] | 6.53 | 6.72 | +0.19 [+0.09, +0.31] |
+
+### Table 4.5. Mean gap after each correction
+
+Mean corrected gap (Eq. (2.3)) in years of the three ensembles after Eq. (2.5) ("(2.5)") and after
+Gemein et al.'s variant ("(2.7)"), per cohort and report status (rows as Table 3.1). After
+Eq. (2.5), 0 is the average hospital patient of the same age; after Eq. (2.7), a person of the
+same age with a normal EEG report. Negative: the cohort looks younger than that.
+
+|  | n | P4ens (2.5) | P4ens (2.7) | REVEens (2.5) | REVEens (2.7) | Both (2.5) | Both (2.7) |
+|---|---|---|---|---|---|---|---|
+| Test, all | 7,612 | −0.00 | 1.32 | 0.00 | 1.29 | −0.00 | 1.30 |
+| Test, Harvard | 7,338 | 0.02 | 1.35 | 0.03 | 1.34 | 0.03 | 1.35 |
+| Test, Harvard, normal report | 1,518 | −0.75 | 0.36 | −0.77 | 0.29 | −0.76 | 0.32 |
+| Test, Harvard, abnormal report | 2,253 | 0.93 | 2.53 | 0.92 | 2.54 | 0.93 | 2.53 |
+| Test, Harvard, no report | 3,567 | −0.22 | 1.03 | −0.20 | 1.03 | −0.21 | 1.03 |
+| Test, Temple | 274 | −0.65 | 0.29 | −0.79 | 0.08 | −0.72 | 0.19 |
+| Test, Temple, normal report | 149 | −1.84 | −1.17 | −1.98 | −1.41 | −1.91 | −1.29 |
+| Test, Temple, abnormal report | 125 | 0.78 | 2.03 | 0.62 | 1.86 | 0.70 | 1.95 |
+| LEMON | 214 | −3.17 | −1.91 | −3.13 | −1.97 | −3.15 | −1.94 |
+| Dortmund | 3,262 | −2.35 | −1.88 | −1.35 | −0.98 | −1.85 | −1.43 |
+| TDBRAIN | 2,222 | −2.10 | −1.51 | −2.14 | −1.65 | −2.12 | −1.58 |
+| TDBRAIN, healthy | 354 | −2.59 | −1.78 | −2.36 | −1.65 | −2.48 | −1.71 |
+| TDBRAIN, all others | 1,868 | −2.01 | −1.47 | −2.10 | −1.65 | −2.06 | −1.56 |
+| SRM | 152 | −3.53 | −3.03 | −0.21 | 0.16 | −1.87 | −1.44 |
+| CHBP | 250 | 0.05 | 0.72 | 2.48 | 2.97 | 1.26 | 1.85 |
+
+### Table 4.6. The three ensembles after Gemein et al.'s variant
+
+As Table 3.1, after Gemein et al.'s variant (Eq. (2.7)): MAE in years (Eq. (2.1)) and Δ of
+REVEens and of P4ens + REVEens against P4ens (LaBraM) (Eq. (2.2)) with its 95 % interval (people
+resampled), each model corrected with its own curve.
+
+|  | n | People | P4ens | REVEens | Both | Δ REVEens | Δ Both |
+|---|---|---|---|---|---|---|---|
+| Test, all | 7,612 | 6,135 | 5.53 | 5.29 | 5.23 | −0.24 [−0.31, −0.17] | −0.30 [−0.34, −0.26] |
+| Test, Harvard | 7,338 | 5,884 | 5.54 | 5.28 | 5.23 | −0.25 [−0.32, −0.18] | −0.31 [−0.35, −0.27] |
+| Test, Harvard, normal report | 1,518 | 1,413 | 5.32 | 5.04 | 5.05 | −0.28 [−0.42, −0.14] | −0.27 [−0.34, −0.19] |
+| Test, Harvard, abnormal report | 2,253 | 1,818 | 6.01 | 5.77 | 5.69 | −0.24 [−0.40, −0.09] | −0.32 [−0.40, −0.24] |
+| Test, Harvard, no report | 3,567 | 2,976 | 5.33 | 5.08 | 5.01 | −0.24 [−0.34, −0.14] | −0.31 [−0.36, −0.25] |
+| Test, Temple | 274 | 251 | 5.27 | 5.42 | 5.18 | +0.14 [−0.26, +0.55] | −0.10 [−0.30, +0.11] |
+| Test, Temple, normal report | 149 | 147 | 4.28 | 4.46 | 4.18 | +0.18 [−0.28, +0.62] | −0.10 [−0.33, +0.13] |
+| Test, Temple, abnormal report | 125 | 104 | 6.46 | 6.56 | 6.36 | +0.10 [−0.56, +0.78] | −0.10 [−0.42, +0.25] |
+| LEMON | 214 | 214 | 4.55 | 4.19 | 4.19 | −0.36 [−0.73, −0.00] | −0.36 [−0.56, −0.17] |
+| Dortmund | 3,262 | 608 | 5.14 | 4.84 | 4.70 | −0.30 [−0.48, −0.13] | −0.44 [−0.54, −0.35] |
+| TDBRAIN | 2,222 | 1,062 | 5.57 | 4.93 | 4.95 | −0.63 [−0.79, −0.48] | −0.61 [−0.70, −0.53] |
+| TDBRAIN, healthy | 354 | 179 | 5.74 | 4.88 | 4.97 | −0.86 [−1.41, −0.39] | −0.77 [−1.03, −0.53] |
+| TDBRAIN, all others | 1,868 | 883 | 5.53 | 4.94 | 4.95 | −0.59 [−0.75, −0.43] | −0.58 [−0.67, −0.49] |
+| SRM | 152 | 110 | 5.50 | 4.65 | 4.53 | −0.85 [−1.61, −0.10] | −0.97 [−1.44, −0.51] |
+| CHBP | 250 | 250 | 7.28 | 6.72 | 6.26 | −0.55 [−1.30, +0.17] | −1.02 [−1.44, −0.62] |
+
+### Figure 4.6. Gap per age band after Gemein et al.'s variant
+
+As Figure 4.4 (same panels), after Gemein et al.'s variant (Eq. (2.7)) instead of Eq. (2.5), each
+ensemble with its own curve. 0 is the expected gap of a person with a normal EEG report of that
+age, so patient groups are expected above it.
+
+![Figure 4.6](figures/fm_encoders/bias_lines_gemein.png)
+
+### Table 4.7. Which of the three choices matters
+
+MAE in years (Eq. (2.1)) of P4ens (LaBraM) and REVEens after each combination of the three choices
+that separate Eq. (2.5) from Gemein et al.'s variant: fit set (test split, cross-fitted by person
+as in Eq. (2.5); or out of fold, Eq. (2.6)), recordings (all, or normal reports only) and degree
+(line, or quadratic). "(2.5)" marks the current correction, "(2.7)" Gemein et al.'s variant; the
+last row of each model fits Gemein et al.'s variant on the Harvard out-of-fold normal reports only
+(12,944 recordings). Columns: the test split; Harvard (H) and Temple (T) test recordings with a
+normal or an abnormal report; the five external cohorts.
+
+|  | Test | H normal | H abnormal | T normal | T abnormal | LEMON | Dortmund | TDBRAIN | SRM | CHBP |
+|---|---|---|---|---|---|---|---|---|---|---|
+| P4ens: as predicted | 5.94 | 5.70 | 6.49 | 4.53 | 7.80 | 4.67 | 5.16 | 5.36 | 4.84 | 7.95 |
+| P4ens: test split, all, line (2.5) | 5.53 | 5.48 | 5.84 | 4.51 | 6.67 | 5.05 | 5.32 | 5.78 | 5.80 | 7.21 |
+| P4ens: test split, all, quadratic | 5.29 | 5.26 | 5.59 | 4.45 | 6.42 | 4.67 | 5.48 | 5.68 | 5.69 | 7.51 |
+| P4ens: test split, normal, line | 5.50 | 5.34 | 5.93 | 4.30 | 6.76 | 4.66 | 5.06 | 5.54 | 5.39 | 7.14 |
+| P4ens: test split, normal, quadratic | 5.36 | 5.22 | 5.79 | 4.23 | 6.50 | 4.50 | 5.12 | 5.47 | 5.38 | 7.32 |
+| P4ens: out of fold, all, line | 5.64 | 5.64 | 5.91 | 4.67 | 6.57 | 5.42 | 5.47 | 6.01 | 6.17 | 7.31 |
+| P4ens: out of fold, all, quadratic | 5.41 | 5.37 | 5.70 | 4.54 | 6.35 | 4.86 | 5.54 | 5.83 | 5.92 | 7.43 |
+| P4ens: out of fold, normal, line | 5.62 | 5.47 | 6.06 | 4.39 | 6.71 | 4.84 | 5.13 | 5.69 | 5.61 | 7.13 |
+| P4ens: out of fold, normal, quadratic (2.7) | 5.53 | 5.32 | 6.01 | 4.28 | 6.46 | 4.55 | 5.14 | 5.57 | 5.50 | 7.28 |
+| P4ens: out of fold, Harvard only, normal, quadratic | 5.36 | 5.18 | 5.82 | 4.18 | 6.51 | 4.44 | 5.08 | 5.43 | 5.31 | 7.34 |
+| REVEens: as predicted | 5.64 | 5.41 | 6.18 | 4.66 | 8.18 | 4.95 | 5.11 | 5.17 | 5.19 | 8.24 |
+| REVEens: test split, all, line (2.5) | 5.25 | 5.17 | 5.55 | 4.65 | 6.80 | 4.70 | 4.98 | 5.15 | 4.75 | 6.53 |
+| REVEens: test split, all, quadratic | 5.00 | 4.95 | 5.29 | 4.70 | 6.55 | 4.43 | 5.04 | 5.21 | 4.61 | 6.97 |
+| REVEens: test split, normal, line | 5.24 | 5.05 | 5.66 | 4.37 | 6.88 | 4.30 | 4.85 | 4.92 | 4.71 | 6.67 |
+| REVEens: test split, normal, quadratic | 5.10 | 4.92 | 5.53 | 4.42 | 6.63 | 4.17 | 4.81 | 4.89 | 4.62 | 6.86 |
+| REVEens: out of fold, all, line | 5.40 | 5.37 | 5.63 | 4.85 | 6.64 | 5.06 | 5.12 | 5.37 | 4.93 | 6.41 |
+| REVEens: out of fold, all, quadratic | 5.17 | 5.10 | 5.44 | 4.86 | 6.43 | 4.59 | 5.11 | 5.32 | 4.71 | 6.70 |
+| REVEens: out of fold, normal, line | 5.37 | 5.18 | 5.79 | 4.44 | 6.78 | 4.46 | 4.91 | 5.02 | 4.79 | 6.50 |
+| REVEens: out of fold, normal, quadratic (2.7) | 5.29 | 5.04 | 5.77 | 4.46 | 6.56 | 4.19 | 4.84 | 4.93 | 4.65 | 6.72 |
+| REVEens: out of fold, Harvard only, normal, quadratic | 5.07 | 4.87 | 5.50 | 4.38 | 6.61 | 4.14 | 4.81 | 4.89 | 4.61 | 6.94 |
+
+**What Figures 4.5, 4.6 and Tables 4.4–4.7 show.**
+
+1. **The two corrections subtract different curves** (Figure 4.5).
+   * At young ages Gemein et al.'s curve lies below the line: +3.8 years at 20 against +5.7 for
+     P4ens (LaBraM). The line is fitted on all test recordings, whose young patients look older
+     (point 1 above); the curve only on normal reports.
+   * The two agree from about 40 to 55 years. Above 60 the curve falls faster: −4.7 years at 70
+     against −2.9, −10.6 at 85 against −5.6. It follows the bend of the gap at old ages that the
+     line misses (test split: −9.7 years at 83–87).
+   * The fit set is half Temple, and Temple's out-of-fold gap is steeper than Harvard's: +6.0
+     against +3.8 years at 18–22, −16.2 against −9.9 at 83–87 (LaBraM fold models). The test
+     split is 96 % Harvard.
+   * REVEens's curve differs from P4ens's by at most 0.3 years.
+2. **Against Eq. (2.5), for the same model** (Table 4.4):
+   * On the test split the MAE does not change: P4ens 5.53 after both (Δ −0.00 [−0.05, +0.04]),
+     REVEens 5.25 → 5.29 (+0.04 [−0.01, +0.09]).
+   * Normal reports gain (P4ens: Harvard −0.16, Temple −0.23) and Harvard's abnormal reports lose
+     (+0.17; REVEens +0.21). Patients are now measured against normal reports, so their clinical
+     gap stays in the corrected gap: +2.5 years on Harvard's abnormal reports instead of +0.9
+     (Table 4.5).
+   * Every healthy external cohort gains: for P4ens LEMON −0.50, Dortmund −0.18, TDBRAIN −0.22
+     and SRM −0.30; for REVEens −0.51, −0.14, −0.22 and −0.10 (SRM's interval includes 0). On
+     CHBP P4ens is level (+0.06) and REVEens loses (+0.19).
+   * Against the uncorrected predictions (Table 4.2, "before"), P4ens after Gemein et al.'s
+     variant is better on LEMON (4.67 → 4.55) and CHBP (7.95 → 7.28), level on Dortmund
+     (5.16 → 5.14) and still worse on TDBRAIN (5.36 → 5.57) and SRM (4.84 → 5.50). REVEens is
+     better than uncorrected on all five external cohorts.
+3. **A smaller left-over offset, but not none** (Table 4.5, Figure 4.6).
+   * P4ens's mean gap on the healthy external cohorts moves towards 0 by 0.5 to 1.3 years (LEMON
+     −3.17 → −1.91, Dortmund −2.35 → −1.88, TDBRAIN −2.10 → −1.51, SRM −3.53 → −3.03) but stays
+     negative: healthy volunteers also look younger than hospital patients with a normal EEG
+     report.
+   * On the test split, P4ens's normal reports lie near 0 (Harvard +0.36, Temple −1.17 years) and
+     its abnormal reports above it (Harvard +2.53, Temple +2.03). Under 40 years the test split's
+     gap is about 0 (−0.2 to −0.5); from 50 on it is +1.8 to +2.5, where most patients are
+     (Figure 4.6(a)). Harvard's abnormal reports have a positive mean gap in every age band (+0.7
+     to +3.9, Figure 4.6(c)).
+4. **The model comparison after Gemein et al.'s variant** (Table 4.6).
+   * REVEens is better than P4ens (LaBraM) on the test split (−0.24 [−0.31, −0.17]), LEMON
+     (−0.36), Dortmund (−0.30), TDBRAIN (−0.63) and SRM (−0.85), and level on Temple and CHBP
+     (−0.55 [−1.30, +0.17]). P4ens + REVEens is better on every cohort except Temple, where it is
+     level.
+   * Where the two models keep the same offset (LEMON −1.9 and −2.0, TDBRAIN −1.5 and −1.7
+     years, Table 4.5), the difference reflects ranking, in line with REVEens's lower spread there
+     (Table 4.3). On SRM (−3.0 against +0.2) and Dortmund (−1.9 against −1.0) the offsets differ,
+     and most of the difference is offset, as with Eq. (2.5).
+5. **Which choice does what** (Table 4.7; REVEens behaves the same).
+   * **Normal reports only** (line on the test split): lowers P4ens's MAE on every healthy
+     external cohort (LEMON 5.05 → 4.66, Dortmund 5.32 → 5.06, TDBRAIN 5.78 → 5.54, SRM 5.80 →
+     5.39) and on normal reports, and raises it on Harvard's abnormal reports (5.84 → 5.93).
+   * **The quadratic** (all recordings of the test split): lowers the test-split MAE by 0.24 years
+     (5.53 → 5.29), in every report group, because it follows the bend at old ages. Externally it
+     is mixed: LEMON 5.05 → 4.67, Dortmund 5.32 → 5.48, CHBP 7.21 → 7.51.
+   * **Both together** (normal reports, quadratic, test split): 5.36 on the test split and 4.50,
+     5.12, 5.47 and 5.38 on LEMON, Dortmund, TDBRAIN and SRM.
+   * **Fitting out of fold** instead of on the test split costs 0.17 years on the test split with
+     the same two choices (Gemein et al.'s variant 5.53 against 5.36) and 0.02 to 0.12 years on
+     LEMON, Dortmund, TDBRAIN and SRM. The cause is the mix of sources, not the held-out fit: fitted
+     on Harvard's out-of-fold normal reports only, the same correction reaches 5.36 on the test
+     split and 4.44, 5.08, 5.43 and 5.31 on those four cohorts.
+6. **What follows.**
+   * To measure patients against healthy people, Gemein et al.'s choices (normal reports, a
+     quadratic, a held-out fit) suit brain-age gaps better than Eq. (2.5). They lower the corrected
+     MAE of normal-report recordings and of four of the five healthy external cohorts (not CHBP),
+     and keep the clinical gap of patients.
+   * With two sources in the fit set, the curve should be fitted on the source that matches the
+     recordings it corrects (here Harvard), or per source.
+   * No single curve fitted on hospital data removes the offset of healthy volunteers. That still
+     needs a cohort's own controls (remedy (b)).
 
 ## 5. Predicted against real age
 
@@ -830,8 +1072,8 @@ LEMON, Dortmund and CHBP together: (a) as predicted, (b) after the correction.
   * After the correction the curve follows the diagonal from 20 to 75 years; the slope of the
     corrected prediction on real age is 1.00 for all three. R² rises to 0.868, 0.879 and 0.882.
   * Above 80 the corrected predictions are still too young (mean 83 years at real age 88). The
-    flattening at old ages is not linear, so a straight line cannot remove it; a quadratic term
-    in Eq. (2.5) (the quadratic variant of Gemein et al. 2024) would.
+    flattening at old ages is not linear, so a straight line cannot remove it. Gemein et al.'s
+    quadratic (Eq. (2.6)) follows it (Figure 4.5); Section 4 compares the two corrections.
 * **Report status on Harvard** (Figures 5.3, 5.5(a), (b)):
   * As predicted, all three groups share the age bias (young too old, old too young), with
     abnormal reports above normal ones.
@@ -1017,6 +1259,10 @@ recordings are not drawn.
    * Corrected MAE on an external cohort therefore measures how well the hospital line fits that
      cohort as much as how good the model is. For comparing models after correction, use the
      spread around each cohort's own line (Table 4.3), or fit the line on healthy recordings.
+   * Gemein et al.'s variant (a quadratic on out-of-fold normal reports) reduces the problem but
+     does not remove it. It lowers the corrected MAE on LEMON, Dortmund, TDBRAIN and SRM by
+     0.1–0.5 years and leaves the test split unchanged. It is best fitted on the source that matches the
+     corrected recordings (Section 4, Table 4.7).
 5. **The clinical findings do not depend on the encoder.**
    * The three ensembles give the same brain-age gaps per group: dementia, stroke, multiple
      sclerosis and abnormal EEG about +2 to +3 years against healthy people of the same age and
@@ -1030,8 +1276,8 @@ recordings are not drawn.
   five).
 * The pathology analysis on out-of-fold predictions of all training-cohort recordings, for more
   power than the 7,338 Harvard test recordings.
-* The age-bias correction: fit it on healthy hospital recordings (and test a quadratic term for
-  ages above 75), then repeat Table 4.2; for cohorts with enough controls, fit it on those
-  controls.
+* The age-bias correction: adopt Gemein et al.'s variant fitted per source (Harvard out-of-fold
+  normal reports for Harvard and the external cohorts) as the report's correction, then repeat
+  Tables 4.2, 4.3 and Section 5. For cohorts with enough controls, fit it on those controls.
 * Which settings of the REVE protocol carry its gain: the head-only first epoch, the
   electrode-position noise, mixup α = 1.

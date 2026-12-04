@@ -337,14 +337,38 @@ def band_sets(x):
     return [("all ages", x)] + [(name, x[(x["age"] >= lo) & (x["age"] < hi)]) for lo, hi, name in BANDS]
 
 
-def bias_corrected(x, fit, models):
-    """``x`` with each model's prediction corrected by the linear age bias fitted on ``fit``
-    (gap = a + b * age, OLS; ``labram/eval/cv_compare.py::bias_correct``): prediction - (a + b * age)."""
-    from labram.eval.cv_compare import bias_correct
+def bias_curve(fit, model, degree=1):
+    """Coefficients (highest power first) of the least-squares polynomial of the gap on the real age
+    of ``model`` on ``fit`` (``np.polyfit``): degree 1 = the line (a, b) of report Eq. (2.5),
+    degree 2 = the quadratic of Eq. (2.6)."""
+    return np.polyfit(fit["age"], fit[model] - fit["age"], degree)
+
+
+def bias_corrected(x, fit, models, degree=1, source=None):
+    """``x`` with each model's prediction minus the polynomial of the gap on the real age fitted on
+    ``fit`` (``bias_curve``; degree 1 is ``labram/eval/cv_compare.py::bias_correct``). ``source``
+    maps a model to the column of ``fit`` that holds its predictions (default: the same column)."""
     out = x.copy()
     for m in models:
-        out[m] = x["age"] + bias_correct(x[m] - x["age"], x["age"], fit[m] - fit["age"], fit["age"])
+        q = bias_curve(fit, (source or {}).get(m, m), degree)
+        out[m] = x[m] - np.polyval(q, x["age"])
     return out
+
+
+# out of fold, each ensemble is represented by the fold models it averages (``cv_validation``)
+OOF_SOURCE = {P4ENS: P4, REVEENS: RV, BOTH: PAIR}
+
+
+def gemein(x, models, oof, degree=2, status=("normal",)):
+    """``x`` with the age-bias correction of Gemein et al. 2024 ("gap quad, normal"; report
+    Eqs. (2.6), (2.7)): the quadratic of the gap on the real age, fitted on the out-of-fold
+    predictions (``cv_validation``) of the recordings with a ``status`` report, subtracted from each
+    prediction. An ensemble's curve is fitted on its fold models (``OOF_SOURCE``): every recording
+    there is scored by the models of the fold that held it out, as the test split is by the
+    ensemble. ``labram/eval/research_summary.py::bias_corrected_test`` is the same correction for
+    the TUAB experiments."""
+    fit = oof if status is None else oof[oof["label"].isin(status)]
+    return bias_corrected(x, fit, models, degree, OOF_SOURCE)
 
 
 def gap_line(x, model, ages=(25, 70)):
@@ -378,19 +402,22 @@ def bias_fit(x, model):
     return float(a), float(b)
 
 
-def corrected(x, models, fit=None, folds=5, cluster="subject", seed=0):
+def corrected(x, models, fit=None, folds=5, cluster="subject", seed=0, degree=1, status=None):
     """``x`` with the age-bias correction of each model's prediction (report Eq. (2.5)). With
     ``fit`` the line is fitted there (the external cohorts: on the adult test split); without it,
     it is cross-fitted inside ``x`` by person: the people are dealt into ``folds`` parts and each
-    part is corrected with the line fitted on the others, so no recording corrects itself."""
+    part is corrected with the line fitted on the others, so no recording corrects itself.
+    ``degree`` 2 fits a quadratic instead; ``status`` restricts the fit to recordings with those
+    report labels (``("normal",)``)."""
+    pick = (lambda f: f) if status is None else (lambda f: f[f["label"].isin(status)])
     if fit is not None:
-        return bias_corrected(x, fit, models)
+        return bias_corrected(x, pick(fit), models, degree)
     people = x[cluster].unique()
     part = pd.Series(np.random.default_rng(seed).permutation(len(people)) % folds, index=people)
     k = part.reindex(x[cluster]).to_numpy()
     out = x.copy()
     for j in range(folds):
-        out.loc[k == j, models] = bias_corrected(x[k == j], x[k != j], models)[models]
+        out.loc[k == j, models] = bias_corrected(x[k == j], pick(x[k != j]), models, degree)[models]
     return out
 
 
