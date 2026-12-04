@@ -67,6 +67,10 @@ from `labram/eval/fm_compare.py`.
   that of the reference (P4ens (LaBraM) unless stated) on the same recordings: negative means the
   model is better. **[lo, hi]** is the 95 % interval of Δ. The **gap** of a recording is predicted
   minus real age: positive means the model sees the person as older than they are.
+* **Bold MAE.** In every table that compares MAEs, the lowest MAE of a comparison and every MAE at
+  most 0.15 years above it are in bold, compared as displayed (`fm_compare.py::best_marks`). Unless
+  a table states otherwise, the comparison is across the models of one row. Bold is a reading aid,
+  not a test: Δ and its interval decide (Section 2).
 * **Data use.** Recordings of Temple, Harvard, TDBRAIN and SRM appear only as group statistics;
   groups with fewer than 30 recordings or 10 people are not shown. Single recordings are plotted
   only for LEMON, Dortmund and CHBP, whose terms allow per-recording values to be published
@@ -156,14 +160,32 @@ plt.rcParams.update({"figure.dpi": 110, "font.size": 10.5, "axes.titlesize": 12,
 pd.set_option("display.width", 220)
 
 
-def table(df, number, digits=2):
+def table(df, number, digits=2, best=(), best_rows=(), star=()):
     # Show a numbered table (its title is the Markdown heading above) and keep a Markdown copy.
     # Column names use the short names of the ensembles (P4ens, REVEens, Both); Δ cells do not wrap.
-    df = df.rename(columns=lambda c: str(c).replace(fc.BOTH, "Both").replace(fc.P4ENS, "P4ens"))
+    # best: column groups whose MAEs are compared within each row, best_rows: row groups compared
+    # within each column; the lowest MAE and every MAE at most fc.BEST_WITHIN years above it are bold.
+    # star: (a, b) column pairs; the lower MAE of the two gets a *.
+    short = lambda c: str(c).replace(fc.BOTH, "Both").replace(fc.P4ENS, "P4ens")  # noqa: E731
+    df = df.rename(columns=short)
+    bold, starred = fc.best_marks(df, [[short(c) for c in g] for g in best], best_rows,
+                                  [(short(a), short(b)) for a, b in star], digits)
+    fmt = lambda v: f"{v:.{digits}f}"  # noqa: E731
+    shown = df.copy()
+    for c in {short(c) for pair in star for c in pair}:
+        shown[c] = ["–" if pd.isna(v) else fmt(v) + ("*" if s else "") for v, s in zip(df[c], starred[c])]
+    md = shown.astype(object)
+    for c in md.columns:
+        for i in md.index[bold[c].to_numpy()]:
+            v = md.at[i, c]
+            md.at[i, c] = "**" + (v if isinstance(v, str) else fmt(v)).replace("-", "−") + "**"
     with open(os.path.join(TABLES, f"table_{number.replace('.', '_')}.md"), "w") as fh:
-        fh.write(fc.md_table(df, digits=digits) + "\n")
-    sty = numbered_table(df, number, "", precision=digits)
-    delta = [c for c in df.columns if str(c).startswith("Δ")]
+        fh.write(fc.md_table(md, digits=digits) + "\n")
+    sty = numbered_table(shown, number, "", precision=digits)
+    if bold.to_numpy().any():
+        css = pd.DataFrame(np.where(bold, "font-weight: bold", ""), index=shown.index, columns=shown.columns)
+        sty = sty.apply(lambda _: css, axis=None)
+    delta = [c for c in shown.columns if str(c).startswith("Δ")]
     display(sty.set_properties(subset=delta, **{"white-space": "nowrap"}) if delta else sty)
 
 
@@ -271,18 +293,19 @@ The fine-tuning recipes of Table 1.1:
 ### Table 1.2. Development runs on fold 0
 
 The recipes were chosen on fold 0 of the split; MAE in years (Eq. (2.1)) on the validation fold
-and on the test split, each run at its best validation epoch. **CB5_L1** and **RV5_L1** are the
-recipes kept; RV5_L1 was then trained on all five folds.
+and on the test split, each run at its best validation epoch. † marks the recipes kept (CB5_L1,
+RV5_L1); RV5_L1 was then trained on all five folds. Bold: the lowest MAE of each column and every
+MAE at most 0.15 years above it (the stopped run RV4_L1 not compared).
 
 | Run | Encoder and recipe | Validation | Test |
 |---|---|---|---|
 | P4_L1 | LaBraM, P4 recipe | 6.59 | 6.06 |
 | CB4_L1 | CBraMod, P4 recipe | 8.56 | 8.19 |
-| **CB5_L1** | **CBraMod, its authors' settings** | **7.18** | **6.72** |
+| CB5_L1 † | CBraMod, its authors' settings | 7.18 | 6.72 |
 | RV4_L1 | REVE, P4 recipe | stopped after epoch 5 (7.87 at that epoch) | (7.57 at that epoch) |
 | RV4T6_L1 | REVE, P4 recipe, only the last 6 of 22 layers trained | 7.17 | 6.63 |
-| RV4DP_L1 | REVE, P4 recipe with stochastic depth | 6.55 | 5.94 |
-| **RV5_L1** | **REVE, its authors' protocol** | **6.43** | **5.81** |
+| RV4DP_L1 | REVE, P4 recipe with stochastic depth | **6.55** | **5.94** |
+| RV5_L1 † | REVE, its authors' protocol | **6.43** | **5.81** |
 
 The encoder alone does not decide the result: with the P4 recipe REVE over-fitted, and CBraMod
 gained 1.5 years from its authors' settings (Table 1.2).
@@ -313,7 +336,7 @@ Inference speed: windows per second for all members together (from Table 1.1).
 |---|---|---|---|
 | Members | 5 LaBraM models (P4_L1, folds 0–4) | 5 REVE models (RV5_L1, folds 0–4) | the 10 models, each ensemble at half weight |
 | Parameters | 29.2 M | 346.3 M | 375.5 M |
-| Validation MAE of the members | 6.58 | 6.43 | – |
+| Validation MAE of the members | **6.58** | **6.43** | – |
 | Training time | about 65 h | about 195 h | about 260 h |
 | Inference speed | 545 windows/s | 164 windows/s | 126 windows/s |
 
@@ -432,7 +455,7 @@ Dortmund and SRM hold only healthy adults, CHBP healthy adults recorded with a d
 code(r"""
 SETS = cohort_sets(test_all, ext)
 T31 = fc.compare(SETS, M, deltas=DELTAS, ref=fc.P4ENS)
-table(fc.shown(T31, DELTAS), "3.1")
+table(fc.shown(T31, DELTAS), "3.1", best=[M])
 """, tags=("md-table:3.1",))
 md(r"""
 ### Figure 3.1. Single fold models and ensembles against LaBraM per cohort
@@ -519,7 +542,7 @@ for fam, src in SOURCES:
     x = oof[oof["family"] == fam]
     CVSETS += [(f"Out of fold, {src}", x)] + by_status(f"Out of fold, {src}", x)
 T32 = fc.compare(CVSETS, [fc.P4, fc.RV, fc.PAIR], deltas=(fc.RV, fc.PAIR), ref=fc.P4)
-table(fc.shown(T32, (fc.RV, fc.PAIR)), "3.2")
+table(fc.shown(T32, (fc.RV, fc.PAIR)), "3.2", best=[[fc.P4, fc.RV, fc.PAIR]])
 """, tags=("md-table:3.2",))
 md(r"""
 **What Table 3.2 shows.**
@@ -577,7 +600,7 @@ sets = [("Validation fold 0", val), ("Test, all", test_all),
         ("Test, Temple", test_all[test_all["family"] == "temple"])]
 sets += [(fc.NAME[c], ext[ext["cohort"] == c]) for c in fc.EXTERNAL]
 T33 = fc.compare(sets, [fc.P4, fc.CB], deltas=(fc.CB,), ref=fc.P4)
-table(fc.shown(T33, (fc.CB,)), "3.4")
+table(fc.shown(T33, (fc.CB,)), "3.4", best=[[fc.P4, fc.CB]])
 """, tags=("md-table:3.4",))
 md(r"""
 * **Single REVE models** (Table 3.3):
@@ -769,7 +792,8 @@ Dortmund and TDBRAIN with 24 LEMON recordings.
 MAE in years (Eq. (2.1)) of the three ensembles per age band of the adult test recordings and of
 the external cohorts together (External, all ages = the five cohorts pooled; for the test split
 that row is Table 3.1's Test, all); Δ against P4ens (LaBraM) (Eq. (2.2)) with its 95 % interval;
-n = recordings, People = the people they come from.
+n = recordings, People = the people they come from. The same per source and report status
+(Tables 4.8, 4.9) and per external cohort (Table 4.10) is at the end of this section.
 """)
 code(r"""
 parts = []
@@ -779,7 +803,7 @@ for name, x in (("Test", test), ("External", ext)):
     parts.append(t)
 T41 = pd.concat(parts)
 T41.index.name = ""
-table(fc.shown(T41, DELTAS), "4.1")
+table(fc.shown(T41, DELTAS), "4.1", best=[M])
 """, tags=("md-table:4.1",))
 md(r"""
 ### Figure 4.1. MAE per age band
@@ -854,7 +878,9 @@ md(r"""
 MAE in years (Eq. (2.1)) of each ensemble as predicted ("before", the MAE of Table 3.1) and after
 the age-bias correction ("after", Eq. (2.5)), per cohort and report status; Δ after = Δ of the
 corrected predictions against the corrected P4ens (LaBraM) (Eq. (2.2)) with its 95 % interval.
-Rows as Table 3.1.
+Rows as Table 3.1. * marks, for each ensemble, the lower of its MAE before and after the correction
+(none when they are equal). Bold compares the three ensembles, before and after the correction
+separately.
 """)
 code(r"""
 before = T31
@@ -868,7 +894,8 @@ for m in M:
 for m in DELTAS:
     T42[f"Δ {SHORT[m]} after"] = [fc.fmt_delta(d, lo, hi) if pd.notna(d) else "–"
                                   for d, lo, hi in zip(after[f"Δ {m}"], after[f"Δ {m} lo"], after[f"Δ {m} hi"])]
-table(T42, "4.2")
+table(T42, "4.2", best=[[f"{SHORT[m]} before" for m in M], [f"{SHORT[m]} after" for m in M]],
+      star=[(f"{SHORT[m]} before", f"{SHORT[m]} after") for m in M])
 """, tags=("md-table:4.2",))
 md(r"""
 * **Fitted correction lines.** Eq. (2.5) fitted on the adult test split gives nearly the same line
@@ -1122,7 +1149,7 @@ MAE in years (Eq. (2.1)) of P4ens (LaBraM) and REVEens after Eq. (2.5) ("(2.5)",
 columns of Table 4.2) and after Gemein et al.'s variant ("(2.7)"); Δ = MAE after Eq. (2.7) minus
 MAE after Eq. (2.5) of the same model on the same recordings (Eq. (2.2)), with its 95 % interval
 (people resampled): negative when Gemein's variant gives the lower corrected MAE. Rows as
-Table 3.1.
+Table 3.1. Bold compares the two models, after each correction separately.
 """)
 code(r"""
 CUR, GEM = dict(cohort_sets(test_c, ext_c)), dict(cohort_sets(test_g, ext_g))
@@ -1137,7 +1164,7 @@ for name, x in SETS:
     rows.append(row)
 T44 = pd.DataFrame(rows).set_index("")
 T44.index.name = ""
-table(T44, "4.4")
+table(T44, "4.4", best=[["P4ens (2.5)", "REVEens (2.5)"], ["P4ens (2.7)", "REVEens (2.7)"]])
 """, tags=("md-table:4.4",))
 md(r"""
 ### Table 4.5. Mean gap after each correction
@@ -1164,7 +1191,7 @@ resampled), each model corrected with its own curve.
 """)
 code(r"""
 T46 = fc.compare(cohort_sets(test_g, ext_g), M, deltas=DELTAS, ref=fc.P4ENS)
-table(fc.shown(T46, DELTAS), "4.6")
+table(fc.shown(T46, DELTAS), "4.6", best=[M])
 """, tags=("md-table:4.6",))
 md(r"""
 ### Figure 4.6. Gap per age band after Gemein et al.'s variant
@@ -1185,7 +1212,8 @@ as in Eq. (2.5); or out of fold, Eq. (2.6)), recordings (all, or normal reports 
 (line, or quadratic). "(2.5)" marks the current correction, "(2.7)" Gemein et al.'s variant; the
 last row of each model fits Gemein et al.'s variant on the Harvard out-of-fold normal reports only
 (12,944 recordings). Columns: the test split; Harvard (H) and Temple (T) test recordings with a
-normal or an abnormal report; the five external cohorts.
+normal or an abnormal report; the five external cohorts. Bold compares the rows of one model
+within each column (which combination is best for that model and set).
 """)
 code(r"""
 VARIANTS = [("as predicted", test_all, ext)]
@@ -1215,7 +1243,7 @@ COLS += [(fc.NAME[c], (lambda c: lambda t, e: e[e["cohort"] == c])(c)) for c in 
 T47 = pd.DataFrame({f"{SHORT[m]}: {label}": {col: (lambda x: (x[m] - x["age"]).abs().mean())(f(t, e)) for col, f in COLS}
                     for m in (fc.P4ENS, fc.REVEENS) for label, t, e in VARIANTS}).T
 T47.index.name = ""
-table(T47, "4.7")
+table(T47, "4.7", best_rows=[[i for i in T47.index if i.startswith(SHORT[m] + ":")] for m in (fc.P4ENS, fc.REVEENS)])
 """, tags=("md-table:4.7",))
 md(r"""
 **What Figures 4.5, 4.6 and Tables 4.4–4.7 show.**
@@ -1287,6 +1315,95 @@ md(r"""
      recordings it corrects (here Harvard), or per source.
    * No single curve fitted on hospital data removes the offset of healthy volunteers. That still
      needs a cohort's own controls (remedy (b)).
+""")
+md(r"""
+### Age bands per source, report status and cohort
+
+Table 4.1 pools the test split and the external cohorts. Tables 4.8–4.10 split the same age bands
+by source and EEG-report status (Harvard, Temple) and by external cohort, as predicted (no
+age-bias correction).
+
+### Table 4.8. MAE per age band, Harvard test split by report status
+
+MAE in years (Eq. (2.1)) of the three ensembles per age band of the adult Harvard test recordings:
+all of them, then each report group (normal, abnormal, no report); Δ of REVEens and of P4ens +
+REVEens against P4ens (LaBraM) (Eq. (2.2)) with its 95 % interval (people resampled). n =
+recordings, People = the people they come from; bands with fewer than 30 recordings or 10 people
+are left out.
+""")
+code(r"""
+STATUS_TITLE = {"normal": "Normal report", "abnormal": "Abnormal report", "unlabelled": "No report"}
+
+
+def band_blocks(blocks):
+    # one block of rows per (name, recordings): all ages, then each age band of fc.BANDS that passes
+    # the small-cell limits (fc.compare leaves the others empty; they are dropped here)
+    parts = []
+    for name, x in blocks:
+        t = fc.compare(fc.band_sets(x), M, deltas=DELTAS, ref=fc.P4ENS)
+        t.index = [f"{name}, {i}" for i in t.index]
+        parts.append(t[t["n"].notna()])
+    out = pd.concat(parts)
+    out.index.name = ""
+    return out
+
+
+def status_blocks(x):
+    return [("All", x)] + [(STATUS_TITLE[l], x[x["label"] == l]) for l in ("normal", "abnormal", "unlabelled")
+                           if (x["label"] == l).sum() >= fc.MIN_N]
+
+
+T48 = band_blocks(status_blocks(test[test["family"] == "harvard"]))
+table(fc.shown(T48, DELTAS), "4.8", best=[M])
+""", tags=("md-table:4.8",))
+md(r"""
+### Table 4.9. MAE per age band, Temple test split by report status
+
+As Table 4.8, for the adult Temple test recordings. Most report-group bands have fewer than 30
+recordings and are left out.
+""")
+code(r"""
+T49 = band_blocks(status_blocks(test[test["family"] == "temple"]))
+table(fc.shown(T49, DELTAS), "4.9", best=[M])
+""", tags=("md-table:4.9",))
+md(r"""
+### Table 4.10. MAE per age band, external cohorts
+
+As Table 4.8, for each external cohort, and for TDBRAIN also its healthy group and all others.
+LEMON has only young and old adults, SRM and CHBP mostly people under 40 (Table 1.4).
+""")
+code(r"""
+blocks = []
+for c in fc.EXTERNAL:
+    x = ext[ext["cohort"] == c]
+    blocks.append((fc.NAME[c], x))
+    if c == "tdbrain":
+        blocks += [("TDBRAIN, healthy", x[x["label"] == "normal"]), ("TDBRAIN, all others", x[x["label"] != "normal"])]
+T410 = band_blocks(blocks)
+table(fc.shown(T410, DELTAS), "4.10", best=[M])
+""", tags=("md-table:4.10",))
+md(r"""
+**What Tables 4.8–4.10 show.**
+
+* **Harvard** (Table 4.8):
+  * From 30 to 69 years REVEens is better than P4ens (LaBraM) in 9 of the 12 report-group bands,
+    most at 40–49 (normal reports −0.96, abnormal −0.78, no report −0.58 years).
+  * At 18–29 and at 70+ it is level in every report group; every interval includes 0.
+  * P4ens + REVEens is better than P4ens in 11 of the 12 report-group bands from 30 to 69 years
+    (not abnormal reports at 30–39) and worse in none.
+* **Temple** (Table 4.9): with 31–52 recordings per band, no difference has an interval that
+  excludes 0. REVEens's MAE is 0.5–0.7 years higher at 18–29 and from 50 on and lower at 30–49;
+  P4ens + REVEens stays within 0.4 years of P4ens in every band.
+* **External cohorts** (Table 4.10):
+  * The compression of REVE (Figure 4.2) shows within the cohorts. REVEens is worse than P4ens
+    at 18–29 on Dortmund (+0.73), TDBRAIN (+0.56) and SRM (+2.19) and at 70+ on TDBRAIN (+1.45),
+    and better at 50–69 on Dortmund (−0.62, −0.72) and at 40–59 on TDBRAIN (−0.62, −1.00). LEMON
+    and CHBP point the same way at 18–29 (+0.20, +1.06), with intervals that include 0.
+  * TDBRAIN's healthy group and its other adults show the same pattern (18–29: +1.03 and +0.40;
+    50–59: −1.97 and −0.89).
+  * P4ens + REVEens is worse than P4ens only at 18–29 on Dortmund (+0.21) and SRM (+0.93), and
+    better at 30–69 on TDBRAIN, at 50–69 on Dortmund, at 30–39 on SRM (−0.89) and at 40–49 on CHBP
+    (−1.86).
 """)
 
 # ---------------------------------------------------------------------------------------------- 5
@@ -1590,7 +1707,7 @@ for k in KEY:
     T61[k] = x[f"mae_{k}"].to_numpy()
 for k in ("REVEens", "Both"):
     T61[f"Δ {k}"] = [fc.fmt_delta(d, lo, hi) for d, lo, hi in zip(x[f"d_{k}"], x[f"d_{k}_lo"], x[f"d_{k}_hi"])]
-table(T61.set_index("Group"), "6.1")
+table(T61.set_index("Group"), "6.1", best=[list(KEY)])
 """, tags=("md-table:6.1",))
 md(r"""
 ### Table 6.2. Brain-age gap per group, adjusted for age and sex

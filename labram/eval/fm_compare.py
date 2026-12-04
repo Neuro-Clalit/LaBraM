@@ -434,6 +434,38 @@ def ensemble_json(x, path, models=None):
     return path
 
 
+BEST_WITHIN = 0.15      # years: an MAE this close to the best one of its comparison is shown in bold
+
+
+def best_marks(df, groups=(), row_groups=(), pairs=(), digits=2, within=BEST_WITHIN):
+    """Cells to mark in a table of MAEs (years), compared as displayed (rounded to ``digits``).
+
+    ``groups``: lists of columns compared within each row; ``row_groups``: lists of index labels
+    compared within each numeric column. A cell is bold when it is at most ``within`` years above the
+    lowest MAE of its comparison (which needs at least two values). ``pairs``: (a, b) columns; in each
+    row the lower of the two gets a star (none when they are equal). Returns two boolean frames
+    shaped like ``df`` (bold, star); the index must be unique."""
+    num = df.apply(pd.to_numeric, errors="coerce").round(digits)
+    bold = pd.DataFrame(False, index=df.index, columns=df.columns)
+    star = bold.copy()
+
+    def near_best(v):
+        ok = v.dropna()
+        return v <= ok.min() + within + 1e-9 if len(ok) >= 2 else pd.Series(False, index=v.index)
+
+    for cols in groups:
+        cols = list(cols)
+        bold[cols] = bold[cols] | num[cols].apply(near_best, axis=1)
+    for rows in row_groups:
+        rows = list(rows)
+        for c in num.columns:
+            bold.loc[rows, c] = bold.loc[rows, c] | near_best(num.loc[rows, c])
+    for a, b in pairs:
+        star[a] = star[a] | (num[a] < num[b])
+        star[b] = star[b] | (num[b] < num[a])
+    return bold, star
+
+
 def md_table(df, index=True, digits=2):
     """A frame as a Markdown pipe table (numbers with ``digits`` decimals, NaN as an en dash)."""
     def cell(v):
