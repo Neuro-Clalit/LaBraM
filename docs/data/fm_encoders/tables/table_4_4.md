@@ -1,4 +1,4 @@
-|  | n | P4ens (2.5) | P4ens (2.7) | Δ P4ens | REVEens (2.5) | REVEens (2.7) | Δ REVEens |
+|  | n | P4ens lin-all | P4ens quad-norm | Δ P4ens | REVEens lin-all | REVEens quad-norm | Δ REVEens |
 |---|---|---|---|---|---|---|---|
 | Test, all | 7,612 | 5.53 | 5.53 | −0.00 [−0.05, +0.04] | **5.25** | **5.29** | +0.04 [−0.01, +0.09] |
 | Test, Harvard | 7,338 | 5.53 | 5.54 | +0.01 [−0.04, +0.05] | **5.23** | **5.28** | +0.05 [+0.00, +0.10] |

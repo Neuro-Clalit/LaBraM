@@ -120,7 +120,7 @@ from `labram/eval/fm_compare.py`.
   Fitting on normal reports helps the healthy cohorts; the quadratic helps the test split. Fitting
   out of fold costs 0.17 years on the test split here, because half of the out-of-fold normal
   reports are Temple's, whose bias is steeper; fitted on Harvard's alone it does not
-  (Table 4.7). REVEens stays ahead of P4ens after it (Table 4.6).
+  (Tables 4.7, 4.8). REVEens stays ahead of P4ens after it (Table 4.6).
 * **Brain age per pathology.** All three see the same groups as older than healthy people of the
   same age and sex: dementia about +2.9, stroke +2.5 to +2.6, abnormal EEG reports +1.9 to +2.0
   years (Table 6.2, Figure 6.1). In units of the reference group's spread, REVEens's gaps are
@@ -428,7 +428,19 @@ models, REVEens on the REVE fold models, P4ens + REVEens on the mean of a fold's
 (`fm_compare.py::gemein`; for the TUAB experiments the same correction is
 `labram/eval/research_summary.py::bias_corrected_test(degree=2, fit_status=("normal",))`). Its zero
 is "as expected for a person with a normal EEG report of this age", so patient groups keep their
-clinical gap above 0. Section 4 compares it with Eq. (2.5) (Figures 4.5, 4.6, Tables 4.4–4.7).
+clinical gap above 0. Section 4 compares it with Eq. (2.5) (Figures 4.5, 4.6, Tables 4.4–4.8).
+
+**Short names of the corrections.** Tables and figures name a correction by its curve and the
+recordings it is fitted on:
+
+* **lin-all**: Eq. (2.5), a line fitted on all recordings of the test split (the correction of
+  this report).
+* **quad-norm**: Eq. (2.7), a quadratic fitted on the out-of-fold recordings with a normal report
+  (Gemein et al.).
+
+Tables 4.7 and 4.8 cross the three choices and add the fit set after a comma: "test" (the test
+split, cross-fitted by person) or "OOF" (out of fold, Eq. (2.6)); for example "lin-norm, OOF" is a
+line fitted on the out-of-fold normal reports.
 
 **Decision rule** (fixed before the runs). A difference counts when its 95 % interval excludes 0
 ("better" or "worse"); otherwise the models are "level". A difference without an interval counts
@@ -793,7 +805,7 @@ MAE in years (Eq. (2.1)) of the three ensembles per age band of the adult test r
 the external cohorts together (External, all ages = the five cohorts pooled; for the test split
 that row is Table 3.1's Test, all); Δ against P4ens (LaBraM) (Eq. (2.2)) with its 95 % interval;
 n = recordings, People = the people they come from. The same per source and report status
-(Tables 4.8, 4.9) and per external cohort (Table 4.10) is at the end of this section.
+(Tables 4.9–4.13) and per external cohort (Table 4.14) is at the end of this section.
 """)
 code(r"""
 parts = []
@@ -1103,17 +1115,19 @@ Gemein et al.'s variant (Eqs. (2.6), (2.7)) changes three choices of Eq. (2.5) a
 fitted out of fold instead of on the test split, on normal reports instead of all recordings, and
 with a quadratic instead of a line. Figure 4.5 shows the two curves and the recordings they are
 fitted on, Tables 4.4 and 4.5 the MAE and the mean gap after each, Table 4.6 the model comparison
-after Gemein's variant, Figure 4.6 its left-over bias per age band, and Table 4.7 the effect of
-each of the three choices on its own. Eq. (2.5) stays the correction of the rest of the report.
+after Gemein's variant, Figure 4.6 its left-over bias per age band, and Tables 4.7 (P4ens) and
+4.8 (REVEens) the effect of each of the three choices on its own. Short names (Section 2):
+**lin-all** = Eq. (2.5), the current correction; **quad-norm** = Eq. (2.7), Gemein et al.'s
+variant. lin-all stays the correction of the rest of the report.
 
-### Figure 4.5. The line of Eq. (2.5), Gemein et al.'s curve and the recordings they are fitted on
+### Figure 4.5. The lin-all line, the quad-norm curve and the recordings they are fitted on
 
 Mean gap (Eq. (2.3)) per 5-year age bin, plotted at the bin's mean age, with its 95 % interval
 (Eq. (2.4)); bins with fewer than 30 recordings or 10 people are left out. Grey squares: the adult
-test split scored by the ensemble, the fit set of Eq. (2.5). Purple and orange circles: the
-out-of-fold recordings with a normal report from Harvard and from Temple, scored by the fold
-models, together the fit set of Eq. (2.6). Black dashed: the line of Eq. (2.5); black solid:
-the curve of Eq. (2.6). (a) P4ens (LaBraM) and its LaBraM fold models, (b) REVEens and its REVE
+test split scored by the ensemble, the fit set of lin-all (Eq. (2.5)). Purple and orange circles:
+the out-of-fold recordings with a normal report from Harvard and from Temple, scored by the fold
+models, together the fit set of quad-norm (Eq. (2.6)). Black dashed: the lin-all line; black
+solid: the quad-norm curve. (a) P4ens (LaBraM) and its LaBraM fold models, (b) REVEens and its REVE
 fold models. Recordings in brackets.
 """)
 code(r"""
@@ -1123,7 +1137,7 @@ fig, axes = plt.subplots(1, 2, figsize=(11.5, 5.8), sharey=True)
 ages = np.linspace(18, 90, 73)
 for ax, m in zip(axes, (fc.P4ENS, fc.REVEENS)):
     src = fc.OOF_SOURCE[m]
-    series = [("Test split, all (fit set of Eq. (2.5))", test, m, "test", "s"),
+    series = [("Test split, all (fit set of lin-all)", test, m, "test", "s"),
               ("Out of fold, Harvard, normal report", NORMAL_OOF[NORMAL_OOF["family"] == "harvard"], src, "harvard", "o"),
               ("Out of fold, Temple, normal report", NORMAL_OOF[NORMAL_OOF["family"] == "temple"], src, "temple", "o")]
     ax.axhline(0, color=fc.MUTED, lw=1, zorder=1)
@@ -1132,9 +1146,9 @@ for ax, m in zip(axes, (fc.P4ENS, fc.REVEENS)):
         ax.errorbar(b["age"] + (k - 1) * 0.5, b["gap"], yerr=1.96 * b["se"], color=FIT_COLOR[key], marker=marker,
                     ms=4.5, lw=0, elinewidth=1.2, capsize=2, zorder=3, label=f"{label} ({len(x):,})")
     ax.plot(ages, np.polyval(fc.bias_curve(test, m, 1), ages), color=fc.INK, lw=1.6, ls=(0, (5, 3)), zorder=4,
-            label="line of Eq. (2.5)")
+            label="lin-all: line, all test recordings, Eq. (2.5)")
     ax.plot(ages, np.polyval(fc.bias_curve(NORMAL_OOF, src, 2), ages), color=fc.INK, lw=1.8, zorder=4,
-            label="Gemein et al.'s curve, Eq. (2.6)")
+            label="quad-norm: quadratic, out-of-fold normal reports, Eq. (2.6)")
     ax.set_title(m)
     ax.set_xlabel("real age (years)")
     fc.style(ax)
@@ -1143,13 +1157,14 @@ fig.legend(*axes[0].get_legend_handles_labels(), loc="lower center", bbox_to_anc
 finish(fig, list(axes), "gemein_curves.png", rect=(0, 0.13, 1, 1))
 """, tags=("md-figure:gemein_curves.png",))
 md(r"""
-### Table 4.4. MAE after the current correction and after Gemein et al.'s variant
+### Table 4.4. MAE after lin-all and after quad-norm
 
-MAE in years (Eq. (2.1)) of P4ens (LaBraM) and REVEens after Eq. (2.5) ("(2.5)", the "after"
-columns of Table 4.2) and after Gemein et al.'s variant ("(2.7)"); Δ = MAE after Eq. (2.7) minus
-MAE after Eq. (2.5) of the same model on the same recordings (Eq. (2.2)), with its 95 % interval
-(people resampled): negative when Gemein's variant gives the lower corrected MAE. Rows as
-Table 3.1. Bold compares the two models, after each correction separately.
+MAE in years (Eq. (2.1)) of P4ens (LaBraM) and REVEens after lin-all (Eq. (2.5), the current
+correction; the "after" columns of Table 4.2) and after quad-norm (Eq. (2.7), Gemein et al.'s
+variant); Δ = MAE after quad-norm minus MAE after lin-all of the same model on the same recordings
+(Eq. (2.2)), with its 95 % interval (people resampled): negative when quad-norm gives the lower
+corrected MAE. Rows as Table 3.1. Bold compares the two models, after each correction
+separately.
 """)
 code(r"""
 CUR, GEM = dict(cohort_sets(test_c, ext_c)), dict(cohort_sets(test_g, ext_g))
@@ -1158,45 +1173,47 @@ for name, x in SETS:
     c, g = CUR[name], GEM[name]
     row = {"": name, "n": f"{len(x):,}"}
     for m in (fc.P4ENS, fc.REVEENS):
-        row[f"{SHORT[m]} (2.5)"] = (c[m] - c["age"]).abs().mean()
-        row[f"{SHORT[m]} (2.7)"] = (g[m] - g["age"]).abs().mean()
+        row[f"{SHORT[m]} lin-all"] = (c[m] - c["age"]).abs().mean()
+        row[f"{SHORT[m]} quad-norm"] = (g[m] - g["age"]).abs().mean()
         row[f"Δ {SHORT[m]}"] = fc.fmt_delta(*fc.paired_delta(g[m] - g["age"], c[m] - c["age"], c["subject"]))
     rows.append(row)
 T44 = pd.DataFrame(rows).set_index("")
 T44.index.name = ""
-table(T44, "4.4", best=[["P4ens (2.5)", "REVEens (2.5)"], ["P4ens (2.7)", "REVEens (2.7)"]])
+table(T44, "4.4", best=[["P4ens lin-all", "REVEens lin-all"], ["P4ens quad-norm", "REVEens quad-norm"]])
 """, tags=("md-table:4.4",))
 md(r"""
 ### Table 4.5. Mean gap after each correction
 
-Mean corrected gap (Eq. (2.3)) in years of the three ensembles after Eq. (2.5) ("(2.5)") and after
-Gemein et al.'s variant ("(2.7)"), per cohort and report status (rows as Table 3.1). After
-Eq. (2.5), 0 is the average hospital patient of the same age; after Eq. (2.7), a person of the
-same age with a normal EEG report. Negative: the cohort looks younger than that.
+Mean corrected gap (Eq. (2.3)) in years of the three ensembles after lin-all (Eq. (2.5)) and after
+quad-norm (Eq. (2.7)), per cohort and report status (rows as Table 3.1). After lin-all, 0 is the
+average hospital patient of the same age; after quad-norm, a person of the same age with a normal
+EEG report. Negative: the cohort looks younger than that.
 """)
 code(r"""
 T45 = pd.DataFrame(index=T44.index)
 T45["n"] = T44["n"]
 for m in M:
-    for key, sets in (("(2.5)", CUR), ("(2.7)", GEM)):
+    for key, sets in (("lin-all", CUR), ("quad-norm", GEM)):
         T45[f"{SHORT[m]} {key}"] = [(sets[n][m] - sets[n]["age"]).mean() for n in T45.index]
 table(T45, "4.5")
 """, tags=("md-table:4.5",))
 md(r"""
-### Table 4.6. The three ensembles after Gemein et al.'s variant
+### Table 4.6. The three ensembles after quad-norm
 
-As Table 3.1, after Gemein et al.'s variant (Eq. (2.7)): MAE in years (Eq. (2.1)) and Δ of
-REVEens and of P4ens + REVEens against P4ens (LaBraM) (Eq. (2.2)) with its 95 % interval (people
-resampled), each model corrected with its own curve.
+As Table 3.1, after quad-norm (Eq. (2.7), Gemein et al.'s variant): MAE in years (Eq. (2.1)) and Δ
+of REVEens and of P4ens + REVEens against P4ens (LaBraM) (Eq. (2.2)) with its 95 % interval
+(people resampled), each model corrected with its own curve. The same models after lin-all: the
+"after" columns of Table 4.2.
 """)
 code(r"""
 T46 = fc.compare(cohort_sets(test_g, ext_g), M, deltas=DELTAS, ref=fc.P4ENS)
-table(fc.shown(T46, DELTAS), "4.6", best=[M])
+QN = {m: f"{SHORT[m]} quad-norm" for m in M}
+table(fc.shown(T46, DELTAS).rename(columns=QN), "4.6", best=[list(QN.values())])
 """, tags=("md-table:4.6",))
 md(r"""
-### Figure 4.6. Gap per age band after Gemein et al.'s variant
+### Figure 4.6. Gap per age band after quad-norm
 
-As Figure 4.4 (same panels), after Gemein et al.'s variant (Eq. (2.7)) instead of Eq. (2.5), each
+As Figure 4.4 (same panels), after quad-norm (Eq. (2.7)) instead of lin-all (Eq. (2.5)), each
 ensemble with its own curve. 0 is the expected gap of a person with a normal EEG report of that
 age, so patient groups are expected above it.
 """)
@@ -1204,32 +1221,32 @@ code(r"""
 band_panels(test_g[test_g["age"] >= 18], ext_g, True, "bias_lines_gemein.png")
 """, tags=("md-figure:bias_lines_gemein.png",))
 md(r"""
-### Table 4.7. Which of the three choices matters
+### Table 4.7. Which of the three choices matters, P4ens (LaBraM)
 
-MAE in years (Eq. (2.1)) of P4ens (LaBraM) and REVEens after each combination of the three choices
-that separate Eq. (2.5) from Gemein et al.'s variant: fit set (test split, cross-fitted by person
-as in Eq. (2.5); or out of fold, Eq. (2.6)), recordings (all, or normal reports only) and degree
-(line, or quadratic). "(2.5)" marks the current correction, "(2.7)" Gemein et al.'s variant; the
-last row of each model fits Gemein et al.'s variant on the Harvard out-of-fold normal reports only
-(12,944 recordings). Columns: the test split; Harvard (H) and Temple (T) test recordings with a
-normal or an abnormal report; the five external cohorts. Bold compares the rows of one model
-within each column (which combination is best for that model and set).
+MAE in years (Eq. (2.1)) of P4ens (LaBraM) after each combination of the three choices that
+separate lin-all (Eq. (2.5)) from quad-norm (Eq. (2.7)). Row names (Section 2): curve (lin = line,
+quad = quadratic), recordings (all, or norm = normal reports only), then the fit set (test = the
+test split, cross-fitted by person; OOF = out of fold, Eq. (2.6)). "lin-all, test" is the current
+correction, "quad-norm, OOF" Gemein et al.'s variant; the last row fits it on the Harvard
+out-of-fold normal reports only (12,944 recordings). Columns: the test split; Harvard (H) and
+Temple (T) test recordings with a normal or an abnormal report; the five external cohorts. Bold
+compares the rows within each column (the best correction for that set).
 """)
 code(r"""
 VARIANTS = [("as predicted", test_all, ext)]
-for where in ("test split", "out of fold"):
-    for recs in ("all", "normal"):
+for where in ("test", "OOF"):
+    for recs in ("all", "norm"):
         for deg in (1, 2):
             status = None if recs == "all" else ("normal",)
-            if where == "test split":
+            if where == "test":
                 t, e = (fc.corrected(test_all, M, degree=deg, status=status),
                         fc.corrected(ext, M, fit=test, degree=deg, status=status))
             else:
                 t, e = fc.gemein(test_all, M, oof, degree=deg, status=status), fc.gemein(ext, M, oof, degree=deg, status=status)
-            mark = {"test split, all, 1": " (2.5)", "out of fold, normal, 2": " (2.7)"}.get(f"{where}, {recs}, {deg}", "")
-            VARIANTS.append((f"{where}, {recs}, {'line' if deg == 1 else 'quadratic'}{mark}", t, e))
+            name = f"{'lin' if deg == 1 else 'quad'}-{recs}, {where}"
+            VARIANTS.append((name + {"lin-all, test": " (current)", "quad-norm, OOF": " (Gemein)"}.get(name, ""), t, e))
 H_OOF = oof[oof["family"] == "harvard"]
-VARIANTS.append(("out of fold, Harvard only, normal, quadratic", fc.gemein(test_all, M, H_OOF), fc.gemein(ext, M, H_OOF)))
+VARIANTS.append(("quad-norm, OOF Harvard only", fc.gemein(test_all, M, H_OOF), fc.gemein(ext, M, H_OOF)))
 
 
 def pick(t, fam, lab):
@@ -1240,13 +1257,31 @@ COLS = [("Test", lambda t, e: t), ("H normal", lambda t, e: pick(t, "harvard", "
         ("H abnormal", lambda t, e: pick(t, "harvard", "abnormal")), ("T normal", lambda t, e: pick(t, "temple", "normal")),
         ("T abnormal", lambda t, e: pick(t, "temple", "abnormal"))]
 COLS += [(fc.NAME[c], (lambda c: lambda t, e: e[e["cohort"] == c])(c)) for c in fc.EXTERNAL]
-T47 = pd.DataFrame({f"{SHORT[m]}: {label}": {col: (lambda x: (x[m] - x["age"]).abs().mean())(f(t, e)) for col, f in COLS}
-                    for m in (fc.P4ENS, fc.REVEENS) for label, t, e in VARIANTS}).T
-T47.index.name = ""
-table(T47, "4.7", best_rows=[[i for i in T47.index if i.startswith(SHORT[m] + ":")] for m in (fc.P4ENS, fc.REVEENS)])
+
+
+def variant_table(m):
+    # MAE of model m for every correction of VARIANTS (rows) and set of COLS (columns)
+    out = pd.DataFrame({label: {col: (lambda x: (x[m] - x["age"]).abs().mean())(f(t, e)) for col, f in COLS}
+                        for label, t, e in VARIANTS}).T
+    out.index.name = ""
+    return out
+
+
+T47 = variant_table(fc.P4ENS)
+table(T47, "4.7", best_rows=[list(T47.index)])
 """, tags=("md-table:4.7",))
 md(r"""
-**What Figures 4.5, 4.6 and Tables 4.4–4.7 show.**
+### Table 4.8. Which of the three choices matters, REVEens
+
+As Table 4.7, for REVEens.
+""")
+code(r"""
+T48 = variant_table(fc.REVEENS)
+table(T48, "4.8", best_rows=[list(T48.index)])
+""", tags=("md-table:4.8",))
+
+md(r"""
+**What Figures 4.5, 4.6 and Tables 4.4–4.8 show.**
 
 1. **The two corrections subtract different curves** (Figure 4.5).
    * At young ages Gemein et al.'s curve lies below the line: +3.8 years at 20 against +5.7 for
@@ -1292,19 +1327,19 @@ md(r"""
      years, Table 4.5), the difference reflects ranking, in line with REVEens's lower spread there
      (Table 4.3). On SRM (−3.0 against +0.2) and Dortmund (−1.9 against −1.0) the offsets differ,
      and most of the difference is offset, as with Eq. (2.5).
-5. **Which choice does what** (Table 4.7; REVEens behaves the same).
-   * **Normal reports only** (line on the test split): lowers P4ens's MAE on every healthy
+5. **Which choice does what** (Table 4.7 for P4ens; REVEens behaves the same, Table 4.8).
+   * **Normal reports only** (lin-norm, test, against lin-all, test): lowers P4ens's MAE on every healthy
      external cohort (LEMON 5.05 → 4.66, Dortmund 5.32 → 5.06, TDBRAIN 5.78 → 5.54, SRM 5.80 →
      5.39) and on normal reports, and raises it on Harvard's abnormal reports (5.84 → 5.93).
-   * **The quadratic** (all recordings of the test split): lowers the test-split MAE by 0.24 years
+   * **The quadratic** (quad-all, test): lowers the test-split MAE by 0.24 years
      (5.53 → 5.29), in every report group, because it follows the bend at old ages. Externally it
      is mixed: LEMON 5.05 → 4.67, Dortmund 5.32 → 5.48, CHBP 7.21 → 7.51.
-   * **Both together** (normal reports, quadratic, test split): 5.36 on the test split and 4.50,
+   * **Both together** (quad-norm, test): 5.36 on the test split and 4.50,
      5.12, 5.47 and 5.38 on LEMON, Dortmund, TDBRAIN and SRM.
    * **Fitting out of fold** instead of on the test split costs 0.17 years on the test split with
-     the same two choices (Gemein et al.'s variant 5.53 against 5.36) and 0.02 to 0.12 years on
+     the same two choices (quad-norm, OOF 5.53 against quad-norm, test 5.36) and 0.02 to 0.12 years on
      LEMON, Dortmund, TDBRAIN and SRM. The cause is the mix of sources, not the held-out fit: fitted
-     on Harvard's out-of-fold normal reports only, the same correction reaches 5.36 on the test
+     on Harvard's out-of-fold normal reports only (quad-norm, OOF Harvard only), it reaches 5.36 on the test
      split and 4.44, 5.08, 5.43 and 5.31 on those four cohorts.
 6. **What follows.**
    * To measure patients against healthy people, Gemein et al.'s choices (normal reports, a
@@ -1319,17 +1354,16 @@ md(r"""
 md(r"""
 ### Age bands per source, report status and cohort
 
-Table 4.1 pools the test split and the external cohorts. Tables 4.8–4.10 split the same age bands
-by source and EEG-report status (Harvard, Temple) and by external cohort, as predicted (no
-age-bias correction).
+Table 4.1 pools the test split and the external cohorts. Tables 4.9–4.14 split the same age bands
+by source and EEG-report status (Harvard: Tables 4.9–4.12, Temple: Table 4.13) and by external
+cohort (Table 4.14), as predicted (no age-bias correction).
 
-### Table 4.8. MAE per age band, Harvard test split by report status
+### Table 4.9. MAE per age band, Harvard test split, all recordings
 
-MAE in years (Eq. (2.1)) of the three ensembles per age band of the adult Harvard test recordings:
-all of them, then each report group (normal, abnormal, no report); Δ of REVEens and of P4ens +
-REVEens against P4ens (LaBraM) (Eq. (2.2)) with its 95 % interval (people resampled). n =
-recordings, People = the people they come from; bands with fewer than 30 recordings or 10 people
-are left out.
+MAE in years (Eq. (2.1)) of the three ensembles per age band of the adult Harvard test recordings;
+Δ of REVEens and of P4ens + REVEens against P4ens (LaBraM) (Eq. (2.2)) with its 95 % interval
+(people resampled). n = recordings, People = the people they come from; bands with fewer than 30
+recordings or 10 people are left out.
 """)
 code(r"""
 STATUS_TITLE = {"normal": "Normal report", "abnormal": "Abnormal report", "unlabelled": "No report"}
@@ -1337,11 +1371,12 @@ STATUS_TITLE = {"normal": "Normal report", "abnormal": "Abnormal report", "unlab
 
 def band_blocks(blocks):
     # one block of rows per (name, recordings): all ages, then each age band of fc.BANDS that passes
-    # the small-cell limits (fc.compare leaves the others empty; they are dropped here)
+    # the small-cell limits (fc.compare leaves the others empty; they are dropped here); an empty
+    # name gives the bands alone as row names
     parts = []
     for name, x in blocks:
         t = fc.compare(fc.band_sets(x), M, deltas=DELTAS, ref=fc.P4ENS)
-        t.index = [f"{name}, {i}" for i in t.index]
+        t.index = [f"{name}, {i}" if name else i for i in t.index]
         parts.append(t[t["n"].notna()])
     out = pd.concat(parts)
     out.index.name = ""
@@ -1353,23 +1388,48 @@ def status_blocks(x):
                            if (x["label"] == l).sum() >= fc.MIN_N]
 
 
-T48 = band_blocks(status_blocks(test[test["family"] == "harvard"]))
-table(fc.shown(T48, DELTAS), "4.8", best=[M])
-""", tags=("md-table:4.8",))
-md(r"""
-### Table 4.9. MAE per age band, Temple test split by report status
+HV_TEST = test[test["family"] == "harvard"]
+table(fc.shown(band_blocks([("", HV_TEST)]), DELTAS), "4.9", best=[M])
+""", tags=("md-table:4.9",))
 
-As Table 4.8, for the adult Temple test recordings. Most report-group bands have fewer than 30
-recordings and are left out.
+md(r"""
+### Table 4.10. MAE per age band, Harvard test split, normal report
+
+As Table 4.9, for the Harvard test recordings with a normal report.
 """)
 code(r"""
-T49 = band_blocks(status_blocks(test[test["family"] == "temple"]))
-table(fc.shown(T49, DELTAS), "4.9", best=[M])
-""", tags=("md-table:4.9",))
+table(fc.shown(band_blocks([("", HV_TEST[HV_TEST["label"] == "normal"])]), DELTAS), "4.10", best=[M])
+""", tags=("md-table:4.10",))
 md(r"""
-### Table 4.10. MAE per age band, external cohorts
+### Table 4.11. MAE per age band, Harvard test split, abnormal report
 
-As Table 4.8, for each external cohort, and for TDBRAIN also its healthy group and all others.
+As Table 4.9, for the Harvard test recordings with an abnormal report.
+""")
+code(r"""
+table(fc.shown(band_blocks([("", HV_TEST[HV_TEST["label"] == "abnormal"])]), DELTAS), "4.11", best=[M])
+""", tags=("md-table:4.11",))
+md(r"""
+### Table 4.12. MAE per age band, Harvard test split, no report
+
+As Table 4.9, for the Harvard test recordings with no EEG report.
+""")
+code(r"""
+table(fc.shown(band_blocks([("", HV_TEST[HV_TEST["label"] == "unlabelled"])]), DELTAS), "4.12", best=[M])
+""", tags=("md-table:4.12",))
+md(r"""
+### Table 4.13. MAE per age band, Temple test split by report status
+
+As Table 4.9, for the adult Temple test recordings: all of them, then each report group. Most
+report-group bands have fewer than 30 recordings and are left out.
+""")
+code(r"""
+T413 = band_blocks(status_blocks(test[test["family"] == "temple"]))
+table(fc.shown(T413, DELTAS), "4.13", best=[M])
+""", tags=("md-table:4.13",))
+md(r"""
+### Table 4.14. MAE per age band, external cohorts
+
+As Table 4.9, for each external cohort, and for TDBRAIN also its healthy group and all others.
 LEMON has only young and old adults, SRM and CHBP mostly people under 40 (Table 1.4).
 """)
 code(r"""
@@ -1379,22 +1439,22 @@ for c in fc.EXTERNAL:
     blocks.append((fc.NAME[c], x))
     if c == "tdbrain":
         blocks += [("TDBRAIN, healthy", x[x["label"] == "normal"]), ("TDBRAIN, all others", x[x["label"] != "normal"])]
-T410 = band_blocks(blocks)
-table(fc.shown(T410, DELTAS), "4.10", best=[M])
-""", tags=("md-table:4.10",))
+T414 = band_blocks(blocks)
+table(fc.shown(T414, DELTAS), "4.14", best=[M])
+""", tags=("md-table:4.14",))
 md(r"""
-**What Tables 4.8–4.10 show.**
+**What Tables 4.9–4.14 show.**
 
-* **Harvard** (Table 4.8):
+* **Harvard** (Tables 4.9–4.12):
   * From 30 to 69 years REVEens is better than P4ens (LaBraM) in 9 of the 12 report-group bands,
     most at 40–49 (normal reports −0.96, abnormal −0.78, no report −0.58 years).
   * At 18–29 and at 70+ it is level in every report group; every interval includes 0.
   * P4ens + REVEens is better than P4ens in 11 of the 12 report-group bands from 30 to 69 years
     (not abnormal reports at 30–39) and worse in none.
-* **Temple** (Table 4.9): with 31–52 recordings per band, no difference has an interval that
+* **Temple** (Table 4.13): with 31–52 recordings per band, no difference has an interval that
   excludes 0. REVEens's MAE is 0.5–0.7 years higher at 18–29 and from 50 on and lower at 30–49;
   P4ens + REVEens stays within 0.4 years of P4ens in every band.
-* **External cohorts** (Table 4.10):
+* **External cohorts** (Table 4.14):
   * The compression of REVE (Figure 4.2) shows within the cohorts. REVEens is worse than P4ens
     at 18–29 on Dortmund (+0.73), TDBRAIN (+0.56) and SRM (+2.19) and at 70+ on TDBRAIN (+1.45),
     and better at 50–69 on Dortmund (−0.62, −0.72) and at 40–59 on TDBRAIN (−0.62, −1.00). LEMON
@@ -1851,7 +1911,7 @@ md(r"""
    * Gemein et al.'s variant (a quadratic on out-of-fold normal reports) reduces the problem but
      does not remove it. It lowers the corrected MAE on LEMON, Dortmund, TDBRAIN and SRM by
      0.1–0.5 years and leaves the test split unchanged. It is best fitted on the source that matches the
-     corrected recordings (Section 4, Table 4.7).
+     corrected recordings (Section 4, Tables 4.7, 4.8).
 5. **The clinical findings do not depend on the encoder.**
    * The three ensembles give the same brain-age gaps per group: dementia, stroke, multiple
      sclerosis and abnormal EEG about +2 to +3 years against healthy people of the same age and

@@ -1,4 +1,4 @@
-|  | n | P4ens (2.5) | P4ens (2.7) | REVEens (2.5) | REVEens (2.7) | Both (2.5) | Both (2.7) |
+|  | n | P4ens lin-all | P4ens quad-norm | REVEens lin-all | REVEens quad-norm | Both lin-all | Both quad-norm |
 |---|---|---|---|---|---|---|---|
 | Test, all | 7,612 | −0.00 | 1.32 | 0.00 | 1.29 | −0.00 | 1.30 |
 | Test, Harvard | 7,338 | 0.02 | 1.35 | 0.03 | 1.34 | 0.03 | 1.35 |

@@ -1,4 +1,4 @@
-|  | n | People | P4ens | REVEens | Both | Δ REVEens | Δ Both |
+|  | n | People | P4ens quad-norm | REVEens quad-norm | Both quad-norm | Δ REVEens | Δ Both |
 |---|---|---|---|---|---|---|---|
 | Test, all | 7,612 | 6,135 | 5.53 | **5.29** | **5.23** | −0.24 [−0.31, −0.17] | −0.30 [−0.34, −0.26] |
 | Test, Harvard | 7,338 | 5,884 | 5.54 | **5.28** | **5.23** | −0.25 [−0.32, −0.18] | −0.31 [−0.35, −0.27] |
