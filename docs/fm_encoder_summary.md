@@ -90,13 +90,15 @@ from `labram/eval/fm_compare.py`.
   correction lowers the MAE over 60 years; under 40 it lowers REVEens's MAE but raises
   P4ens's, whose young healthy adults are predicted only 1–2 years too old (Eq. (2.5): +1.1 to
   +1.9 years at 18–29). CHBP is the one set where Eq. (2.5) is best.
-* **Gap per pathology and age band** (out of fold, Tables 6.3, 6.4, Figures 6.3, 6.4), after a
+* **Gap per pathology and age band** (out of fold, Tables 6.3, 6.4, Figures 6.3–6.5), after a
   quadratic correction fitted on recordings without a coded pathology (healthy reference, no
   report, headache / migraine; Eqs. (6.4), (6.5)). Stroke looks older at every age on Harvard,
   the more so the younger the patient (+5.1 years at 18–29, +0.3 at 70+). Traumatic brain injury
   (+8.6 at 18–29) and substance use (+1.5 to +4.9 in every band) look older on Temple, the only
   source that codes them. Dementia is above 0 from 50 on. Epilepsy and clinical seizures do not
-  look older.
+  look older. Single recordings of every group spread over about ±10 years around these means
+  (Figure 6.5); on the test split, quad-ref puts the patients' gaps 0.7–2.3 years below quad-norm
+  (Figure 6.2(c)).
 * **Brain age per pathology.** All three see the same groups as older than healthy people of the
   same age and sex: dementia about +2.9, stroke +2.5 to +2.6, abnormal EEG reports +1.9 to +2.0
   years (Table 6.2, Figure 6.1). In units of the reference group's spread, REVEens's gaps are
@@ -290,6 +292,9 @@ recordings it is fitted on:
 * **quad-norm**: Eq. (2.7), a quadratic fitted on the out-of-fold recordings with a normal report
   (Gemein et al.).
 * **quad-norm-H**: quad-norm fitted on Harvard's out-of-fold normal reports only (Eq. (4.4)).
+* **quad-ref**: a quadratic per source fitted on the out-of-fold recordings without a coded
+  pathology (healthy reference, no report, headache / migraine; Eqs. (6.4), (6.5)), used in
+  Section 6.
 
 Tables 4.7 and 4.8 cross the three choices and add the fit set after a comma: "test" (the test
 split, cross-fitted by person) or "OOF" (out of fold, Eq. (2.6)); for example "lin-norm, OOF" is a
@@ -1641,7 +1646,7 @@ health records (ICD-10 codes; a person can be in several groups). The Temple tes
 recordings) is too small for its pathology groups (all under 30 people); its abnormal reports are
 compared with its own healthy reference group in Table 6.2. The out-of-fold recordings of both
 sources give the gap per pathology group and age band at the end of this section (Tables 6.3, 6.4,
-Figures 6.3, 6.4). Groups with at least 30 people are
+Figures 6.3–6.5). Groups with at least 30 people are
 shown (all groups: `docs/data/fm_encoders/pathology_ensembles_test.csv`, made by
 `scripts/fm_pathology_compare.py` from the ensembles' test predictions,
 `fm_compare.py::ensemble_json`).
@@ -1723,12 +1728,36 @@ the reference group's spread (Eq. (6.3)).
 
 ![Figure 6.1](figures/fm_encoders/pathology_gap_harvard.png)
 
+**Correction quad-ref.** Figure 6.2(c) and the out-of-fold analysis at the end of this section
+also use a correction whose zero is a hospital recording without a coded pathology. Its fit set
+in source $s$ (Harvard or Temple) is drawn from the adult out-of-fold recordings (Table 3.2):
+
+$$ \begin{aligned} F_{\mathrm{ref},s} = \{\, j \in s :\;& \big(j \in \text{healthy reference} \;\lor\; j \text{ has no EEG report} \\ & \;\lor\; j \in \text{headache / migraine}\big) \\ & \land\; j \notin \text{any other pathology group} \,\} \end{aligned} \tag{6.4} $$
+
+A recording without a health record counts as in no pathology group. The quadratic of Eq. (2.6)
+is fitted on $F_{\mathrm{ref},s}$ and subtracted as in Eq. (2.7), for each model and source:
+
+$$ \hat y^{\mathrm{ref}}_r = \hat y_r - \big(q_{0,s} + q_{1,s}\, y_r + q_{2,s}\, y_r^2\big) \tag{6.5} $$
+
+The fit sets are 23,860 Harvard recordings (84 % without a report) and 12,832 Temple recordings
+(81 % healthy reference; Temple's records code no headache).
+
+* **Ensembles on the test split** (Figure 6.2(c)): the curve is fitted on the out-of-fold
+  predictions of the ensemble's fold models, as for quad-norm (`fm_compare.py::reference_from_oof`).
+  The test split is not among the out-of-fold recordings.
+* **Fold models out of fold** (Tables 6.3, 6.4, Figures 6.3–6.5): cross-fitted by person
+  (`fm_compare.py::reference_corrected`). The people of a source are dealt into 5 parts, and each
+  part is corrected with the curve fitted on the others.
+* On Harvard the quad-ref curve of P4ens (LaBraM) lies 1.1 years below the quad-norm curve at
+  20 years and 0.9–2.1 years above it from 40 to 80 years. Most of its fit set has no report, and
+  these recordings look older than the healthy reference group.
+
 ### Figure 6.2. Distribution of the brain-age gap per clinical group, Harvard test split
 
 The gap of the Harvard test recordings of each group for the three ensembles, (a) after lin-all
-(Eq. (2.5)) and (b) after quad-norm (Eq. (2.7)); boxes as in Figure 3.2 (quartiles, median, 5th to
-95th percentile, mean); recordings and mean real age in brackets. A person can be in several
-pathology groups. Single recordings are not drawn.
+(Eq. (2.5)), (b) after quad-norm (Eq. (2.7)) and (c) after quad-ref (Eq. (6.5), Harvard's curve).
+Boxes as in Figure 3.2 (quartiles, median, 5th to 95th percentile, mean); recordings and mean real
+age in brackets. A person can be in several pathology groups. Single recordings are not drawn.
 
 ![Figure 6.2](figures/fm_encoders/gap_per_group.png)
 
@@ -1764,6 +1793,12 @@ pathology groups. Single recordings are not drawn.
     group sits near 0 and the patients above it. The order of the groups does not change, and the
     adjusted gaps of Table 6.2, which compare groups at the same age, hardly depend on a
     correction that is a function of age.
+  * After quad-ref (Figure 6.2(c)) every median lies 0.3–2.3 years below its value after
+    quad-norm: least for the healthy reference group (0.3–0.7), most for dementia (1.9–2.3). For
+    P4ens the healthy reference group's median is −0.85 years, abnormal reports +1.2, stroke +1.9
+    and dementia +2.5. quad-ref's zero is mostly recordings without a report, which look older than
+    the healthy reference group, so that group stays about 1 year below 0 (−0.8 to −1.1 for the
+    three ensembles). Dementia, stroke and multiple sclerosis still look oldest.
   * The three ensembles' boxes are almost identical, so the choice of ensemble does not change
     which groups look older.
 
@@ -1777,20 +1812,8 @@ cohort, scored by the P4 (LaBraM) and the REVE fold model that did not train on 
 mean (P4 + REVE). That gives 64,467 Harvard and 31,038 Temple recordings. The ensembles cannot be
 scored out of fold, because each of their members trained on four of the five folds.
 
-**Correction quad-ref.** Its zero is a hospital recording without a coded pathology. The fit set
-of source $s$ (Harvard or Temple) is
-
-$$ \begin{aligned} F_{\mathrm{ref},s} = \{\, j \in s :\;& \big(j \in \text{healthy reference} \;\lor\; j \text{ has no EEG report} \\ & \;\lor\; j \in \text{headache / migraine}\big) \\ & \land\; j \notin \text{any other pathology group} \,\} \end{aligned} \tag{6.4} $$
-
-A recording without a health record counts as in no pathology group. The quadratic of Eq. (2.6)
-is fitted on $F_{\mathrm{ref},s}$ and subtracted as in Eq. (2.7), for each model and source:
-
-$$ \hat y^{\mathrm{ref}}_r = \hat y_r - \big(q_{0,s} + q_{1,s}\, y_r + q_{2,s}\, y_r^2\big) \tag{6.5} $$
-
-It is cross-fitted by person (`fm_compare.py::reference_corrected`): the people of a source are
-dealt into 5 parts, and each part is corrected with the curve fitted on the others. The fit sets
-are 23,860 Harvard recordings (84 % without a report) and 12,832 Temple recordings (81 % healthy
-reference; Temple's records code no headache). The gap of group $G$ in age band $b$ is
+quad-ref (Eqs. (6.4), (6.5)) is applied to the fold models cross-fitted by person, and the gap of
+group $G$ in age band $b$ is
 
 $$ \bar g_{G,b} = \frac{1}{n_{G,b}} \sum_{r \in G,\; y_r \in b} \big(\hat y^{\mathrm{ref}}_r - y_r\big) \tag{6.6} $$
 
@@ -1871,7 +1894,18 @@ pathology groups are smaller (189–679 people), so the intervals are wider.
 
 ![Figure 6.4](figures/fm_encoders/pathology_bands_temple.png)
 
-**What Tables 6.3, 6.4 and Figures 6.3, 6.4 show** (P4 + REVE unless named; ± = half-width of the
+### Figure 6.5. Distribution of the gap per group after quad-ref, P4 + REVE, out of fold
+
+The gap after quad-ref (Eq. (6.5)) of each group's adult out-of-fold recordings, for P4 + REVE
+(the mean of the P4 (LaBraM) and the REVE fold model): (a) Harvard, (b) Temple, each with its own
+quad-ref curve. Groups as in Tables 6.3, 6.4: the fit set (Eq. (6.4)), the report groups, then
+the pathology groups with at least 30 people from the youngest (top) to the oldest mean age.
+Boxes as in Figure 6.2 (quartiles, median, 5th to 95th percentile, mean); recordings and mean real
+age in brackets. Single recordings are not drawn.
+
+![Figure 6.5](figures/fm_encoders/gap_per_group_oof.png)
+
+**What Tables 6.3, 6.4 and Figures 6.3–6.5 show** (P4 + REVE unless named; ± = half-width of the
 95 % interval).
 
 1. **The zero.** The fit set lies within 0.7 years of 0 in every band, as it should. On Harvard it
@@ -1911,6 +1945,15 @@ pathology groups are smaller (189–679 people), so the intervals are wider.
    gaps here are smaller (stroke +1.0 against +2.5), partly because this zero lies 0.7 years
    above the healthy reference (point 1). Per age band, the gap of stroke shrinks from the
    youngest to the oldest patients, which a single adjusted gap (Eq. (6.2)) averages away.
+10. **The groups overlap strongly** (Figure 6.5).
+    * The 5th percentiles lie at −10 to −12 years and the 95th at +9 to +13 on Harvard (up to +18
+      on Temple). The quartile boxes are 6.6–8.9 years wide on Harvard and 7.6–13.9 on Temple, wider
+      than any difference between group medians.
+    * Medians: Harvard from −1.1 (normal report) to +1.2 (stroke) and +1.3 years (dementia);
+      Temple from −2.3 (anxiety) to +2.4–2.6 (stroke, substance use, multiple sclerosis,
+      dementia).
+    * Temple's traumatic brain injury group is skewed towards older-looking recordings: mean
+      +3.0, median +1.8, 95th percentile +18 years.
 
 ## 7. Conclusions and next steps
 
@@ -1956,7 +1999,9 @@ pathology groups are smaller (189–679 people), so the intervals are wider.
    * REVEens's gaps are slightly smaller in years for some groups, but less noisy (Figure 6.1(b)).
    * Per age band, out of fold (Tables 6.3, 6.4): stroke looks older at every age, most in young
      patients (+5.1 years at 18–29 on Harvard), and so do traumatic brain injury and substance use
-     on Temple; the P4 and REVE fold models agree within 0.3 years on every Harvard group.
+     on Temple; the P4 and REVE fold models agree within 0.3 years on every Harvard group. The
+     groups overlap strongly: single recordings of every group spread over about ±10 years
+     (Figure 6.5).
 6. **CBraMod is not pursued.** It was worse than LaBraM on every set (Table 3.4).
 
 **Next steps** (not started):

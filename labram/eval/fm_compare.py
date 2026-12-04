@@ -450,6 +450,19 @@ def reference_corrected(x, models, degree=2, folds=5, cluster="subject", seed=0,
     return out
 
 
+def reference_from_oof(x, models, oof, degree=2, by="family"):
+    """quad-ref for the ensembles on the test split (report Eqs. (6.4), (6.5)): per source (column
+    ``by``), each prediction minus the polynomial of the gap on the real age fitted on the fit set
+    (``reference_fit_set``) of that source's out-of-fold recordings ``oof``, scored by the
+    ensemble's fold models (``OOF_SOURCE``), as ``gemein`` does for quad-norm. The test split is not
+    part of ``oof``, so no cross-fitting is needed."""
+    out = x.copy()
+    fit = oof[reference_fit_set(oof)]
+    for s, xs in x.groupby(by):
+        out.loc[xs.index, models] = bias_corrected(xs, fit[fit[by] == s], models, degree, OOF_SOURCE)[models]
+    return out
+
+
 def group_band_gap(x, groups, models, cluster="subject"):
     """Mean gap (years, Eq. (2.3)) and its cluster-robust standard error (Eq. (2.4)) of each model per
     group (``groups``: (name, boolean mask on ``x``)) and age band (all ages, then ``BANDS``); n,
@@ -605,12 +618,12 @@ def density(ax, x, model, gridsize=40, extent=(15, 100, 15, 100), vmax=None):
     return hb
 
 
-def gap_boxes(ax, data, positions, color, label=None):
+def gap_boxes(ax, data, positions, color, label=None, width=0.22):
     """Horizontal box plots of gaps (years): box = quartiles, line = median, whiskers = 5th and
     95th percentiles, dot = mean. No single recordings are drawn (no outlier points). Returns a
     legend handle."""
     from matplotlib.patches import Patch
-    bp = ax.boxplot(data, positions=positions, vert=False, widths=0.22, whis=(5, 95), showfliers=False,
+    bp = ax.boxplot(data, positions=positions, vert=False, widths=width, whis=(5, 95), showfliers=False,
                     patch_artist=True, manage_ticks=False, zorder=2)
     for box in bp["boxes"]:
         box.set(facecolor=color, alpha=0.35, edgecolor=color, linewidth=1.4)
