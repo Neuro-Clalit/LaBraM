@@ -122,11 +122,11 @@ from `labram/eval/fm_compare.py`.
   out of fold costs 0.17 years on the test split here, because half of the out-of-fold normal
   reports are Temple's, whose bias is steeper; fitted on Harvard's alone it does not
   (Tables 4.8, 4.9). REVEens stays ahead of P4ens after it (Table 4.6).
-* **Against published results** (Table 4.7). As predicted, P4ens + REVEens is below the best
-  published MAE on Temple (normal reports −2.2, abnormal −5.0 years) and LEMON (−3.1), level on
-  TDBRAIN (+0.04) and above it on CHBP (+1.1) and Dortmund (+2.6, a within-cohort conference
-  abstract). Every published model was trained on its cohort; ours never saw the external
-  cohorts. quad-norm brings CHBP below the published value (−0.2); quad-ref (healthy + no report +
+* **Against published results** (Table 4.7; papers with a method description only). As predicted,
+  P4ens + REVEens is below the best published MAE on Temple (normal reports −2.2, abnormal −5.0
+  years), LEMON (−3.1) and Dortmund (−2.8, against the one other zero-shot model), level on
+  TDBRAIN (+0.04) and above it on CHBP (+1.1). The other published models were trained on their
+  cohort; ours never saw the external cohorts. quad-norm brings CHBP below the published value (−0.2); quad-ref (healthy + no report +
   headache) helps only on Harvard.
 * **Corrections per age band and cohort** (Tables 4.16–4.25, Figures 4.7, 4.8). The corrections
   differ only below 40 and above 60 years. Fitted on Harvard's out-of-fold normal reports
@@ -1258,30 +1258,18 @@ MAE in years (Eq. (2.1)) as predicted, after quad-norm (Eq. (2.7)) and after qua
 (6.5): the curve fitted on the out-of-fold recordings without a coded pathology, i.e. the healthy
 reference group, recordings without a report and headache / migraine; per source on the test
 split, both sources' fit sets together for the external cohorts). **Published**: the lowest
-published MAE on the same cohort, as collected in the technical report (`docs/tech_report/`,
-Section 7, Table 30), with a short reference. **Δ** = ours − published in years (negative: ours
+MAE on the same cohort from a paper that describes its method, as collected in the technical
+report (`docs/tech_report/`, Section 7, Table 30), with a short reference; Dortmund from
+Hajhassani 2026 (Results section). **Δ** = ours − published in years (negative: ours
 lower); no interval, the published predictions are not available. Bold: the lowest MAE of the row
 and every MAE within 0.15 years of it.
-
-How the numbers differ:
-
-* **Protocol.** Gemein 2024 trains on the TUAB normal recordings and evaluates on its evaluation
-  set (Temple test rows); Engemann 2022 (LEMON, CHBP) and Azami 2025 (Dortmund, conference
-  abstract) train and test inside the cohort with cross-validation; Hu 2025 (TDBRAIN, ages 5–89)
-  does not state its protocol for TDBRAIN (Khayretdinova 2022: 5.96 with cross-validation). Ours
-  never saw the external cohorts (zero-shot).
-* **Units and ages.** Published results use other subsets, releases and age ranges (TDBRAIN with
-  children). Ours are adult recordings, n and People as in Table 4.6; every run counts (Dortmund:
-  up to four 3-minute runs per session).
-* **Correction.** quad-norm and quad-ref subtract a curve of the person's real age, so their MAE
-  uses the label at test time; the published MAEs are not corrected this way. The fair
-  comparison is Δ as predicted; the corrected Δ shows what the correction adds.
 """, tags=("pdf-newpage",))
 code(r"""
-# lowest published MAE (years) per set of Table 4.6: docs/tech_report/brain_age_tech_report.src.md, Table 30
+# lowest published MAE (years) per set of Table 4.6 from a paper with a method description:
+# docs/tech_report/brain_age_tech_report.src.md, Table 30; Dortmund: Hajhassani et al., arXiv:2609.31195
 PUBLISHED = {"Test, Temple, normal report": (6.60, "Gemein 2024"),
              "Test, Temple, abnormal report": (12.85, "Gemein 2024"),
-             "LEMON": (7.75, "Engemann 2022"), "Dortmund": (2.24, "Azami 2025"),
+             "LEMON": (7.75, "Engemann 2022"), "Dortmund": (7.69, "Hajhassani 2026"),
              "TDBRAIN": (4.95, "Hu 2025"), "CHBP": (6.48, "Engemann 2022")}
 test_r = fc.reference_from_oof(test_all, M, oof)              # quad-ref, per source
 ext_r = fc.reference_from_oof(ext, M, oof, by=None)           # quad-ref, both sources' fit sets
@@ -1299,15 +1287,36 @@ T47["Published"] = ["–" if pd.isna(v) else f"{v:.2f}" for v in T47["Published"
 table(fc.shown(T47, ()), "4.7", best=[list(OURS) + ["Published"]])
 """, tags=("md-table:4.7",))
 md(r"""
+How the numbers differ:
+
+* **Sources.** Gemein 2024, Engemann 2022 and Hu 2025 are peer-reviewed journal papers;
+  Hajhassani 2026 is an arXiv preprint with a full method description. Azami 2025 (2.24 years
+  within Dortmund) is left out: it is a conference abstract (Alzheimer's & Dementia supplement)
+  without a method description.
+* **Protocol.** Gemein 2024 trains on the TUAB normal recordings and evaluates on its evaluation
+  set (Temple test rows); Engemann 2022 (LEMON, CHBP) trains and tests inside the cohort with
+  cross-validation; Hu 2025 (TDBRAIN, ages 5–89) describes 10-fold cross-validation for its main
+  cohort and gives only the MAE of its TDBRAIN validation (Khayretdinova 2022: 5.96 with
+  cross-validation). Hajhassani 2026 trains on TUEG (Temple) and tests Dortmund zero-shot, one
+  prediction per participant (runs averaged), median over 50 seeds. Ours never saw the external
+  cohorts (zero-shot).
+* **Units and ages.** Published results use other subsets, releases and age ranges (TDBRAIN with
+  children). Ours are adult recordings, n and People as in Table 4.6; every run counts (Dortmund:
+  up to four 3-minute runs per session).
+* **Correction.** quad-norm and quad-ref subtract a curve of the person's real age, so their MAE
+  uses the label at test time; the published MAEs are not corrected this way. The fair
+  comparison is Δ as predicted; the corrected Δ shows what the correction adds.
+
 **What Table 4.7 shows.**
 
 1. **As predicted** (the fair comparison), ours is lower than the best published MAE on Temple's
-   normal reports (−2.18 years) and abnormal reports (−5.03) and on LEMON (−3.12). It is level
-   with Hu 2025 on TDBRAIN (+0.04; −0.97 against Khayretdinova 2022's 5.96) and higher on CHBP
-   (+1.10) and Dortmund (+2.64). Harvard and SRM have no published brain-age result.
-2. **Every published model was trained on the cohort it is scored on** (Gemein 2024 on the same
-   corpus); ours is zero-shot on the external cohorts. The Dortmund result is a conference
-   abstract that does not say whether a person's four runs stay in one fold.
+   normal reports (−2.18 years) and abnormal reports (−5.03), on LEMON (−3.12) and on Dortmund
+   (−2.81). It is level with Hu 2025 on TDBRAIN (+0.04; −0.97 against Khayretdinova 2022's 5.96)
+   and higher on CHBP (+1.10). Harvard and SRM have no published brain-age result.
+2. **Training data.** Every published model except Hajhassani 2026 was trained on the cohort it is
+   scored on (Gemein 2024 on the same corpus). Hajhassani 2026 is zero-shot like ours, so Dortmund
+   is the one like-for-like comparison: 4.88 against 7.69 years, although theirs is one prediction
+   per participant and ours one per recording.
 3. **quad-norm** lowers the MAE on every cohort with a published result, most on CHBP (7.58 →
    6.26, now 0.22 years below the published 6.48) and on Temple's abnormal reports (7.82 → 6.36).
    On SRM it is 0.06 years higher.
