@@ -12,6 +12,8 @@
 #   step tables   : cohort table, rejection scores, bias corrections, window confidence -> CSVs in
 #                   docs/data/external_eval/tech_report/, figures next to the report
 #   step protocol : fixed evaluation window and validation-fixed rejection thresholds (Section 10.4)
+#   step fm       : Section 6.8 and Table 39 (REVE / CBraMod, the P4 + REVE ensemble), Figure 13's P4 + REVE
+#                   bars; needs the REVE windows of fm_external.sh score (WINDOWS=, see scripts/tech_report_fm_tables.py)
 #   step build    : LaTeX + Markdown + PDF (scripts/build_tech_report.py)
 set -euo pipefail
 cd "$(dirname "$0")/../.."
@@ -38,7 +40,8 @@ if [[ $step == tables || $step == all ]]; then
   # Tables 5, 6, 18-24: all / healthy / pathological, without and with the three rejection scores
   $PY scripts/external_cohort_table.py "${SETS[@]}" --val-windows P4ens=$V4 --val-windows P3ens=$V3 \
     --models E2L P3ens P4ens --out $D/external_cohort_table.csv
-  $PY scripts/external_cohort_bars.py --table $D/external_cohort_table.csv --reject-score --out $T/fig_cohort_mae.png
+  $PY scripts/external_cohort_bars.py --table $D/external_cohort_table.csv $(ls $D/fm_encoders/cohort_table.csv 2>/dev/null) \
+    --reject-score --out $T/fig_cohort_mae.png
   # Table 8, Figure 4
   $PY scripts/rejection_scores.py "${SETS[@]}" --val-windows P4ens=$V4 --val-windows P3ens=$V3 \
     --models P4ens --fit-on temple harvard --out $D/rejection_scores.csv --figure $T/fig_rejection_curves.png
@@ -102,6 +105,28 @@ if [[ $step == models || $step == all ]]; then
   $PY scripts/report_age_groups.py "${MSETS[@]}" --models E2L L1 W4 P3ens P4ens \
     --val E2L=$OUT/own_all_val_E2L.json --val L1=$OUT/own_all_val_L1.json --val W4=$OUT/own_all_val_W4.json \
     --val-windows P4ens=$V4 --val-windows P3ens=$V3 --val-meta $C/age_metadata.json --out $D/age_groups.csv
+fi
+
+if [[ $step == fm || $step == all ]]; then
+  # the REVE fold models (RV5_L1) next to the P4 ones: one evaluation JSON + window folder per report set holding
+  # P4ens, REVEens and P4REVEens (the 10 fold models), scored, rejected and drawn as the P4 ensemble is above
+  FM=/data/runs/heedb/fm_encoders/report_eval; FMR=/data/runs/heedb/fm_encoders
+  $PY scripts/tech_report_fm_tables.py prepare --report-eval $FM
+  FSETS=(--set temple:$C:$FM/own_models.json:$FM/windows/own:temple --set harvard:$C:$FM/own_models.json:$FM/windows/own:harvard)
+  for c in tdbrain:TDBRAIN lemon:LEMON dortmund:DORTMUND srm:SRM chbp:CHBP; do
+    FSETS+=(--set ${c%%:*}:$E/${c#*:}/cohorts/${c%%:*}_v1:$FM/${c%%:*}_models.json:$FM/windows/${c%%:*})
+  done
+  # validation windows of the REVE fold models (each on its own validation fold, at its best epoch)
+  VR=$FMR/heedb_mil_RV5_L1_fold0_local_cv5/fold_0/analysis/val_bag_weights_epoch10.parquet,$FMR/heedb_mil_RV5_L1_fold1_local_cv5/fold_1/analysis/val_bag_weights_epoch13.parquet,$FMR/RV5_L1_fold2_sm/fold_2/analysis/val_bag_weights_epoch11.parquet,$FMR/RV5_L1_fold3_sm/fold_3/analysis/val_bag_weights_epoch11.parquet,$FMR/heedb_mil_RV5_L1_fold4_local_cv5/fold_4/analysis/val_bag_weights_epoch13.parquet
+  VAL=(--val-windows P4ens=$V4 --val-windows REVEens=$VR --val-windows P4REVEens=$V4,$VR)
+  mkdir -p $D/fm_encoders
+  $PY scripts/external_cohort_table.py "${FSETS[@]}" "${VAL[@]}" --models P4ens REVEens P4REVEens \
+    --out $D/fm_encoders/cohort_table.csv
+  $PY scripts/rejection_scores.py "${FSETS[@]}" "${VAL[@]}" --models P4ens REVEens P4REVEens --fit-on temple harvard \
+    --out $D/fm_encoders/rejection_scores.csv
+  $PY scripts/external_cohort_bars.py --table $D/external_cohort_table.csv $D/fm_encoders/cohort_table.csv \
+    --reject-score --out $T/fig_cohort_mae.png
+  $PY scripts/tech_report_fm_tables.py --out $D/fm_encoders
 fi
 
 if [[ $step == build || $step == all ]]; then

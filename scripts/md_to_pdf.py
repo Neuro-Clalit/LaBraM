@@ -176,8 +176,9 @@ class Converter:
         # split; a bracketed group such as an interval "[+0.56, +0.76]" counts as
         # one word and is kept on one line); the remaining width goes to columns in
         # proportion to text length.
-        # A short cell (up to 10 characters, e.g. "98.5 M") is one word as well.
-        words = lambda c: [c] if len(c) <= 10 else (re.findall(r"\[[^\]]*\]|\S+", c) or [""])  # noqa: E731
+        # A short cell (up to 10 characters, e.g. "98.5 M") is one word as well, and so
+        # is text joined by a non-breaking space in the source ("4.24\u00a0(+3.5)").
+        words = lambda c: [c] if len(c) <= 10 else (re.findall(r"\[[^\]]*\]|[^ \t]+", c) or [""])  # noqa: E731
         floor = [max(pdfmetrics.stringWidth(w, "Body-Bold", 8.6) for r in plain for w in words(r[i])) + 9
                  for i in range(n)]
         keep = lambda c: (c.replace(" ", "\u00a0") if len(c) <= 10 else  # noqa: E731

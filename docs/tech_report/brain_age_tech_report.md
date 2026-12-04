@@ -14,17 +14,17 @@ Technical report, working draft of 2026-12-04. It describes what has been built 
 - a label-free confidence per recording, used for selective prediction [[6](#ref-6)];
 - an evaluation on seven cohorts: the held-out test recordings of the two training corpora and five external cohorts scored without any adaptation (zero-shot): TDBRAIN [[7](#ref-7)], LEMON [[8](#ref-8)], the Dortmund Vital Study [[9](#ref-9)], SRM [[10](#ref-10)] and CHBP [[11](#ref-11)].
 
-We then replace the LaBraM encoder by two other pre-trained EEG encoders, REVE [[12](#ref-12)] and CBraMod [[13](#ref-13)], fine-tuned in the same pipeline, and average the LaBraM and the REVE ensembles (Section 6.8).
+We then replace the LaBraM encoder by two other EEG foundation models, REVE [[12](#ref-12)] and CBraMod [[13](#ref-13)], fine-tuned in the same pipeline, and average the LaBraM and the REVE ensembles (Section 6.8).
 
 **Main results (adults).** The best ensemble reaches a mean absolute error (MAE) of 5.9 years on the held-out Temple and Harvard recordings, and zero-shot 4.5 to 4.9 years on four external cohorts of healthy volunteers or outpatients: TDBRAIN (1,113 sessions, $R^2 = 0.83$), LEMON ($R^2 = 0.90$), Dortmund (816 sessions, 4.53 years, $R^2 = 0.85$) and SRM (152 recordings, 4.8 years). The LEMON result is below the best published result of a model trained on LEMON (7.75 years [[14](#ref-14)]), the Dortmund result below the one published zero-shot result (7.69 years [[15](#ref-15)]), and the TDBRAIN result level with the best published result of a model trained on TDBRAIN (4.95 years [[16](#ref-16)]). Rejecting the 20 % least confident recordings lowers the MAE by 0.2 to 0.9 years on the external cohorts. One cohort remains hard: on CHBP, recorded with a narrower band and a lower amplitude, the models are no better than predicting the mean age; a model trained on band-limited, amplitude-normalised input brings CHBP to 5.9 years at an in-domain cost of 0.55 years (Section 6.5). In TDBRAIN, no psychiatric indication shows a brain-age gap against healthy controls after adjusting for age and sex. In the two hospital cohorts every neurological diagnosis group looks 0.6 to 2.5 years older than patients with a normal EEG and no diagnosis, and this gap goes with an abnormal EEG report, not with the diagnosis itself. In three small clinic cohorts that are not accuracy benchmarks, patients with Alzheimer's disease look about 6 years and patients with Parkinson's disease about 3 years older than the controls of the same clinic (Section 6.6). In Dortmund the predicted age of the same 208 people rises by 4.3 years over 5.2 years, and a person's gap is stable over that time (r = 0.77; Section 6.7). With the evaluation window and the rejection thresholds fixed on the training domain, the accuracy changes by at most 0.4 years, and the confidence keeps 80 % of the in-domain recordings but does not flag the shifted cohort CHBP (Section 10.4). None of the external cohorts is in LaBraM's pre-training data.
 
-**Other encoders (Section 6.8).** A REVE encoder fine-tuned with its authors' protocol, averaged over the five folds, is more accurate than the P4 ensemble on the Harvard test recordings (5.62 against 5.94 years, Δ −0.32 [−0.39, −0.25]) and level with it on Temple and on every external cohort; a single REVE fold model is not (three of five are worse on LEMON). The mean of the P4 and the REVE ensemble is the most accurate model of this report on Dortmund (4.37 years), TDBRAIN (4.67 years, $R^2 = 0.85$) and SRM (4.47 years), as accurate as the REVE ensemble on the Harvard test recordings (5.64 and 5.62 years), and worse than the P4 ensemble on no cohort, at 13 times its parameters and 4 times its inference time; REVE's encoder saw the TDBRAIN and SRM recordings, without ages, in its self-supervised pre-training, so Harvard, LEMON, Dortmund and CHBP are its clean tests. Its weak spots are the youngest and oldest healthy adults, whom REVE predicts too old and too young, respectively. CBraMod is worse than LaBraM on every cohort. The clinical gaps do not depend on the encoder: against healthy people of the same age and sex, dementia looks 2.8 to 3.0, stroke 2.5 to 2.6 and an abnormal EEG report 1.9 to 2.0 years older with each of the three ensembles. Out of fold, Harvard stroke patients look 5.1 years older at 18–29 and 0.3 years older over 70. Of four age-bias corrections, the quadratic of Gemein et al. fitted on normal-report recordings [[17](#ref-17)], the form of the report's correction, transfers best to the external cohorts, best when fitted on Harvard alone; a line fitted on all hospital recordings carries the patients' clinical gap and leaves healthy external adults about 2 to 3 years below zero.
+**Other EEG foundation models (Section 6.8).** A REVE encoder fine-tuned with its authors' protocol, averaged over the five folds, is more accurate than the P4 ensemble on the Harvard test recordings (5.62 against 5.94 years, Δ −0.32 [−0.39, −0.25]) and level with it on Temple and on every external cohort; a single REVE fold model is not (three of five are worse on LEMON). The mean of the P4 and the REVE ensemble is the most accurate model of this report on Dortmund (4.37 years), TDBRAIN (4.67 years, $R^2 = 0.85$) and SRM (4.47 years), as accurate as the REVE ensemble on the Harvard test recordings (5.64 and 5.62 years), and worse than the P4 ensemble on no cohort, at 13 times its parameters and 4 times its inference time; REVE's encoder saw the TDBRAIN and SRM recordings, without ages, in its self-supervised pre-training, so Harvard, LEMON, Dortmund and CHBP are its clean tests. Its weak spots are the youngest and oldest healthy adults, whom REVE predicts too old and too young, respectively. CBraMod is worse than LaBraM on every cohort. The clinical gaps do not depend on the encoder: against healthy people of the same age and sex, dementia looks 2.8 to 3.0, stroke 2.5 to 2.6 and an abnormal EEG report 1.9 to 2.0 years older with each of the three ensembles. Out of fold, Harvard stroke patients look 5.1 years older at 18–29 and 0.3 years older over 70. Of eleven age-bias corrections (Table 35), quadratics fitted on normal-report recordings, the form of Gemein et al. [[17](#ref-17)] and of the report's correction, transfer best to the external cohorts, best when fitted on Harvard alone; a line fitted on all hospital recordings carries the patients' clinical gap and leaves healthy external adults about 2 to 3 years below zero; a curve fitted on a cohort's own healthy people lowers the corrected error by a further 0.1 to 0.25 years, as a site calibration that needs their ages. Against the best published result per cohort (Table 39) the P4 + REVE ensemble is lower on Temple, TDBRAIN, LEMON and Dortmund (by 0.3 to 5.3 years) and 1.1 years higher on CHBP; setting aside its 20 % least confident units lowers its MAE by 0.1 to 0.6 years (Table 36).
 
 ## 2. Background: the classical LaBraM recipe and its limits for brain age
 
 LaBraM [[1](#ref-1)] pre-trains a transformer encoder on unlabelled EEG in two steps. A neural tokenizer learns a vector-quantised codebook by reconstructing the Fourier amplitude and phase of 1 s patches. The encoder then learns by masked modelling to predict the codes of masked patches, in the manner of BEiT v2 [[18](#ref-18)]. For a downstream task the encoder is fine-tuned with a linear head. The published recipe for the Temple abnormal corpus (TUAB), as shipped in our repository (`finetune_tuab_paper.json`), is: the base model (12 blocks, width 200, 10 heads, 5.8 M parameters), 10 s windows of 23 channels at 200 Hz cut into 1 s patches, AdamW [[19](#ref-19)] with learning rate $5 \times 10^{-4}$, batch 64, 50 epochs, layer-wise learning-rate decay 0.65, weight decay 0.05, mean pooling of the patch tokens and a binary cross-entropy loss. The unit of training and of evaluation is the 10 s window.
 
-For brain age this recipe has four limits. (i) Age is a property of the recording, but the loss and the metric are per window. (ii) The shipped TUAB split shares 16 subjects between train and validation. (iii) TUAB has about 2,100 training recordings, and a model of this size memorises them (Section 5). (iv) The input is used as recorded, in whatever reference the amplifier used.
+For brain age this recipe has four limits. (i) Age is a property of the recording, but the loss and the metric are per window. (ii) The shipped TUAB split shares 16 subjects between train and validation. (iii) TUAB has about 2,100 training recordings, and a model of this size memorises them (Section 5). (iv) The input is used as recorded, in whatever reference the amplifier used. Table 1 sets the classical recipe next to this work.
 
 **Table 1.** The classical LaBraM fine-tuning recipe and this work.
 
@@ -414,7 +414,7 @@ What the ablations show:
 
 ### 6.1. Accuracy on seven cohorts
 
-**Table 13.** MAE in years and, in brackets, $R^2$, by cohort and subset. Adults; `n`: recordings (TDBRAIN and Dortmund: sessions); subsets by EEG report (Temple, Harvard) or clinical group (TDBRAIN); the research cohorts hold healthy volunteers only. $R^2$ uses each row's own mean age, so it is low for subsets with a narrow age range. Models: the window model E2L; two attention models trained in two steps from E2L's checkpoint (4 bag epochs, `docs/mil_stage1_results.md`), L1 with the attention pool of Eq. (10) and W4 with a gated attention pool [[4](#ref-4)]; and the one-run attention ensembles P3 and P4 (Section 4). Bold: the best model of the row (ties bold). 95 % intervals are in Tables 41 to 47; best published values with their protocol in the last column (Section 7). The REVE and the P4 + REVE ensembles are in Table 31.
+**Table 13.** MAE in years and, in brackets, $R^2$, by cohort and subset. Adults; `n`: recordings (TDBRAIN and Dortmund: sessions); subsets by EEG report (Temple, Harvard) or clinical group (TDBRAIN); the research cohorts hold healthy volunteers only. $R^2$ uses each row's own mean age, so it is low for subsets with a narrow age range. Models: the window model E2L; two attention models trained in two steps from E2L's checkpoint (4 bag epochs, `docs/mil_stage1_results.md`), L1 with the attention pool of Eq. (10) and W4 with a gated attention pool [[4](#ref-4)]; and the one-run attention ensembles P3 and P4 (Section 4). Bold: the best model of the row (ties bold). 95 % intervals are in Tables 44 to 50; best published values with their protocol in the last column (Section 7). The REVE and the P4 + REVE ensembles are in Table 31.
 
 | cohort | subset | n | E2L | L1 | W4 | P3 ens. | P4 ens. | best published |
 |---|---|---|---|---|---|---|---|---|
@@ -433,7 +433,7 @@ What the ablations show:
 | SRM, zero-shot | all, healthy | 152 | 5.01 (0.77) | 5.23 (0.74) | 5.23 (0.74) | **4.75** (0.79) | 4.84 (0.79) | none found |
 | CHBP, zero-shot | all, healthy | 250 | 9.35 (−0.64) | 9.11 (−0.60) | 8.92 (−0.52) | **7.37** (−0.14) | 7.95 (−0.28) | 6.48 trained on CHBP [[14](#ref-14)] |
 
-![**Figure 13.** MAE per cohort for E2L and the two ensembles, with 95 % intervals. Dashed: MAE of predicting the cohort's mean age. Hatched bars: best published MAE, yellow for a model trained on that cohort and pink for a zero-shot model (Dortmund: Hajhassani et al. [[15](#ref-15)]). Not drawn: 4.95 years on TDBRAIN [[16](#ref-16)], whose protocol for TDBRAIN is not stated.](fig_cohort_mae.png)
+![**Figure 13.** MAE per cohort for E2L, the P3 and P4 ensembles and the P4 + REVE ensemble of LaBraM and the REVE foundation model (Section 6.8), with 95 % intervals. Dashed: MAE of predicting the cohort's mean age. Hatched bars: best published MAE, yellow for a model trained on that cohort and pink for a zero-shot model (Dortmund: Hajhassani et al. [[15](#ref-15)]). Not drawn: 4.95 years on TDBRAIN [[16](#ref-16)], whose protocol for TDBRAIN is not stated.](fig_cohort_mae.png)
 
 The subsets of Table 13 are discussed in Section 6.2. The two-step attention models L1 and W4 are close to the ensembles in-domain and best on LEMON (4.51 years for W4) and on Temple's normal recordings (4.41 for L1), but on TDBRAIN and SRM they are no better than the window model and on CHBP only 0.2 to 0.4 years better, while the ensembles stay ahead there: training in one run with five fold models is what makes the attention models robust outside the training data. The ensembles improve on the window model on every cohort, by about 1 year on Harvard and 0.2 to 2.0 years on the external cohorts. P4 is the better recipe where the recording resembles the training data (Harvard, TDBRAIN, LEMON, Dortmund) and P3 under shift (CHBP), which fits P3's smaller gap between training and validation error (2.33 against 2.96 years). On CHBP every model is at or above the MAE of predicting the cohort's mean age ($R^2 \le 0$). A healthy TDBRAIN subgroup of the same age range (18–68 years) is predicted with an MAE of 5.18 years by E2L, so CHBP's error comes from the recording chain, not the population; Section 6.5 measures where the signals differ and what corrects it.
 
@@ -499,9 +499,9 @@ Published work points the same way with other signals. In sleep EEG, patients wi
 | score | Temple | Harvard | TDBRAIN | LEMON | Dortmund | SRM | CHBP |
 |---|---|---|---|---|---|---|---|
 | no rejection | 5.87 | 5.94 | 4.92 | 4.67 | 4.53 | 4.84 | 7.95 |
-| spread, Eq. (13) | 5.69 | 5.56 | 4.54 | **3.79** | **4.24** | 4.60 | 7.84 |
-| total, Eq. (14) | **5.07** | **5.32** | **4.53** | 3.80 | 4.32 | 4.60 | **7.03** |
-| learned | 5.11 | 5.34 | 4.57 | 3.81 | 4.32 | **4.39** | 7.43 |
+| spread, Eq. (13) | 5.72 | 5.56 | 4.54 | **3.79** | **4.24** | 4.58 | 7.84 |
+| total, Eq. (14) | **5.05** | **5.32** | **4.53** | 3.80 | 4.32 | 4.60 | **7.03** |
+| learned | 5.16 | 5.34 | 4.58 | 3.81 | 4.32 | **4.38** | 7.37 |
 | oracle | 3.78 | 3.83 | 3.25 | 2.92 | 3.09 | 3.23 | 5.06 |
 
 ![**Figure 16.** Risk–coverage curves of the P4 ensemble: MAE of the kept recordings against the share kept, per cohort, for several scores. `neff` is an attention-only score (the effective share of windows attended), `pred_age` rejects the oldest predictions, `random` is no information and `oracle` rejects by the true error.](fig_rejection_curves.png)
@@ -769,7 +769,7 @@ The practical rule at present is two models and a label-free choice per cohort: 
 
 ### 6.6. Patients against controls inside a clinic cohort
 
-Three open clinic cohorts hold patients and healthy controls recorded in the same place: AHEPA [[24](#ref-24)] (36 Alzheimer's disease, 23 frontotemporal dementia, 29 controls; eyes closed, clinical Nihon Kohden system), Iowa [[25](#ref-25)] (100 Parkinson's disease, 49 controls; eyes open, 2 to 6 minutes) and Tel Aviv [[26](#ref-26)] (116 Parkinson's disease, 28 controls; eyes open, about 4 minutes). They fail as age benchmarks (Table 40): their controls, 61 to 71 years old on average, are predicted 7 to 11 years too young. Recordings of the training domain at the same ages are under-predicted by 1 to 6 years (the compression of Section 6.4), so 4 to 7 years remain unexplained; a gain or a band limit, the two causes found for CHBP, are not visible in their spectra (`docs/open_cohorts_onboarding.md` Section 6). Inside one cohort, patients and controls share the recording chain, the protocol and the recruitment, so a difference between them removes a shift common to both groups. We fit Eq. (22) with one linear age term in place of the age bands and heteroscedasticity-robust (HC3) standard errors, one recording per person (`scripts/clinical_cohort_gap.py`); the pooled Parkinson's estimate is the inverse-variance weighted mean of the two cohorts.
+Three open clinic cohorts hold patients and healthy controls recorded in the same place: AHEPA [[24](#ref-24)] (36 Alzheimer's disease, 23 frontotemporal dementia, 29 controls; eyes closed, clinical Nihon Kohden system), Iowa [[25](#ref-25)] (100 Parkinson's disease, 49 controls; eyes open, 2 to 6 minutes) and Tel Aviv [[26](#ref-26)] (116 Parkinson's disease, 28 controls; eyes open, about 4 minutes). They fail as age benchmarks (Table 43): their controls, 61 to 71 years old on average, are predicted 7 to 11 years too young. Recordings of the training domain at the same ages are under-predicted by 1 to 6 years (the compression of Section 6.4), so 4 to 7 years remain unexplained; a gain or a band limit, the two causes found for CHBP, are not visible in their spectra (`docs/open_cohorts_onboarding.md` Section 6). Inside one cohort, patients and controls share the recording chain, the protocol and the recruitment, so a difference between them removes a shift common to both groups. We fit Eq. (22) with one linear age term in place of the age bands and heteroscedasticity-robust (HC3) standard errors, one recording per person (`scripts/clinical_cohort_gap.py`); the pooled Parkinson's estimate is the inverse-variance weighted mean of the two cohorts.
 
 **Table 28.** Adjusted gap of each patient group against the controls of its own cohort: $\beta$ of Eq. (22) in years with a 95 % interval, and p.
 
@@ -788,7 +788,7 @@ What Table 28 shows:
 - **Parkinson's disease: about 3 years, the same in two independent cohorts.** Neither cohort alone is significant; pooled, the interval excludes 0 for the raw-input models (+2.8 years [0.5, 5.2] for the P4 ensemble).
 - **The direction agrees with the hospital records of Table 15** (Harvard dementia +2.1 and movement disorders +1.8 years). The clinic estimates are larger, as expected for diagnosed, symptomatic patients (mean MMSE 18 and 22) against a diagnosis code anywhere in a hospital record.
 - **The gap does not track severity inside a group:** its partial correlation, given age, with MMSE, MoCA or UPDRS is between −0.14 and +0.13 (P4 ensemble; all p > 0.1).
-- **An abnormal EEG looks older in a third hospital too.** NMT [[23](#ref-23)], routine clinical EEG released band-limited, is no age benchmark either (Table 40), but inside it the 145 adults with an abnormal report have a gap 3.1 years [1.8, 4.5] above that of the 1,217 with a normal report at the same age and sex (P4 ensemble; device-robust E2L +3.9 [2.3, 5.5]), against +1.8 to +2.6 in Temple and Harvard (Section 6.2).
+- **An abnormal EEG looks older in a third hospital too.** NMT [[23](#ref-23)], routine clinical EEG released band-limited, is no age benchmark either (Table 43), but inside it the 145 adults with an abnormal report have a gap 3.1 years [1.8, 4.5] above that of the 1,217 with a normal report at the same age and sex (P4 ensemble; device-robust E2L +3.9 [2.3, 5.5]), against +1.8 to +2.6 in Temple and Harvard (Section 6.2).
 
 Cautions. The groups are small, each estimate rests on one cohort's 28 to 49 controls, and the models are outside their reliable range on these cohorts: a contrast inside a cohort removes a shift common to both groups, not one that interacts with the disease. Medication is not controlled (the Parkinson's patients take levodopa). Nothing here is a diagnostic claim.
 
@@ -818,9 +818,9 @@ What Table 29 and Figure 23 show:
 
 The state shift is as large as many of the clinical effects of Tables 15 and 28, so a group comparison must fix the point of the session at which the EEG is recorded. Two cautions: the elapsed time is a difference of calendar years, known to ±1 year per person, and a drift of the hardware over the 5 years would add to $\Delta \hat y$ and cannot be told apart from ageing here.
 
-### 6.8. Other pre-trained encoders: REVE and CBraMod
+### 6.8. Other EEG foundation models: REVE and CBraMod
 
-LaBraM is one of several pre-trained EEG encoders. To see how much of the result is the encoder, we replaced it by two others in the pipeline of Section 4, with the same input (Table 4), attention pooling (Eq. (10)), head, schedule of 17 epochs in three phases (Table 11), folds and test split: CBraMod [[13](#ref-13)], a transformer whose attention runs separately across channels and across time, pre-trained on the Temple corpus, and REVE [[12](#ref-12)], an encoder of 69 million parameters pre-trained on over 60,000 hours of EEG from 92 datasets, which encodes the electrode positions and so accepts any montage. Table 30 lists the three and the development runs on fold 0 that chose each recipe. All numbers of this section come from the comparison in `docs/fm_encoder_summary.md` (notebook and PDF in `notebooks/`, run log in `docs/fm_encoder_onboarding.md`), re-scored here in the protocol of Table 13 by `scripts/tech_report_fm_tables.py` (Tables 31 to 35; the numbers behind them in `docs/data/external_eval/tech_report/fm_encoders/`).
+LaBraM is one of several EEG foundation models: encoders pre-trained without labels on large EEG corpora. To see how much of the result is the encoder, we replaced it by two others in the pipeline of Section 4, with the same input (Table 4), attention pooling (Eq. (10)), head, schedule of 17 epochs in three phases (Table 11), folds and test split: CBraMod [[13](#ref-13)], a transformer whose attention runs separately across channels and across time, pre-trained on the Temple corpus, and REVE [[12](#ref-12)], an encoder of 69 million parameters pre-trained on over 60,000 hours of EEG from 92 datasets, which encodes the electrode positions and so accepts any montage. Table 30 lists the three and the development runs on fold 0 that chose each recipe. All numbers of this section come from the comparison in `docs/fm_encoder_summary.md` (notebook and PDF in `notebooks/`, run log in `docs/fm_encoder_onboarding.md`), re-scored here in the protocol of Table 13 by `scripts/tech_report_fm_tables.py` (Tables 31 to 37 and 39; the numbers behind them in `docs/data/external_eval/tech_report/fm_encoders/`).
 
 **Pre-training overlap.** CBraMod's pre-training corpus (TUEG) contains the Temple recordings, test split included, and REVE's contains Temple, TDBRAIN and SRM. These encoders saw those signals without any age, in self-supervised pre-training, so their scores on them are not zero-shot in the strict sense of Section 10.4. Harvard, LEMON, Dortmund and CHBP are clean for all three encoders, and the comparison below decides on Harvard, LEMON and Dortmund.
 
@@ -841,15 +841,15 @@ LaBraM is one of several pre-trained EEG encoders. To see how much of the result
 
 The recipe matters as much as the encoder. With the P4 recipe REVE memorised its training recordings within three epochs (5.5 years on the training sample against 7.7 on validation), and CBraMod fitted slowly (8.3 years on the training sample); their authors' settings gained 1.5 years on test for CBraMod and 0.1 to 0.8 years for REVE against its P4-recipe variants. REVE was then trained on all five folds. The **REVE ensemble** is the mean of its five fold models, as Eq. (12), and the **P4 + REVE ensemble** the mean of the P4 and the REVE ensemble, each at half weight (Eq. (37), Section 10.5): 10 models, 375.5 M parameters, about 260 GPU hours of training and 126 windows per second at inference, against 29.2 M, 65 hours and 545 for the P4 ensemble. CBraMod, worse than LaBraM on every set on fold 0, was not trained further.
 
-**Table 31.** The P4, REVE and P4 + REVE ensembles by cohort and subset, in the protocol of Table 13 (adults; first 5 minutes in-domain, every window externally; TDBRAIN and Dortmund as sessions). MAE in years and, in brackets, $R^2$; Δ = MAE minus that of the P4 ensemble on the same units, with its 95 % paired bootstrap interval over people. Bold: the lowest MAE of the row (ties bold). The P4 values can differ from Table 13 by 0.01 years in-domain: the fold-3 model enters the test split with epoch 15, whose test predictions were saved, instead of its best epoch 16 (both score 6.12 years on test).
+**Table 31.** The P4, REVE and P4 + REVE ensembles by cohort and subset, in the protocol of Table 13 (adults; first 5 minutes in-domain, every window externally; TDBRAIN and Dortmund as sessions). MAE in years and, in brackets, $R^2$; Δ = MAE minus that of the P4 ensemble on the same units, with its 95 % paired bootstrap interval over people. Bold: the lowest MAE of the row (ties bold). The P4 fold models are those of Table 13, so the P4 column reproduces it.
 
 | cohort | subset | n | P4 ens. | REVE ens. | P4 + REVE ens. | Δ REVE ens. | Δ P4 + REVE ens. |
 |---|---|---|---|---|---|---|---|
-| Temple, in-domain | all | 272 | 5.87 (0.81) | 6.12 (0.80) | **5.82** (0.81) | +0.25 [−0.16, +0.67] | −0.05 [−0.27, +0.18] |
-|  | normal report | 149 | 4.53 (0.87) | 4.66 (0.86) | **4.42** (0.88) | +0.13 [−0.32, +0.61] | −0.11 [−0.35, +0.14] |
-|  | abnormal report | 123 | **7.49** (0.67) | 7.90 (0.65) | 7.52 (0.68) | +0.40 [−0.28, +1.13] | +0.03 [−0.36, +0.43] |
+| Temple, in-domain | all | 272 | 5.87 (0.81) | 6.12 (0.80) | **5.82** (0.81) | +0.25 [−0.16, +0.68] | −0.05 [−0.27, +0.18] |
+|  | normal report | 149 | 4.52 (0.87) | 4.66 (0.86) | **4.41** (0.88) | +0.14 [−0.32, +0.62] | −0.11 [−0.35, +0.15] |
+|  | abnormal report | 123 | **7.50** (0.67) | 7.90 (0.65) | 7.52 (0.68) | +0.39 [−0.29, +1.12] | +0.02 [−0.37, +0.43] |
 | Harvard, in-domain | all | 7,338 | 5.94 (0.84) | **5.62** (0.85) | 5.64 (0.85) | −0.32 [−0.39, −0.25] | −0.30 [−0.35, −0.27] |
-|  | normal report | 1,518 | 5.70 (0.84) | **5.41** (0.85) | 5.44 (0.85) | −0.29 [−0.43, −0.15] | −0.26 [−0.33, −0.19] |
+|  | normal report | 1,518 | 5.69 (0.84) | **5.41** (0.85) | 5.44 (0.85) | −0.29 [−0.43, −0.15] | −0.26 [−0.33, −0.19] |
 |  | abnormal report | 2,253 | 6.49 (0.80) | **6.18** (0.81) | **6.18** (0.81) | −0.31 [−0.47, −0.16] | −0.31 [−0.39, −0.23] |
 |  | no report | 3,567 | 5.70 (0.85) | **5.36** (0.86) | 5.38 (0.87) | −0.34 [−0.45, −0.23] | −0.32 [−0.38, −0.26] |
 | Temple + Harvard | all | 7,610 | 5.94 (0.84) | **5.64** (0.85) | **5.64** (0.85) | −0.30 [−0.37, −0.23] | −0.30 [−0.33, −0.26] |
@@ -863,24 +863,24 @@ The recipe matters as much as the encoder. With the P4 recipe REVE memorised its
 
 What Table 31 shows:
 
-- **REVE ensemble against P4.** It is better on the Harvard test recordings in every report group (−0.29 to −0.34 years, intervals excluding 0), level on Temple (+0.25 [−0.16, +0.67]) and level on every external cohort: LEMON +0.28, Dortmund +0.10, TDBRAIN −0.05, SRM +0.35, CHBP +0.29, every interval including 0. By the rule fixed before the runs (better on Harvard, not worse on LEMON and Dortmund; `docs/fm_encoder_summary.md` Section 2) it replaces the P4 ensemble. Scored per file instead of per session, as in that document, its TDBRAIN difference is −0.19 [−0.36, −0.00].
+- **REVE ensemble against P4.** It is better on the Harvard test recordings in every report group (−0.29 to −0.34 years, intervals excluding 0), level on Temple (+0.25 [−0.16, +0.68]) and level on every external cohort: LEMON +0.28, Dortmund +0.10, TDBRAIN −0.05, SRM +0.35, CHBP +0.29, every interval including 0. By the rule fixed before the runs (better on Harvard, not worse on LEMON and Dortmund; `docs/fm_encoder_summary.md` Section 2) it replaces the P4 ensemble. Scored per file instead of per session, as in that document, its TDBRAIN difference is −0.19 [−0.36, −0.00].
 - **Single REVE models do not.** Each is better than the P4 model of its fold on the Harvard test recordings (−0.20 to −0.26 years) and on its own validation fold, but three of the five are worse on LEMON (+0.46 to +0.52, intervals excluding 0). Averaging the five fold models removes most of this fold-to-fold scatter.
 - **P4 + REVE ensemble.** It is as accurate as the REVE ensemble in-domain (5.64 years, Δ −0.30 [−0.33, −0.26] against P4) and better than the P4 ensemble on Dortmund (4.37, −0.16 [−0.28, −0.03]) and TDBRAIN (4.67, −0.25 [−0.35, −0.16]); on SRM (−0.38) and CHBP (−0.37) its intervals just include 0, and it is level on Temple and LEMON. It is worse than P4 on no cohort. Of all models of Tables 13 and 31 it has the lowest MAE on TDBRAIN, Dortmund and SRM, and with the REVE ensemble on the Harvard test recordings (5.64 against 5.62); W4 stays the best on LEMON (4.51) and P3 on CHBP (7.37).
 - **Cross-validation.** On the training cohort, each fold model scored on its own validation fold (95,505 recordings of 65,985 people), REVE has 6.43 years against 6.58 for P4 (Δ −0.15 [−0.18, −0.11]), better on all five folds; the gain is on Harvard (−0.20), not on Temple (−0.04, interval including 0). The mean of the P4 and the REVE model of a fold has 6.25 years (−0.33 [−0.35, −0.31]), and gains 0.33 to 0.47 years in every report group of both sources, Temple included.
 - **Where the encoders differ.** On the test split the gaps of the P4 and the REVE ensemble correlate at 0.90 and their absolute errors at 0.82: they fail on largely the same recordings, with the same age bias, and REVE wins by a narrower spread. On the external cohorts they agree less (0.80 and 0.65, per file), which is where averaging them gains most.
 - **CBraMod** (fold 0, against the P4 model of fold 0 in the same protocol) is worse on every set: +0.66 [+0.56, +0.77] years on the test split, +0.45 on TDBRAIN, +0.35 on Dortmund, +0.40 on LEMON (interval including 0), +1.20 on SRM and +2.92 on CHBP.
 
-**Table 32.** The three ensembles by age group: MAE in years and, in brackets, the mean gap; Δ against the P4 ensemble with its 95 % paired bootstrap interval over people. Sets and age groups as in Table 23 (the four external cohorts of volunteers and outpatients pooled, TDBRAIN and Dortmund as sessions); the P4 column reproduces Table 23 externally and within 0.02 years in-domain. Bold: the lowest MAE of the row.
+**Table 32.** The three ensembles by age group: MAE in years and, in brackets, the mean gap; Δ against the P4 ensemble with its 95 % paired bootstrap interval over people. Sets and age groups as in Table 23 (the four external cohorts of volunteers and outpatients pooled, TDBRAIN and Dortmund as sessions); the P4 column reproduces Table 23. Bold: the lowest MAE of the row.
 
 | set | age | n | P4 ens. | REVE ens. | P4 + REVE ens. | Δ REVE ens. | Δ P4 + REVE ens. |
 |---|---|---|---|---|---|---|---|
 | Temple + Harvard | 18–29 | 1,246 | 4.32 (+3.5) | 4.27 (+3.6) | **4.24** (+3.5) | −0.05 [−0.20, +0.10] | −0.08 [−0.16, −0.01] |
-|  | 30–39 | 846 | 5.96 (+2.8) | **5.65** (+3.1) | 5.67 (+3.0) | −0.31 [−0.54, −0.08] | −0.30 [−0.42, −0.18] |
-|  | 40–49 | 899 | 6.56 (+2.4) | **5.87** (+2.6) | 6.03 (+2.5) | −0.69 [−0.92, −0.45] | −0.53 [−0.66, −0.40] |
+|  | 30–39 | 846 | 5.98 (+2.8) | **5.65** (+3.1) | 5.68 (+3.0) | −0.32 [−0.55, −0.10] | −0.30 [−0.42, −0.19] |
+|  | 40–49 | 899 | 6.57 (+2.5) | **5.87** (+2.6) | 6.03 (+2.5) | −0.70 [−0.93, −0.47] | −0.54 [−0.67, −0.41] |
 |  | 50–59 | 1,212 | 5.91 (+1.7) | 5.55 (+1.6) | **5.53** (+1.7) | −0.36 [−0.55, −0.17] | −0.38 [−0.48, −0.28] |
-|  | 60–69 | 1,456 | 5.66 (−0.6) | **5.18** (−0.5) | 5.21 (−0.5) | −0.49 [−0.67, −0.32] | −0.45 [−0.56, −0.36] |
-|  | 70+ | 1,951 | 6.90 (−5.8) | 6.80 (−5.7) | **6.75** (−5.7) | −0.10 [−0.25, +0.05] | −0.15 [−0.23, −0.08] |
-|  | all | 7,610 | 5.94 (−0.2) | **5.64** (−0.1) | **5.64** (−0.1) | −0.30 [−0.37, −0.23] | −0.30 [−0.33, −0.26] |
+|  | 60–69 | 1,456 | 5.64 (−0.6) | **5.18** (−0.5) | 5.20 (−0.5) | −0.47 [−0.65, −0.30] | −0.44 [−0.55, −0.35] |
+|  | 70+ | 1,951 | 6.90 (−5.8) | 6.80 (−5.7) | **6.75** (−5.7) | −0.10 [−0.25, +0.05] | −0.15 [−0.23, −0.07] |
+|  | all | 7,610 | 5.94 (−0.1) | **5.64** (−0.1) | **5.64** (−0.1) | −0.30 [−0.37, −0.23] | −0.30 [−0.33, −0.26] |
 | TDBRAIN, LEMON, Dortmund, SRM | 18–29 | 554 | **3.09** (+1.5) | 3.78 (+2.7) | 3.30 (+2.1) | +0.69 [+0.45, +0.95] | +0.21 [+0.09, +0.35] |
 |  | 30–39 | 413 | 4.57 (+0.2) | 4.64 (+1.6) | **4.31** (+0.9) | +0.06 [−0.22, +0.36] | −0.26 [−0.41, −0.10] |
 |  | 40–49 | 403 | 5.42 (−0.2) | 5.18 (+0.8) | **5.02** (+0.3) | −0.24 [−0.55, +0.09] | −0.40 [−0.58, −0.21] |
@@ -889,9 +889,9 @@ What Table 31 shows:
 |  | 70+ | 135 | **6.86** (−6.0) | 8.22 (−7.8) | 7.37 (−6.9) | +1.36 [+0.79, +1.92] | +0.51 [+0.20, +0.83] |
 |  | all | 2,295 | 4.75 (−0.9) | 4.82 (−0.3) | **4.55** (−0.6) | +0.06 [−0.07, +0.20] | −0.21 [−0.28, −0.13] |
 
-In-domain the REVE ensemble is better from 30 to 69 years (−0.31 to −0.69) and level at 18–29 and from 70, with the same mean gap per age group as P4 (Table 32); the P4 + REVE ensemble is better in every group. On the external cohorts REVE compresses the age range more than LaBraM: its mean gap is +2.7 years at 18–29 (P4 +1.5) and −7.8 years from 70 (P4 −6.0). It loses 0.69 years at 18–29 and 1.36 from 70 and gains 0.70 at 50–59, so its losses on LEMON (young and old adults), SRM and CHBP (mostly young) come from the extreme age groups. The P4 + REVE ensemble inherits a smaller part of this (+0.21 at 18–29, +0.51 from 70) and is better from 30 to 69.
+In-domain the REVE ensemble is better from 30 to 69 years (−0.32 to −0.70) and level at 18–29 and from 70, with the same mean gap per age group as P4 (Table 32); the P4 + REVE ensemble is better in every group. On the external cohorts REVE compresses the age range more than LaBraM: its mean gap is +2.7 years at 18–29 (P4 +1.5) and −7.8 years from 70 (P4 −6.0). It loses 0.69 years at 18–29 and 1.36 from 70 and gains 0.70 at 50–59, so its losses on LEMON (young and old adults), SRM and CHBP (mostly young) come from the extreme age groups. The P4 + REVE ensemble inherits a smaller part of this (+0.21 at 18–29, +0.51 from 70) and is better from 30 to 69.
 
-**Corrections.** Section 4.6 and 10.1 fit the age-bias corrections on the validation predictions of three P4 fold models. With every fold of both encoders scored out of fold, we compare four fits of the gap on age (Eqs. (38) to (40), Section 10.5), each applied as Eq. (31) or (32):
+**Corrections.** Section 4.6 and 10.1 fit the age-bias corrections on the validation predictions of three P4 fold models. With every fold of both encoders scored out of fold, we compare four fits of the gap on age (Eqs. (38) to (40), Section 10.5), each applied as Eq. (31) or (32), and in Table 35 seven more combinations of curve and fit set, among them a curve fitted on each cohort's own healthy people (Eq. (42)):
 
 - **quad-norm**: the quadratic of Eq. (30) fitted on the out-of-fold recordings with a normal EEG report of both sources (25,058 recordings), the fit set of Gemein et al. [[17](#ref-17)] and of Section 10.1, now on all five folds; each ensemble with the curve of its own fold models;
 - **quad-norm-H**: the same on Harvard's normal reports only (12,944);
@@ -904,15 +904,15 @@ As in Section 10.1, every corrected MAE uses the true age: it is the mean absolu
 
 | cohort | subset | P4 ens., quad-norm | REVE ens., quad-norm | P4 + REVE ens., quad-norm | P4 + REVE ens., lin-all | P4 + REVE ens., quad-norm-H | P4 + REVE ens., quad-ref |
 |---|---|---|---|---|---|---|---|
-| Temple, in-domain | all | 5.14 | 5.30 | 5.05 | 5.29 | **5.01** | 5.31 |
-|  | normal report | 4.28 | 4.46 | 4.18 | 4.38 | **4.09** | 4.54 |
-|  | abnormal report | 6.19 | 6.31 | **6.10** | 6.38 | 6.12 | 6.24 |
-| Harvard, in-domain | all | 5.54 | 5.28 | 5.23 | 5.20 | 5.03 | **4.93** |
+| Temple, in-domain | all | 5.14 | 5.30 | 5.04 | 5.28 | **5.00** | 5.30 |
+|  | normal report | 4.27 | 4.46 | 4.17 | 4.38 | **4.08** | 4.53 |
+|  | abnormal report | 6.19 | 6.31 | **6.10** | 6.38 | 6.12 | 6.23 |
+| Harvard, in-domain | all | 5.53 | 5.28 | 5.23 | 5.20 | 5.03 | **4.93** |
 |  | normal report | 5.32 | 5.04 | 5.05 | 5.19 | **4.89** | 4.95 |
 |  | abnormal report | 6.01 | 5.77 | 5.69 | 5.50 | 5.46 | **5.21** |
-|  | no report | 5.33 | 5.08 | 5.01 | 5.02 | 4.81 | **4.75** |
-| Temple + Harvard | all | 5.52 | 5.28 | 5.22 | 5.20 | 5.03 | **4.95** |
-| TDBRAIN, zero-shot (sessions) | all | 5.11 | 4.64 | 4.63 | 4.86 | **4.54** | 4.83 |
+|  | no report | 5.33 | 5.08 | 5.01 | 5.02 | 4.81 | **4.74** |
+| Temple + Harvard | all | 5.52 | 5.28 | 5.22 | 5.20 | 5.02 | **4.94** |
+| TDBRAIN, zero-shot (sessions) | all | 5.11 | 4.64 | 4.63 | 4.87 | **4.54** | 4.83 |
 |  | healthy controls | 5.33 | 4.66 | 4.67 | 5.00 | **4.59** | 4.83 |
 |  | patients | 5.07 | 4.63 | 4.62 | 4.84 | **4.53** | 4.84 |
 | LEMON, zero-shot | all, healthy | 4.55 | 4.19 | 4.19 | 4.69 | **4.09** | 4.36 |
@@ -920,35 +920,85 @@ As in Section 10.1, every corrected MAE uses the true age: it is the mean absolu
 | SRM, zero-shot | all, healthy | 5.50 | 4.65 | 4.53 | 4.71 | **4.40** | 4.65 |
 | CHBP, zero-shot | all, healthy | 7.28 | 6.72 | 6.26 | **6.09** | 6.41 | 6.38 |
 
-**Table 34.** P4 + REVE ensemble by age group under each correction: MAE in years (mean absolute corrected gap for the corrections) and, in brackets, the mean gap. Sets as in Table 32. Bold: the lowest value of the row.
+**Table 34.** P4 + REVE ensemble by age group under each correction: MAE in years (mean absolute corrected gap for the corrections) and, in brackets, the mean gap. Last column, as in Table 24: no correction, the 20 % least confident units of each cohort set aside by the total score of Eq. (14) over the 10 fold models (threshold = the cohort's own 80 % quantile, as in Table 36), MAE of the kept units and, in brackets, the share of the age group kept. Sets and n as in Table 32 (external: TDBRAIN, LEMON, Dortmund and SRM pooled). Bold: the lowest value of the row among the five correction columns.
 
-| set | age | n | none | lin-all | quad-norm | quad-norm-H | quad-ref |
+| set | age | none | lin-all | quad-norm | quad-norm-H | quad-ref | 20 % rejected (kept) |
 |---|---|---|---|---|---|---|---|
-| Temple + Harvard | 18–29 | 1,246 | 4.24 (+3.5) | 4.69 (−1.7) | 3.96 (−0.3) | **3.73** (+0.4) | 3.78 (+0.4) |
-|  | 30–39 | 846 | 5.67 (+3.0) | 5.66 (−0.3) | 5.63 (−0.2) | **5.55** (+0.3) | 5.70 (−0.7) |
-|  | 40–49 | 899 | 6.03 (+2.5) | 5.82 (+1.0) | **5.81** (+0.7) | **5.81** (+0.9) | 5.88 (−0.5) |
-|  | 50–59 | 1,212 | 5.53 (+1.7) | 5.59 (+1.9) | 5.60 (+1.9) | 5.55 (+1.7) | **5.39** (+0.2) |
-|  | 60–69 | 1,456 | 5.21 (−0.5) | 5.36 (+1.4) | 5.64 (+2.5) | 5.45 (+1.8) | **5.19** (+0.4) |
-|  | 70+ | 1,951 | 6.75 (−5.7) | 4.69 (−1.5) | 5.04 (+2.0) | 4.62 (+0.7) | **4.47** (+0.0) |
-|  | all | 7,610 | 5.64 (−0.1) | 5.20 (−0.0) | 5.22 (+1.3) | 5.03 (+1.0) | **4.95** (+0.0) |
-| TDBRAIN, LEMON, Dortmund, SRM | 18–29 | 554 | 3.30 (+2.1) | 4.17 (−3.0) | 3.46 (−1.8) | **3.20** (−1.0) | 3.48 (−1.8) |
-|  | 30–39 | 413 | **4.31** (+0.9) | 5.00 (−2.4) | 4.94 (−2.3) | 4.75 (−1.8) | 5.17 (−2.9) |
-|  | 40–49 | 403 | **5.02** (+0.3) | 5.14 (−1.1) | 5.21 (−1.4) | 5.17 (−1.3) | 5.48 (−2.4) |
-|  | 50–59 | 459 | 4.41 (−1.6) | **4.33** (−1.4) | **4.33** (−1.4) | 4.37 (−1.6) | 4.67 (−2.5) |
-|  | 60–69 | 331 | 5.39 (−3.9) | 4.61 (−2.0) | **4.41** (−1.0) | 4.51 (−1.6) | 4.64 (−2.3) |
-|  | 70+ | 135 | 7.37 (−6.9) | 5.16 (−3.3) | **4.48** (−0.7) | 4.62 (−1.8) | 4.64 (−1.9) |
-|  | all | 2,295 | 4.55 (−0.6) | 4.64 (−2.1) | 4.40 (−1.6) | **4.33** (−1.5) | 4.61 (−2.3) |
+| Temple + Harvard | 18–29 | 4.24 (+3.5) | 4.71 (−1.7) | 3.97 (−0.3) | **3.74** (+0.4) | 3.78 (+0.4) | 3.31 (92 %) |
+|  | 30–39 | 5.68 (+3.0) | 5.67 (−0.3) | 5.63 (−0.2) | **5.56** (+0.3) | 5.71 (−0.7) | 4.89 (81 %) |
+|  | 40–49 | 6.03 (+2.5) | 5.82 (+1.0) | **5.81** (+0.7) | 5.82 (+0.9) | 5.88 (−0.5) | 5.64 (76 %) |
+|  | 50–59 | 5.53 (+1.7) | 5.59 (+1.9) | 5.60 (+1.9) | 5.55 (+1.7) | **5.39** (+0.2) | 5.35 (73 %) |
+|  | 60–69 | 5.20 (−0.5) | 5.35 (+1.4) | 5.64 (+2.5) | 5.44 (+1.8) | **5.18** (+0.4) | 4.92 (74 %) |
+|  | 70+ | 6.75 (−5.7) | 4.69 (−1.5) | 5.03 (+2.0) | 4.62 (+0.7) | **4.47** (+0.0) | 6.22 (82 %) |
+|  | all | 5.64 (−0.1) | 5.20 (−0.0) | 5.22 (+1.3) | 5.02 (+1.0) | **4.94** (+0.0) | 5.10 (80 %) |
+| external | 18–29 | 3.30 (+2.1) | 4.18 (−3.0) | 3.46 (−1.8) | **3.20** (−1.0) | 3.48 (−1.8) | 2.99 (91 %) |
+|  | 30–39 | **4.31** (+0.9) | 5.00 (−2.4) | 4.94 (−2.3) | 4.75 (−1.8) | 5.17 (−2.9) | 4.12 (83 %) |
+|  | 40–49 | **5.02** (+0.3) | 5.14 (−1.1) | 5.21 (−1.4) | 5.17 (−1.3) | 5.48 (−2.4) | 5.14 (75 %) |
+|  | 50–59 | 4.41 (−1.6) | **4.33** (−1.4) | **4.33** (−1.4) | 4.37 (−1.6) | 4.67 (−2.5) | 4.27 (74 %) |
+|  | 60–69 | 5.39 (−3.9) | 4.62 (−2.0) | **4.41** (−1.0) | 4.51 (−1.6) | 4.64 (−2.3) | 5.35 (73 %) |
+|  | 70+ | 7.37 (−6.9) | 5.16 (−3.3) | **4.48** (−0.7) | 4.62 (−1.8) | 4.64 (−1.9) | 7.15 (78 %) |
+|  | all | 4.55 (−0.6) | 4.65 (−2.1) | 4.40 (−1.6) | **4.33** (−1.5) | 4.61 (−2.3) | 4.34 (80 %) |
 
 What Tables 33 and 34 show:
 
-- **After quad-norm the REVE ensemble is ahead on Harvard and every external cohort.** In-domain 5.28 against 5.52 years for P4 (Δ −0.24 [−0.31, −0.17]; Harvard −0.25 [−0.32, −0.18], Temple level at +0.15 [−0.25, +0.55]); externally TDBRAIN −0.48 [−0.64, −0.30], LEMON −0.36 [−0.73, −0.00], SRM −0.85 [−1.61, −0.10], Dortmund −0.19 [−0.41, +0.01] and CHBP −0.55 [−1.30, +0.17]. Part of this lead is not better ranking: as predicted the two are level externally (Table 31), and REVE's more compressed external predictions lie closer to the hospital curve, so less offset is left after subtracting it (`docs/fm_encoder_summary.md` Table 4.3: the spread around each cohort's own line is what ranks people).
-- **A line fitted on all hospital recordings does not transfer.** lin-all lowers the in-domain MAE as much as quad-norm (P4 + REVE 5.64 → 5.20 against 5.22), but raises it on TDBRAIN (4.67 → 4.86), LEMON (4.63 → 4.69) and SRM (4.47 → 4.71), and for the P4 ensemble on LEMON, Dortmund, TDBRAIN and SRM (for example SRM 4.84 → 5.80). Its line contains the clinical gap of the patients, so healthy external adults are left about 2 to 3 years below it (Table 34: −3.0 years at 18–29, −2.1 over all ages). The curves fitted on normal reports leave less (−1.5 to −1.6 over all ages) and lower the external MAE, which supports the choice of Section 10.1.
+- **After quad-norm the REVE ensemble is ahead on Harvard and every external cohort.** In-domain 5.28 against 5.52 years for P4 (Δ −0.24 [−0.31, −0.17]; Harvard −0.25 [−0.32, −0.18], Temple level at +0.16 [−0.25, +0.56]); externally TDBRAIN −0.48 [−0.64, −0.30], LEMON −0.36 [−0.73, −0.00], SRM −0.85 [−1.61, −0.10], Dortmund −0.19 [−0.41, +0.01] and CHBP −0.55 [−1.30, +0.17]. Part of this lead is not better ranking: as predicted the two are level externally (Table 31), and REVE's more compressed external predictions lie closer to the hospital curve, so less offset is left after subtracting it (`docs/fm_encoder_summary.md` Table 4.3: the spread around each cohort's own line is what ranks people).
+- **A line fitted on all hospital recordings does not transfer.** lin-all lowers the in-domain MAE as much as quad-norm (P4 + REVE 5.64 → 5.20 against 5.22), but raises it on TDBRAIN (4.67 → 4.87), LEMON (4.63 → 4.69) and SRM (4.47 → 4.71), and for the P4 ensemble on LEMON, Dortmund, TDBRAIN and SRM (for example SRM 4.84 → 5.81). Its line contains the clinical gap of the patients, so healthy external adults are left about 2 to 3 years below it (Table 34: −3.0 years at 18–29, −2.1 over all ages). The curves fitted on normal reports leave less (−1.5 to −1.6 over all ages) and lower the external MAE, which supports the choice of Section 10.1.
 - **Which fit.** quad-norm-H gives the P4 + REVE ensemble the lowest corrected MAE on Temple (all recordings and normal reports) and on every external cohort but CHBP; quad-ref the lowest on Harvard (4.93), whose recordings without a report make up most of its fit set, but it is above quad-norm on Temple and every external cohort, and on TDBRAIN and SRM above the uncorrected MAE (on Dortmund level with it): a hospital recording without a coded pathology looks older than a healthy volunteer. CHBP, with its recording-chain offset (Section 6.5), is best corrected by lin-all.
 - **Which ages.** The corrections differ mainly below 40 and above 60 years (Table 34). From 70 every correction lowers the MAE by 1.7 to 2.9 years. Among healthy external adults of 30 to 49, whom the ensemble predicts within a year of their age, every correction is worse than none (4.31 → 4.75 to 5.17 years at 30–39), because every hospital curve leaves them 1.1 to 2.9 years below zero; at 18–29 only quad-norm-H improves on no correction (3.20 against 3.30).
+- **Rejection and correction act on different ages** (last column of Table 34). Setting aside the 20 % least confident units uses no age; it keeps 91 to 92 % of the adults of 18–29 and 73 to 76 % of those of 40–69, and lowers the MAE of the young most (in-domain 4.24 → 3.31 years at 18–29, externally 3.30 → 2.99); externally at 40–49 it raises it (5.02 → 5.14). It leaves the age bias of the oldest: from 70 the kept units have 6.22 years in-domain and 7.15 externally, against 4.47 to 5.03 and 4.48 to 5.16 after a correction. Over all ages it is level with the best correction externally (4.34 against 4.33 after quad-norm-H) and 0.16 years above it in-domain (5.10 against 4.94 after quad-ref), for one unit in five without a prediction.
 
-**Brain age per pathology group.** The clinical findings do not depend on the encoder. On the Harvard test split, with the regression of Eq. (22) against the healthy reference group (normal EEG report and a health record without any pathology group; `docs/fm_encoder_summary.md` Table 6.2), the P4, REVE and P4 + REVE ensembles give dementia +2.98, +2.83 and +2.91 years, stroke +2.51, +2.61 and +2.56, and an abnormal EEG report +1.99, +1.85 and +1.92, every interval excluding 0, and the REVE ensemble has the lower MAE in every Harvard pathology group. For the age dependence, Table 35 and Figure 24 use the out-of-fold recordings of the training cohort (64,467 Harvard and 31,038 Temple recordings), each scored by the P4 and the REVE model of the fold that held it out and by their mean, after quad-ref cross-fitted by person, so that 0 is a recording without a coded pathology of the same age and source (Eq. (41)).
+**Table 35.** P4 + REVE ensemble after every age-bias correction we tried, by cohort (all adults of the cohort, units as in Table 31): MAE in years for none, otherwise the mean absolute corrected gap. Curve: the line of Eq. (30) or the quadratic of Eq. (38). Fitted on: the adult test recordings of both sources, cross-fitted by person as Eq. (40), all of them or those with a normal report, and applied to the external cohorts with the fit on the whole test split; the out-of-fold recordings of the fold models (Eqs. (38) and (39)), all of them, those with a normal report, Harvard's normal reports, or the quad-ref set; or the cohort's own healthy people, cross-fitted by person (Eq. (42)): the normal-report recordings for Temple and Harvard (each corrected with its own curve), the healthy controls for TDBRAIN, every unit of LEMON, Dortmund, SRM and CHBP. Bold: the lowest value of the column.
 
-**Table 35.** Mean gap after quad-ref in years, mean of the P4 and the REVE fold model, by group and age group; out of fold. n and age (mean, years) are of the group at all ages. All ages: the mean gap ± the half-width of its 95 % interval (clustered by person); age groups: the mean gap only (their intervals and the number of people in `docs/fm_encoder_summary.md` Tables 6.3 and 6.4). Bold: the interval lies above 0. Cells with fewer than 30 recordings or 10 people are left out (–). Groups come from the health records (ICD-10 codes for Harvard, the NEDC clinical sheet for Temple) and overlap; Temple alone codes traumatic brain injury and substance use. All groups: the same tables.
+| curve | fitted on | Temple | Harvard | TDBRAIN | LEMON | Dortmund | SRM | CHBP |
+|---|---|---|---|---|---|---|---|---|
+| none | – | 5.82 | 5.64 | 4.67 | 4.63 | 4.37 | 4.47 | 7.58 |
+| line | all test recordings (lin-all) | 5.28 | 5.20 | 4.87 | 4.69 | 4.32 | 4.71 | 6.09 |
+| quadratic | all test recordings | 5.12 | 4.94 | 4.90 | 4.36 | 4.46 | 4.61 | 6.54 |
+| quadratic | normal-report test recordings | 5.03 | 5.04 | 4.57 | 4.15 | 4.11 | 4.44 | 6.35 |
+| line | out-of-fold normal reports | 5.20 | 5.32 | 4.71 | 4.47 | 4.16 | 4.65 | **6.05** |
+| quadratic | all out-of-fold recordings | 5.16 | 5.09 | 5.01 | 4.54 | 4.53 | 4.83 | 6.36 |
+| quadratic | out-of-fold normal reports (quad-norm) | 5.04 | 5.23 | 4.63 | 4.19 | 4.13 | 4.53 | 6.26 |
+| quadratic | out-of-fold Harvard normal reports (quad-norm-H) | **5.00** | 5.03 | 4.54 | 4.09 | 4.09 | 4.40 | 6.41 |
+| quadratic | out-of-fold reference, no report, headache (quad-ref) | 5.30 | **4.93** | 4.83 | 4.36 | 4.36 | 4.65 | 6.38 |
+| line | the cohort's own healthy people, cross-fitted (lin-own) | 5.21 | 5.18 | 4.41 | 3.85 | 3.98 | **4.32** | 6.13 |
+| quadratic | the cohort's own healthy people, cross-fitted (quad-own) | 5.17 | 5.03 | **4.37** | **3.84** | **3.96** | 4.37 | 6.14 |
+
+What Table 35 shows:
+
+- **The fit set matters more than the curve.** Fitted on normal-report recordings instead of all recordings, the same quadratic lowers the corrected MAE on every external cohort, by 0.1 to 0.4 years (test split: TDBRAIN 4.90 → 4.57, Dortmund 4.46 → 4.11; out of fold: TDBRAIN 5.01 → 4.63, Dortmund 4.53 → 4.13), and raises it on Harvard by 0.1, whose MAE counts its abnormal and unreported recordings too. Fitted on the out-of-fold normal reports, the quadratic is better than the line in-domain and on four of the five external cohorts (LEMON 4.47 → 4.19, SRM 4.65 → 4.53), not on CHBP; fitted on all test recordings, it is better in-domain but externally only on LEMON and SRM.
+- **Among the hospital fits, quad-norm-H is the best on Temple and on TDBRAIN, LEMON, Dortmund and SRM**; quad-ref is best on Harvard (4.93) and CHBP is best corrected by a line (6.05 to 6.09), whose slope absorbs part of its recording-chain offset (Section 6.5). The hospital fits span up to 0.6 years on one external cohort (LEMON 4.09 to 4.69), more than the difference between the encoders as predicted (Table 31).
+- **The cohort's own curve is lower still, where a cohort brings healthy people with known ages.** quad-own reaches 4.37 years on TDBRAIN, 3.84 on LEMON and 3.96 on Dortmund, and lin-own 4.32 on SRM, 0.1 to 0.25 years below quad-norm-H. It is a site calibration, not a zero-shot correction: it uses the ages of the cohort's own controls. In-domain it gains nothing over the out-of-fold fits (Temple 5.17 against 5.00, from 149 normal reports; Harvard 5.03 against 4.93), and on CHBP, with its narrow age range, it stays at 6.13 to 6.14.
+
+**Table 36.** Selective prediction of the three ensembles: MAE in years of the 80 % most confident units of each cohort, by rejection score (Section 4.5), with the threshold at the cohort's own 80 % quantile, as Table 16, whose rows the P4 block repeats. Each score is computed over the ensemble's own fold models (5, 5 and 10; the learned score fitted on their validation folds); oracle = rejecting the largest true errors. Units as in Table 31, no age-bias correction. Bold: the lowest MAE of the column apart from the oracle.
+
+| ensemble | score | Temple | Harvard | TDBRAIN | LEMON | Dortmund | SRM | CHBP |
+|---|---|---|---|---|---|---|---|---|
+| P4 ens. | no rejection | 5.87 | 5.94 | 4.92 | 4.67 | 4.53 | 4.84 | 7.95 |
+|  | spread, Eq. (13) | 5.72 | 5.56 | 4.54 | 3.79 | 4.24 | 4.58 | 7.84 |
+|  | total, Eq. (14) | **5.05** | 5.32 | 4.53 | 3.80 | 4.32 | 4.60 | 7.03 |
+|  | learned | 5.16 | 5.34 | 4.58 | 3.81 | 4.32 | 4.38 | 7.37 |
+|  | oracle | 3.78 | 3.83 | 3.25 | 2.92 | 3.09 | 3.23 | 5.06 |
+| REVE ens. | no rejection | 6.12 | 5.62 | 4.88 | 4.95 | 4.63 | 5.19 | 8.24 |
+|  | spread, Eq. (13) | 5.72 | 5.27 | 4.59 | 4.25 | 4.34 | 5.00 | 8.09 |
+|  | total, Eq. (14) | 5.71 | 5.10 | 4.59 | 4.18 | 4.47 | 4.85 | 7.50 |
+|  | learned | 5.56 | **5.07** | 4.66 | 4.16 | 4.39 | 4.82 | 7.14 |
+|  | oracle | 4.03 | 3.56 | 3.19 | 3.11 | 3.12 | 3.42 | 5.42 |
+| P4 + REVE ens. | no rejection | 5.82 | 5.64 | 4.67 | 4.63 | 4.37 | 4.47 | 7.58 |
+|  | spread, Eq. (13) | 5.63 | 5.28 | 4.39 | **3.73** | **4.11** | **4.17** | 7.60 |
+|  | total, Eq. (14) | 5.20 | 5.10 | 4.41 | 4.27 | 4.27 | 4.25 | 7.15 |
+|  | learned | 5.24 | **5.07** | **4.38** | 3.90 | 4.17 | 4.21 | **6.97** |
+|  | oracle | 3.81 | 3.61 | 3.06 | 2.91 | 2.97 | 2.93 | 4.94 |
+
+What Table 36 shows:
+
+- **Rejection works for every ensemble.** With the total score of Eq. (14) the P4 + REVE ensemble keeps 80 % of each cohort at 5.20 years on Temple, 5.10 on Harvard, 4.41 on TDBRAIN, 4.27 on LEMON and Dortmund, 4.25 on SRM and 7.15 on CHBP, 0.1 to 0.6 years below its MAE on all units.
+- **The combined ensemble gains less from rejection than the P4 ensemble** (total score: Temple 0.62 against 0.82 years, LEMON 0.36 against 0.87, CHBP 0.43 against 0.92): averaging the two encoders already removes part of the errors that the disagreement term flags, and over ten models of two encoders the disagreement $d_r$ also contains the systematic difference between the encoders (Table 32), which is not an error of their mean. Its rank correlation with the absolute error falls on LEMON from 0.41 to 0.31 and on SRM from 0.29 to 0.19.
+- **No single score is best for the combined ensemble.** The spread is best on LEMON (3.73), Dortmund (4.11) and SRM (4.17), the learned score on Harvard, TDBRAIN and CHBP, the total on Temple; the total stays within 0.18 years of the best on every cohort but LEMON (4.27 against 3.73, paired interval of the difference [0.00, +0.77]) and CHBP (7.15 against 6.97). We keep the total score of Section 4.5 for Tables 34 and 39 rather than choose a score on these test cohorts.
+- **After rejection by the total score the P4 + REVE ensemble is no longer ahead everywhere.** It is below the P4 ensemble on Harvard, TDBRAIN, Dortmund and SRM but above it on Temple (5.20 against 5.05), LEMON (4.27 against 3.80) and CHBP (7.15 against 7.03); with the spread it is below the P4 ensemble on every external cohort.
+
+**Brain age per pathology group.** The clinical findings do not depend on the encoder. On the Harvard test split, with the regression of Eq. (22) against the healthy reference group (normal EEG report and a health record without any pathology group; `docs/fm_encoder_summary.md` Table 6.2), the P4, REVE and P4 + REVE ensembles give dementia +2.98, +2.83 and +2.91 years, stroke +2.51, +2.61 and +2.56, and an abnormal EEG report +1.99, +1.85 and +1.92, every interval excluding 0, and the REVE ensemble has the lower MAE in every Harvard pathology group. For the age dependence, Table 37 and Figure 24 use the out-of-fold recordings of the training cohort (64,467 Harvard and 31,038 Temple recordings), each scored by the P4 and the REVE model of the fold that held it out and by their mean, after quad-ref cross-fitted by person, so that 0 is a recording without a coded pathology of the same age and source (Eq. (41)).
+
+**Table 37.** Mean gap after quad-ref in years, mean of the P4 and the REVE fold model, by group and age group; out of fold. n and age (mean, years) are of the group at all ages. All ages: the mean gap ± the half-width of its 95 % interval (clustered by person); age groups: the mean gap only (their intervals and the number of people in `docs/fm_encoder_summary.md` Tables 6.3 and 6.4). Bold: the interval lies above 0. Cells with fewer than 30 recordings or 10 people are left out (–). Groups come from the health records (ICD-10 codes for Harvard, the NEDC clinical sheet for Temple) and overlap; Temple alone codes traumatic brain injury and substance use. All groups: the same tables.
 
 | source | group | n | age | all ages | 18–29 | 30–39 | 40–49 | 50–59 | 60–69 | 70+ |
 |---|---|---|---|---|---|---|---|---|---|---|
@@ -969,7 +1019,7 @@ What Tables 33 and 34 show:
 
 ![**Figure 24.** Mean gap after quad-ref per age group of selected Harvard groups, out of fold, with 95 % intervals (clustered by person), for the P4 and the REVE fold models and their mean. Points at the group's mean age in each age group, shifted apart by 0.8 years. Grey dashed line and band: the healthy reference group (mean of the two). Cells with fewer than 30 recordings or 10 people are left out. (a) Abnormal EEG report; (b) to (h) pathology groups in decreasing order of mean age: dementia, stroke, movement disorders, sleep disorders, CNS tumours, depression and multiple sclerosis. Recordings in brackets. From `docs/fm_encoder_summary.md` (Figure 6.3).](../figures/fm_encoders/pathology_bands_harvard.png)
 
-What Table 35 and Figure 24 show:
+What Table 37 and Figure 24 show:
 
 - **Stroke looks older at every age, the more so the younger the patient**: on Harvard +5.1 ± 1.7 years at 18–29, +2.4 at 40–49 and +0.3 from 70; on Temple +9.0 ± 4.5 at 18–29.
 - **Traumatic brain injury and substance use** look older on Temple (+3.0 and +2.9 years over all ages; brain injury +8.6 at 18–29, substance use above 0 in every age group).
@@ -979,13 +1029,13 @@ What Table 35 and Figure 24 show:
 
 ## 7. Comparison with published work
 
-**Table 36.** Published EEG brain-age results on the test cohorts, and ours. "within" = trained and tested on the cohort with cross-validation; "zero-shot" = trained elsewhere and applied unchanged. MAE in years, as predicted (no age-bias correction). Ours: adults, units as in Table 13; P4 + REVE ensemble from Section 6.8, whose REVE encoder saw TDBRAIN and SRM without ages in its pre-training.
+**Table 38.** Published EEG brain-age results on the test cohorts, and ours. "within" = trained and tested on the cohort with cross-validation; "zero-shot" = trained elsewhere and applied unchanged. MAE in years, as predicted (no age-bias correction). Ours: adults, units as in Table 13; P4 + REVE ensemble from Section 6.8, whose REVE encoder saw TDBRAIN and SRM without ages in its pre-training.
 
 | cohort | study | method | protocol | MAE | $R^2$ |
 |---|---|---|---|---|---|
 | TUAB | Gemein et al. [[17](#ref-17)] | temporal convolutional network trained on normal recordings | within (train / eval) | 6.60 normal, 12.85 abnormal | not reported |
 | TUAB | ours, P4 ensemble | Section 4 | in-domain, Temple test | 4.52 normal, 7.50 abnormal | 0.87, 0.67 |
-| TUAB | ours, P4 + REVE ensemble | Section 6.8 | in-domain, Temple test | 4.42 normal, 7.52 abnormal | 0.88, 0.68 |
+| TUAB | ours, P4 + REVE ensemble | Section 6.8 | in-domain, Temple test | 4.41 normal, 7.52 abnormal | 0.88, 0.68 |
 | TDBRAIN | Khayretdinova et al. [[36](#ref-36)] | deep convolutional network on raw EEG | within, ages 5–88 | 5.96 | 0.81 |
 | TDBRAIN | Hu et al. [[16](#ref-16)] | oscillatory features, sparse group lasso | protocol not stated for TDBRAIN, ages 5–89 | 4.95 | not reported |
 | TDBRAIN | Bomatter et al. [[41](#ref-41)] | wavelet covariances, Riemannian / ridge models | within, ages 5–89 | not reported | about 0.8 |
@@ -1008,7 +1058,7 @@ What Table 35 and Figure 24 show:
 | CHBP | ours, P3 ensemble / device-robust E2L | Section 4 / Section 6.5 | zero-shot | 7.37 / 5.90 | −0.14 / 0.33 |
 | CHBP | ours, P4 + REVE ensemble | Section 6.8 | zero-shot | 7.58 | −0.13 |
 
-Against the best published result of a paper with a method description, the P4 + REVE ensemble as predicted is lower on Temple's normal reports (4.42 against 6.60 years), Temple's abnormal reports (7.52 against 12.85), LEMON (4.63 against 7.75) and Dortmund (4.37 against 7.69, the one zero-shot comparison), lower on TDBRAIN (4.67 against 4.95) and higher on CHBP (7.58 against 6.48). The corrected values of Table 33 are lower still (CHBP 6.26 after quad-norm) but use the true age and are not comparable with a published MAE.
+Table 39 at the end of this section sets our best model, the P4 + REVE ensemble, next to the best published result of a paper with a method description on each cohort.
 
 How our approach differs from these studies:
 
@@ -1020,6 +1070,21 @@ How our approach differs from these studies:
 - **Psychiatric brain-age gap.** Structural MRI finds a small gap in major depression, +1.08 years (Cohen's d = 0.14) in the ENIGMA consortium [[45](#ref-45)]. Our EEG result in TDBRAIN, no gap and a detectable difference of about 1.7 years, is compatible with an effect of that size.
 
 Three cautions for these comparisons. The published studies use other subsets, age ranges and releases of the cohorts (for TDBRAIN the 2022 release, ours is release 3.1). LEMON's public ages are 5-year bins, which adds about 1.25 years to our MAE there. The term zero-shot is justified for the external cohorts: none of them is among the 16 pre-training sources of the LaBraM encoder, and our fine-tuning used Temple and Harvard only (Section 10.4); for the REVE encoder TDBRAIN and SRM are among its pre-training sources (Section 6.8).
+
+**Table 39.** The P4 + REVE ensemble against the best published result per cohort, the lowest MAE of a paper with a method description in Table 38. n: our units (adults, as in Table 31) and, in brackets, people. Ours: MAE in years as predicted and, in brackets, $R^2$; ours, 20 % rejected: MAE after setting aside the 20 % least confident units of the cohort by the total score of Eq. (14) over the 10 fold models (threshold = the cohort's own 80 % quantile, Table 36; for the Temple subsets the threshold of all Temple test recordings, so the share kept differs between them), with the share kept in brackets; ours, quad-norm: the mean absolute corrected gap after Eq. (38), which uses the true age. Best published: MAE in years and protocol as in Table 38 (within = trained and tested on that cohort, zero-shot = trained elsewhere, not stated = protocol for that cohort not given). Δ: our MAE minus the published one, as predicted and after rejection. The published values come from other protocols, subsets and releases (Table 38), so Δ orients and is not a paired test.
+
+| cohort | n (people) | ours | ours, 20 % rejected | ours, quad-norm | best published | Δ ours | Δ ours, 20 % rejected |
+|---|---|---|---|---|---|---|---|
+| Temple, normal report | 149 (147) | 4.41 (0.88) | 4.20 (91 %) | 4.17 | 6.60, within [[17](#ref-17)] | −2.19 | −2.40 |
+| Temple, abnormal report | 123 (102) | 7.52 (0.68) | 6.79 (67 %) | 6.10 | 12.85, within [[17](#ref-17)] | −5.33 | −6.06 |
+| Harvard, all | 7,338 (5,884) | 5.64 (0.85) | 5.10 (80 %) | 5.23 | none found | – | – |
+| TDBRAIN, all (sessions) | 1,113 (1,062) | 4.67 (0.85) | 4.41 (80 %) | 4.63 | 4.95, not stated [[16](#ref-16)] | −0.28 | −0.54 |
+| LEMON | 214 (214) | 4.63 (0.90) | 4.27 (80 %) | 4.19 | 7.75, within [[14](#ref-14)] | −3.12 | −3.48 |
+| Dortmund (sessions) | 816 (608) | 4.37 (0.85) | 4.27 (80 %) | 4.13 | 7.69, zero-shot [[15](#ref-15)] | −3.32 | −3.42 |
+| SRM | 152 (110) | 4.47 (0.81) | 4.28 (80 %) | 4.53 | none found | – | – |
+| CHBP | 250 (250) | 7.58 (−0.13) | 7.15 (80 %) | 6.26 | 6.48, within [[14](#ref-14)] | +1.10 | +0.67 |
+
+As predicted, the P4 + REVE ensemble is below the best published value on five of the six cohorts that have one: by 2.19 and 5.33 years on Temple's normal and abnormal reports, 0.28 on TDBRAIN, 3.12 on LEMON and 3.32 on Dortmund, the one zero-shot comparison; it is 1.10 years above it on CHBP, recorded with a narrower band and a lower amplitude (Section 6.5). Setting aside the 20 % least confident units lowers our MAE by a further 0.1 to 0.7 years (TDBRAIN Δ −0.54, LEMON −3.48, Dortmund −3.42) and the CHBP deficit to +0.67, for one unit in five without a prediction; a published MAE is over all units, so this column is what can be promised for the units a model accepts, not a like-for-like comparison. After quad-norm the CHBP corrected gap is 6.26 years, below the published 6.48, but a corrected value uses the true age and is not comparable with a published MAE. On TDBRAIN, whose published protocol is not stated and includes children, the margin is small, and REVE's encoder saw its signals in pre-training (Section 6.8); Harvard and SRM have no published age result.
 
 ## 8. Limitations
 
@@ -1046,8 +1111,8 @@ Three cautions for these comparisons. The published studies use other subsets, a
 - Find the cause of the offset of the elderly clinic controls (Section 6.6), with forward tests on training recordings made eyes-open-only and short, and the clinics' raw exports.
 - Add the TDBRAIN replication subjects and a paediatric cohort, to extend the test to the blinded diagnoses and to children.
 - For the encoders (Section 6.8): an ensemble-size control (five more LaBraM seeds against the ten-model P4 + REVE ensemble), and which parts of REVE's protocol carry its gain (head-only first epoch, noise on the electrode positions, mixup $\alpha = 1$).
-- Adopt the quadratic correction fitted on Harvard's out-of-fold normal reports (quad-norm-H, Table 33) as the report's correction, fitted on a cohort's own controls where it has enough, and repeat Tables 19, 24 and 39 with it.
-- The adjusted gaps of Eq. (22) on the out-of-fold predictions of every training-cohort recording (Table 35 gives the unadjusted gap per age group), for more power than the 7,338 Harvard test recordings.
+- Adopt the quadratic correction fitted on Harvard's out-of-fold normal reports (quad-norm-H, Table 33) as the report's correction, fitted on a cohort's own controls where it has enough, and repeat Tables 19, 24 and 42 with it.
+- The adjusted gaps of Eq. (22) on the out-of-fold predictions of every training-cohort recording (Table 37 gives the unadjusted gap per age group), for more power than the 7,338 Harvard test recordings.
 - Study the brain-age gap against clinical covariates in Harvard (diagnosis codes, medication), with the bias corrections of Section 4.6, and the Dortmund gap against the study's cognitive and lifestyle measures [[27](#ref-27)], using its stability over 5 years.
 
 ## 10. Technical details and full tables
@@ -1074,7 +1139,7 @@ $$ \delta_r^{quad} = \delta_r - \big( c_0 + c_1 y_r + c_2 y_r^2 \big), \qquad \h
 
 These are Eq. (18) written for the gap. The corrected gap is a residual: how much older or younger the recording looks than a normal-report recording of the same age. Its mean over the reference set is 0 by construction.
 
-**Table 37.** Fitted coefficients of Eq. (30) per model. $n$: reference recordings; $y^{*}$ of Eq. (29) in years.
+**Table 40.** Fitted coefficients of Eq. (30) per model. $n$: reference recordings; $y^{*}$ of Eq. (29) in years.
 
 | model | n | a | b | $y^{*}$ | $c_0$ | $c_1$ | $c_2$ |
 |---|---|---|---|---|---|---|---|
@@ -1082,7 +1147,7 @@ These are Eq. (18) written for the gap. The corrected gap is a residual: how muc
 | P3 ensemble | 20,030 | 0.813 | 8.86 | 47.3 | 2.02 | 0.135 | −0.00327 |
 | P4 ensemble | 15,157 | 0.793 | 9.89 | 47.7 | 2.75 | 0.129 | −0.00339 |
 
-**Table 38.** Expected gap of a normal-report recording at four ages, in years, from the coefficients of Table 37: the amount that Eqs. (31) and (32) subtract.
+**Table 41.** Expected gap of a normal-report recording at four ages, in years, from the coefficients of Table 40: the amount that Eqs. (31) and (32) subtract.
 
 | model | form | age 20 | age 40 | age 60 | age 80 |
 |---|---|---|---|---|---|
@@ -1093,7 +1158,7 @@ These are Eq. (18) written for the gap. The corrected gap is a residual: how muc
 | P4 ensemble | linear | +5.7 | +1.6 | −2.5 | −6.7 |
 |  | quadratic | +4.0 | +2.5 | −1.7 | −8.7 |
 
-Table 38 shows the size of the effect: a normal 80-year-old is predicted 6 to 10 years too young and a normal 20-year-old 3 to 7 years too old, by a model whose overall bias is below 1 year. The quadratic term is negative for every model: the under-prediction grows faster in old age than a line allows, which is why the quadratic form leaves the smaller residual on the hospital cohorts.
+Table 41 shows the size of the effect: a normal 80-year-old is predicted 6 to 10 years too young and a normal 20-year-old 3 to 7 years too old, by a model whose overall bias is below 1 year. The quadratic term is negative for every model: the under-prediction grows faster in old age than a line allows, which is why the quadratic form leaves the smaller residual on the hospital cohorts.
 
 **Why these two corrections need the true age, and what follows.** Eqs. (31) and (32) evaluate the trend at the true age $y_r$. Three consequences:
 
@@ -1111,7 +1176,7 @@ $$ \Delta_{A-B} = \frac{1}{\lvert A \rvert} \sum_{r \in A} \delta_r^{corr} - \fr
 
 tested with Welch's t-test. Subtracting a fixed function of age from the gap is equivalent to using age as a covariate with coefficients fixed on the reference set, so it does not leak the group labels of the scored cohort.
 
-**Table 39.** P4 ensemble, gap before and after the two corrections, by cohort and subset: mean gap in years / mean absolute gap in years / Pearson r of the gap with age (0 = no age trend left). Subsets: normal EEG report or healthy controls; abnormal report or patients.
+**Table 42.** P4 ensemble, gap before and after the two corrections, by cohort and subset: mean gap in years / mean absolute gap in years / Pearson r of the gap with age (0 = no age trend left). Subsets: normal EEG report or healthy controls; abnormal report or patients.
 
 | cohort | subset | n | raw | linear gap, Eq. (31) | quadratic gap, Eq. (32) |
 |---|---|---|---|---|---|
@@ -1130,23 +1195,23 @@ tested with Welch's t-test. Subtracting a fixed function of age from the gap is 
 | SRM | all | 152 | −1.1 / 4.84 / −0.26 | −2.9 / 5.65 / 0.20 | −3.1 / 5.53 / 0.07 |
 | CHBP | all | 250 | +3.8 / 7.95 / −0.44 | +0.4 / 7.13 / −0.26 | +0.6 / 7.26 / −0.35 |
 
-Three things can be read from Table 39. First, the correction removes the trend where the models work: in the normal-report subsets of Temple and Harvard the correlation of the gap with age goes from −0.46 and −0.42 to +0.11 to +0.13. Second, it uncovers a group difference that the raw gap hides. Abnormal-report recordings are 10 to 13 years older than normal-report ones (58.0 against 44.6 years in Temple, 58.8 against 48.8 in Harvard), so their raw mean gaps are equal (−0.4 against −0.3, −0.1 against 0.0), while after the linear correction they look about 2.7 years older in Temple and 2.0 in Harvard (2.8 and 2.2 with the quadratic form). TDBRAIN patients and controls differ by 0.9 and 0.4 years, not significant. Third, the correction is one function of age and repairs nothing else: on TDBRAIN and SRM, which are less compressed than the reference set, it raises the mean absolute gap (TDBRAIN 4.92 to 5.24 years, SRM 4.84 to 5.65) and adds an offset of −1.3 and −2.9 years, and on CHBP the gap keeps a correlation of −0.26 with age.
+Three things can be read from Table 42. First, the correction removes the trend where the models work: in the normal-report subsets of Temple and Harvard the correlation of the gap with age goes from −0.46 and −0.42 to +0.11 to +0.13. Second, it uncovers a group difference that the raw gap hides. Abnormal-report recordings are 10 to 13 years older than normal-report ones (58.0 against 44.6 years in Temple, 58.8 against 48.8 in Harvard), so their raw mean gaps are equal (−0.4 against −0.3, −0.1 against 0.0), while after the linear correction they look about 2.7 years older in Temple and 2.0 in Harvard (2.8 and 2.2 with the quadratic form). TDBRAIN patients and controls differ by 0.9 and 0.4 years, not significant. Third, the correction is one function of age and repairs nothing else: on TDBRAIN and SRM, which are less compressed than the reference set, it raises the mean absolute gap (TDBRAIN 4.92 to 5.24 years, SRM 4.84 to 5.65) and adds an offset of −1.3 and −2.9 years, and on CHBP the gap keeps a correlation of −0.26 with age.
 
 ### 10.2. Test datasets: used and rejected
 
-Thirteen cohorts were converted with the training pipeline and scored. Cohorts were rejected as age benchmarks for three kinds of reason: (i) too few adult units for a stable estimate, (ii) a released signal whose band or scale differs from the training data in a way no model variant corrects, and (iii) healthy or normal-report subjects predicted with a cohort-wide offset of unknown cause. Table 40 lists every cohort with its status. Only adults are scored in every cohort: the training data has almost no patients under 18, and children are over-predicted by 10 years or more.
+Thirteen cohorts were converted with the training pipeline and scored. Cohorts were rejected as age benchmarks for three kinds of reason: (i) too few adult units for a stable estimate, (ii) a released signal whose band or scale differs from the training data in a way no model variant corrects, and (iii) healthy or normal-report subjects predicted with a cohort-wide offset of unknown cause. Table 43 lists every cohort with its status. Only adults are scored in every cohort: the training data has almost no patients under 18, and children are over-predicted by 10 years or more.
 
-**Table 40.** Every scored cohort and its status. n: adult units (recordings, or sessions for TDBRAIN and Dortmund). MAE: P4 ensemble, years, all adults. The numbers of the rejected cohorts are given as the evidence for the rejection, not as results.
+**Table 43.** Every scored cohort and its status. n: adult units (recordings, or sessions for TDBRAIN and Dortmund). MAE: P4 ensemble, years, all adults. The numbers of the rejected cohorts are given as the evidence for the rejection, not as results.
 
 | cohort | n | age, mean | MAE | status | reason |
 |---|---|---|---|---|---|
-| Temple (TUH) | 272 | 50.7 | 5.87 | used (Table 44) | held-out patients of the training corpus |
-| Harvard (HEEDB) | 7,338 | 54.1 | 5.94 | used (Table 45) | held-out patients of the training corpus |
-| TDBRAIN | 1,113 | 45.2 | 4.92 | used (Table 41) | external, zero-shot |
-| LEMON | 214 | 39.2 | 4.67 | used (Table 42) | external, zero-shot; ages public as 5-year bins |
-| CHBP | 250 | 31.7 | 7.95 | used, as the recording-chain case (Table 43) | recorded 0.5–50 Hz at about 0.6 times the training amplitude; only the device-robust model works (5.90 years, Section 6.5) |
-| Dortmund Vital Study | 816 | 46.1 | 4.53 | used (Table 46) | external, zero-shot; exact ages, 208 people with a 5-year follow-up (Section 6.7); kept test-only |
-| SRM | 152 | 38.8 | 4.84 | used (Table 47) | external, zero-shot; the smallest cohort of the report |
+| Temple (TUH) | 272 | 50.7 | 5.87 | used (Table 47) | held-out patients of the training corpus |
+| Harvard (HEEDB) | 7,338 | 54.1 | 5.94 | used (Table 48) | held-out patients of the training corpus |
+| TDBRAIN | 1,113 | 45.2 | 4.92 | used (Table 44) | external, zero-shot |
+| LEMON | 214 | 39.2 | 4.67 | used (Table 45) | external, zero-shot; ages public as 5-year bins |
+| CHBP | 250 | 31.7 | 7.95 | used, as the recording-chain case (Table 46) | recorded 0.5–50 Hz at about 0.6 times the training amplitude; only the device-robust model works (5.90 years, Section 6.5) |
+| Dortmund Vital Study | 816 | 46.1 | 4.53 | used (Table 49) | external, zero-shot; exact ages, 208 people with a 5-year follow-up (Section 6.7); kept test-only |
+| SRM | 152 | 38.8 | 4.84 | used (Table 50) | external, zero-shot; the smallest cohort of the report |
 | NMT | 1,362 | 38.0 | 14.70 | rejected as an age benchmark | released band-limited to about 1–35 Hz with an undocumented amplitude scale; bias +9.9 years, $R^2 = -0.11$; kept for the normal / abnormal contrast inside the cohort (Section 6.6) |
 | AHEPA | 88 | 66.2 | 11.23 | rejected as an age benchmark | the 29 controls are predicted 9.6 years too young, cause unknown; fewer than 100 units; kept for the patient / control contrast (Table 28) |
 | Iowa Parkinson's | 149 | 69.3 | 10.91 | rejected as an age benchmark | the 49 controls are predicted 10.9 years too young, cause unknown; kept for the patient / control contrast (Table 28) |
@@ -1154,13 +1219,13 @@ Thirteen cohorts were converted with the training pipeline and scored. Cohorts w
 | MIPDB, adults | 31 | 27.5 | 7.36 | rejected | too few: the 95 % interval of the MAE is more than 4 years wide |
 | HBN, adults | — | — | — | rejected | a paediatric study whose adults span only 18–22 years; kept out of every report |
 
-The three elderly disease cohorts share one failure: their healthy controls, 65 to 69 years old on average, are predicted 7 to 11 years too young, more than the age compression of Table 38 explains at that age (about −4 years). The cause has not been found, so the cohorts cannot measure accuracy; the difference between patients and controls of one cohort is not affected by a cohort-wide offset and remains usable (Section 6.6). NMT fails for a known reason, the band limit of the release: the same 1–35 Hz limit applied to Temple and Harvard recordings takes E2L from 5.3 to 12.6 years. The public datasets that were surveyed but not downloaded are listed in the project notes (`docs/tdbrain_onboarding.md`, Section 23).
+The three elderly disease cohorts share one failure: their healthy controls, 65 to 69 years old on average, are predicted 7 to 11 years too young, more than the age compression of Table 41 explains at that age (about −4 years). The cause has not been found, so the cohorts cannot measure accuracy; the difference between patients and controls of one cohort is not affected by a cohort-wide offset and remains usable (Section 6.6). NMT fails for a known reason, the band limit of the release: the same 1–35 Hz limit applied to Temple and Harvard recordings takes E2L from 5.3 to 12.6 years. The public datasets that were surveyed but not downloaded are listed in the project notes (`docs/tdbrain_onboarding.md`, Section 23).
 
 ### 10.3. Main performance tables per test cohort
 
-Tables 41 to 47 give, for each of the seven cohorts of this report, every model with and without rejection of the 20 % least confident units (Section 4.5; the three scores are spread, total and learned). The 20 % are set aside in the whole cohort and the kept units are then split by subset. MAE in years with a 95 % interval over 2,000 bootstrap resamples of subjects; $R^2$ and r of Eq. (19); bias is the mean gap in years; subset cells are MAE with $R^2$ in brackets. E2L is a single model and has only the spread score. The MAE of predicting the cohort's mean age is given in each caption as the reference. Published results on the same cohorts are in Table 36.
+Tables 44 to 50 give, for each of the seven cohorts of this report, every model with and without rejection of the 20 % least confident units (Section 4.5; the three scores are spread, total and learned). The 20 % are set aside in the whole cohort and the kept units are then split by subset. MAE in years with a 95 % interval over 2,000 bootstrap resamples of subjects; $R^2$ and r of Eq. (19); bias is the mean gap in years; subset cells are MAE with $R^2$ in brackets. E2L is a single model and has only the spread score. The MAE of predicting the cohort's mean age is given in each caption as the reference. Published results on the same cohorts are in Table 38.
 
-**Table 41.** TDBRAIN, adults, zero-shot: 1,113 sessions of 1,062 subjects, mean age 45.2 years; healthy controls 179 sessions (40.3 years), patients 934 (46.2 years). Predicting the mean age: 13.35 years.
+**Table 44.** TDBRAIN, adults, zero-shot: 1,113 sessions of 1,062 subjects, mean age 45.2 years; healthy controls 179 sessions (40.3 years), patients 934 (46.2 years). Predicting the mean age: 13.35 years.
 
 | model | rejected | MAE, all [95 %] | $R^2$ / r | bias | healthy, MAE ($R^2$) | pathological, MAE ($R^2$) |
 |---|---|---|---|---|---|---|
@@ -1175,7 +1240,7 @@ Tables 41 to 47 give, for each of the seven cohorts of this report, every model 
 |  | 20 %, total | 4.53 [4.26, 4.81] | 0.86 / 0.93 | −0.8 | 4.24 (0.86) | 4.58 (0.86) |
 |  | 20 %, learned | 4.57 [4.30, 4.85] | 0.86 / 0.93 | −0.8 | 4.43 (0.84) | 4.60 (0.86) |
 
-**Table 42.** LEMON, adults, zero-shot: 214 subjects, mean age 39.2 years, all healthy volunteers. Predicting the mean age: 18.60 years.
+**Table 45.** LEMON, adults, zero-shot: 214 subjects, mean age 39.2 years, all healthy volunteers. Predicting the mean age: 18.60 years.
 
 | model | rejected | MAE, all [95 %] | $R^2$ / r | bias |
 |---|---|---|---|---|
@@ -1190,7 +1255,7 @@ Tables 41 to 47 give, for each of the seven cohorts of this report, every model 
 |  | 20 %, total | 3.80 [3.32, 4.30] | 0.93 / 0.96 | −0.4 |
 |  | 20 %, learned | 3.81 [3.32, 4.34] | 0.92 / 0.96 | −0.4 |
 
-**Table 43.** CHBP, adults, zero-shot: 250 subjects, mean age 31.7 years, all healthy volunteers. Predicting the mean age: 7.27 years.
+**Table 46.** CHBP, adults, zero-shot: 250 subjects, mean age 31.7 years, all healthy volunteers. Predicting the mean age: 7.27 years.
 
 | model | rejected | MAE, all [95 %] | $R^2$ / r | bias |
 |---|---|---|---|---|
@@ -1205,7 +1270,7 @@ Tables 41 to 47 give, for each of the seven cohorts of this report, every model 
 |  | 20 %, total | 7.03 [6.17, 7.89] | −0.11 / 0.52 | +2.4 |
 |  | 20 %, learned | 7.43 [6.53, 8.37] | −0.29 / 0.47 | +2.8 |
 
-**Table 44.** Temple (TUH), adults, in-domain test: 272 recordings of 249 patients, mean age 50.7 years; normal EEG report 149 recordings (44.6 years), abnormal report 123 (58.0 years). Predicting the mean age: 14.83 years.
+**Table 47.** Temple (TUH), adults, in-domain test: 272 recordings of 249 patients, mean age 50.7 years; normal EEG report 149 recordings (44.6 years), abnormal report 123 (58.0 years). Predicting the mean age: 14.83 years.
 
 | model | rejected | MAE, all [95 %] | $R^2$ / r | bias | normal report, MAE ($R^2$) | abnormal report, MAE ($R^2$) |
 |---|---|---|---|---|---|---|
@@ -1220,7 +1285,7 @@ Tables 41 to 47 give, for each of the seven cohorts of this report, every model 
 |  | 20 %, total | 5.07 [4.44, 5.69] | 0.87 / 0.93 | −0.8 | 4.40 (0.87) | 6.32 (0.78) |
 |  | 20 %, learned | 5.11 [4.52, 5.68] | 0.86 / 0.93 | −0.7 | 4.46 (0.87) | 6.22 (0.78) |
 
-**Table 45.** Harvard (HEEDB), adults, in-domain test: 7,338 recordings of 5,884 patients, mean age 54.1 years; normal EEG report 1,518 recordings (48.8 years), abnormal 2,253 (58.8 years), no report 3,567 (53.3 years). Predicting the mean age: 16.94 years.
+**Table 48.** Harvard (HEEDB), adults, in-domain test: 7,338 recordings of 5,884 patients, mean age 54.1 years; normal EEG report 1,518 recordings (48.8 years), abnormal 2,253 (58.8 years), no report 3,567 (53.3 years). Predicting the mean age: 16.94 years.
 
 | model | rejected | MAE, all [95 %] | $R^2$ / r | bias | normal, MAE ($R^2$) | abnormal, MAE ($R^2$) | no report, MAE ($R^2$) |
 |---|---|---|---|---|---|---|---|
@@ -1235,7 +1300,7 @@ Tables 41 to 47 give, for each of the seven cohorts of this report, every model 
 |  | 20 %, total | 5.32 [5.19, 5.45] | 0.88 / 0.94 | −0.2 | 5.23 (0.87) | 5.75 (0.85) | 5.11 (0.89) |
 |  | 20 %, learned | 5.34 [5.20, 5.47] | 0.88 / 0.94 | −0.3 | 5.18 (0.88) | 5.77 (0.86) | 5.15 (0.89) |
 
-**Table 46.** Dortmund Vital Study, adults, zero-shot: 816 sessions of 608 people (four 3-minute runs each), mean age 46.1 years, all healthy volunteers. Predicting the mean age: 12.74 years.
+**Table 49.** Dortmund Vital Study, adults, zero-shot: 816 sessions of 608 people (four 3-minute runs each), mean age 46.1 years, all healthy volunteers. Predicting the mean age: 12.74 years.
 
 | model | rejected | MAE, all [95 %] | $R^2$ / r | bias |
 |---|---|---|---|---|
@@ -1250,7 +1315,7 @@ Tables 41 to 47 give, for each of the seven cohorts of this report, every model 
 |  | 20 %, total | 4.32 [4.03, 4.63] | 0.87 / 0.93 | −1.0 |
 |  | 20 %, learned | 4.32 [4.03, 4.62] | 0.86 / 0.93 | −0.9 |
 
-**Table 47.** SRM, adults, zero-shot: 152 recordings of 110 people, mean age 38.8 years, all healthy volunteers. Predicting the mean age: 11.27 years.
+**Table 50.** SRM, adults, zero-shot: 152 recordings of 110 people, mean age 38.8 years, all healthy volunteers. Predicting the mean age: 11.27 years.
 
 | model | rejected | MAE, all [95 %] | $R^2$ / r | bias |
 |---|---|---|---|---|
@@ -1282,7 +1347,7 @@ $$ \hat y_{r,k}^{(m)} = \frac{\sum_{i \in W_m} \alpha_i \, p_i}{\sum_{i \in W_m}
 
 with $p_i$ and $\alpha_i$ the window predictions and attention weights saved when every window was scored. Eq. (35) is exact, not an approximation: the softmax of Eq. (10) renormalises over the kept windows, and the head is linear, so $g\big(\sum_i \alpha_i h_{r,i}\big) = \sum_i \alpha_i\, g(h_{r,i})$ when $\sum_i \alpha_i = 1$. It reproduces the stored predictions to within 0.01 years. For E2L the weights are uniform. The in-domain ensembles were saved for the first 5 minutes only; E2L was also scored on every window in-domain.
 
-**Table 48.** MAE in years by evaluation window. In-domain: after the 60 s trims. "—": not saved. TDBRAIN, Dortmund and SRM runs are at most 5 minutes long, so their 5-minute window holds every window.
+**Table 51.** MAE in years by evaluation window. In-domain: after the 60 s trims. "—": not saved. TDBRAIN, Dortmund and SRM runs are at most 5 minutes long, so their 5-minute window holds every window.
 
 | cohort | E2L, 2 min | E2L, 5 min | E2L, every window | P4, 2 min | P4, 5 min | P4, every window |
 |---|---|---|---|---|---|---|
@@ -1294,7 +1359,7 @@ with $p_i$ and $\alpha_i$ the window predictions and attention weights saved whe
 | SRM | 5.12 | 5.01 | 5.01 | 4.80 | 4.84 | 4.84 |
 | CHBP | 9.58 | 9.55 | 9.35 | 8.54 | 8.38 | 7.95 |
 
-What Table 48 shows:
+What Table 51 shows:
 
 - **The main tables slightly favour the two long external recordings.** Scored on the first 5 minutes, as in-domain, the P4 ensemble gives 4.80 instead of 4.67 years on LEMON and 8.38 instead of 7.95 on CHBP; the three short cohorts do not change.
 - **The in-domain numbers are conservative.** Every window of a Harvard recording (about 30 minutes) takes E2L from 7.02 to 6.12 years, more than the 0.1 to 0.4 years the long external recordings gain.
@@ -1308,7 +1373,7 @@ $$ \tau = Q_{0.8}\big\{\, c_{v,k} : v \in V_k,\ k \,\big\}, \qquad \text{keep } 
 
 $c$ is the spread of Eq. (13), or the learned score: the predicted absolute error of the gradient-boosted regressor of Section 4.5, without the rank average with $d_r$. On validation each fold model's recordings are predicted by a regressor fitted on the other fold models' validation folds, so the threshold is not set on fitted values. The combined score of Eq. (14) has no validation form, because on validation every recording is seen by one fold model only. The thresholds for the P4 ensemble are 7.23 years (spread) and 6.03 years (learned). On validation, keeping 80 % lowers the MAE from 6.62 to 6.25 and 6.09 years.
 
-**Table 49.** P4 ensemble, first 5 minutes: MAE in years of the kept units, with the share kept, under each rule of Eq. (36) and under the cohort's own 80 % quantile of the same score.
+**Table 52.** P4 ensemble, first 5 minutes: MAE in years of the kept units, with the share kept, under each rule of Eq. (36) and under the cohort's own 80 % quantile of the same score.
 
 | rule | Temple | Harvard | TDBRAIN | LEMON | Dortmund | SRM | CHBP |
 |---|---|---|---|---|---|---|---|
@@ -1318,15 +1383,15 @@ $c$ is the spread of Eq. (13), or the learned score: the predicted absolute erro
 | learned, cohort quantile | 5.46 (80 %) | 5.28 (80 %) | 4.58 (80 %) | 4.06 (80 %) | 4.27 (80 %) | 4.56 (80 %) | 7.92 (80 %) |
 | learned, validation threshold | 5.53 (83 %) | 5.29 (81 %) | 4.71 (91 %) | 4.10 (87 %) | 4.42 (91 %) | 4.66 (84 %) | 7.90 (80 %) |
 
-What Table 49 shows:
+What Table 52 shows:
 
 - **The thresholds transfer within the domain.** Harvard, whose test patients are exchangeable with the validation patients, keeps 80 and 81 %, as intended; Temple keeps 83 to 88 %.
 - **The external cohorts of volunteers and outpatients keep more, 82 to 91 %,** and the kept units are within −0.05 to +0.16 years of the cohort-quantile rule, which rejects more: cleaner recordings are less uncertain, and a fixed threshold says so.
 - **A shifted cohort is not recognised.** CHBP, with twice the error of the other cohorts, keeps 78 to 80 %: the scores measure the disagreement of windows and of fold models, not the distance of a cohort from the training data. The choice between the standard and the device-robust model (Section 6.5) needs a cohort-level check of amplitude and spectrum, not the per-recording confidence.
 
-**Pre-training data.** The LaBraM encoder was pre-trained on 2,534.78 hours from 16 sources, listed in Appendix D of its paper [[1](#ref-1)]: BCI Competition IV-1, Emobrain, Grasp and Lift, Inria BCI Challenge, EEG Motor Movement/Imagery, Raw EEG Data (Trujillo 2020), Resting State EEG Data (Trujillo et al. 2017, 22 subjects), the SEED series, the Siena Scalp EEG Database, the SPIS Resting State Dataset, Target versus Non-Target, the four Temple subsets TUAR, TUEP, TUSZ and TUSL, and the authors' own recordings. Table 50 checks each test cohort.
+**Pre-training data.** The LaBraM encoder was pre-trained on 2,534.78 hours from 16 sources, listed in Appendix D of its paper [[1](#ref-1)]: BCI Competition IV-1, Emobrain, Grasp and Lift, Inria BCI Challenge, EEG Motor Movement/Imagery, Raw EEG Data (Trujillo 2020), Resting State EEG Data (Trujillo et al. 2017, 22 subjects), the SEED series, the Siena Scalp EEG Database, the SPIS Resting State Dataset, Target versus Non-Target, the four Temple subsets TUAR, TUEP, TUSZ and TUSL, and the authors' own recordings. Table 53 checks each test cohort.
 
-**Table 50.** Test cohorts in the pre-training data of the LaBraM encoder. Self-supervised: the encoder saw the signals without any age label.
+**Table 53.** Test cohorts in the pre-training data of the LaBraM encoder. Self-supervised: the encoder saw the signals without any age label.
 
 | cohort | in LaBraM's pre-training | consequence |
 |---|---|---|
@@ -1366,6 +1431,12 @@ so that no recording corrects itself; the external cohorts use the fit on all of
 $$ \bar\delta_{G,b} = \frac{1}{n_{G,b}} \sum_{r \in G,\ y_r \in b} \delta^{quad}_r \tag{41} $$
 
 with a standard error clustered by person (CR1) and the 95 % interval $\pm 1.96$ times it (`fm_compare.py::group_band_gap`). Unlike Eq. (22) it is not adjusted for sex, and a recording can be in several groups.
+
+**The cohort's own curve.** lin-own and quad-own (Table 35) fit the curve of Eq. (30), of degree $D = 1$ or $2$, inside each scored cohort $c$ on its healthy units $H_c$: the recordings with a normal EEG report for Temple and Harvard, the healthy controls for TDBRAIN, every unit of LEMON, Dortmund, SRM and CHBP. They are cross-fitted by person: the people of $c$ are dealt into five parts $P_1, \ldots, P_5$, and a unit $u$ of part $P_j$ is corrected with the curve fitted on the healthy units of the other parts,
+
+$$ c^{(-j)} = \arg\min_{c_0, \ldots, c_D} \sum_{v \in H_c \setminus P_j} \left( \delta_v - \sum_{d=0}^{D} c_d\, y_v^{d} \right)^2, \qquad \hat y^{*}_u = \hat y_u - \sum_{d=0}^{D} c^{(-j)}_d\, y_u^{d} \tag{42} $$
+
+(`scripts/tech_report_fm_tables.py::own_corrected`). It needs the ages of the cohort's own healthy people, like a site calibration, so it applies only where a cohort brings its own controls.
 
 ## References
 

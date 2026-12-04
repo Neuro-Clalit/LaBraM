@@ -948,7 +948,7 @@ MAE in years (Eq. (2.1)) as predicted, after quad-norm (Eq. (2.7)) and after qua
 reference group, recordings without a report and headache / migraine; per source on the test
 split, both sources' fit sets together for the external cohorts). **Published**: the lowest
 MAE on the same cohort from a paper that describes its method, as collected in the technical
-report (`docs/tech_report/`, Section 7, Table 36), with a short reference; Dortmund from
+report (`docs/tech_report/`, Section 7, Table 38), with a short reference; Dortmund from
 Hajhassani 2026 (Results section). **Δ** = ours − published in years (negative: ours
 lower); no interval, the published predictions are not available. Bold: the lowest MAE of the row
 and every MAE within 0.15 years of it.

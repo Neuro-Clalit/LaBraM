@@ -14,6 +14,8 @@
 #
 # Next to a training run on the same GPU: GPU_FRACTION=0.17 BAG_CHUNK=128 caps the scoring process
 # (REVE-base fits in 4 GB that way); the results do not depend on either.
+# WINDOWS=<dir> also saves every window's prediction and attention weight to
+# <dir>/<cohort>_all/<NAME>_test.parquet (rejection scores, scripts/tech_report_fm_tables.py).
 set -uo pipefail
 cd "$(dirname "$0")/../.."
 export PYTHONPATH=$PWD${PYTHONPATH:+:$PYTHONPATH} OMP_NUM_THREADS=1
@@ -31,6 +33,7 @@ case $step in
          --stage-dir none --num-workers "${WORKERS:-4}" --gpu-memory-fraction "${GPU_FRACTION:-0}"
          --bag-encode-chunk "${BAG_CHUNK:-0}")
       [ "${nt:-}" = NT ] && A+=(--trim-start-sec 0 --trim-end-sec 0)
+      [ -n "${WINDOWS:-}" ] && A+=(--save-windows "$WINDOWS/${c}_all")
       "$PY" scripts/eval_age_by_cohort.py "${A[@]}" --run "$run" --out "$O/${c}_all_${tag}.json" \
         > "$O/${c}_all_${tag}.log" 2>&1
       echo "$c exit=$? $(tail -1 "$O/${c}_all_${tag}.log" | cut -c1-120)"
