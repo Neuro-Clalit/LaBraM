@@ -455,9 +455,12 @@ def reference_from_oof(x, models, oof, degree=2, by="family"):
     ``by``), each prediction minus the polynomial of the gap on the real age fitted on the fit set
     (``reference_fit_set``) of that source's out-of-fold recordings ``oof``, scored by the
     ensemble's fold models (``OOF_SOURCE``), as ``gemein`` does for quad-norm. The test split is not
-    part of ``oof``, so no cross-fitting is needed."""
+    part of ``oof``, so no cross-fitting is needed. ``by=None`` fits one curve on the fit sets of
+    all sources together (the external cohorts, which belong to neither source)."""
     out = x.copy()
     fit = oof[reference_fit_set(oof)]
+    if by is None:
+        return bias_corrected(x, fit, models, degree, OOF_SOURCE)
     for s, xs in x.groupby(by):
         out.loc[xs.index, models] = bias_corrected(xs, fit[fit[by] == s], models, degree, OOF_SOURCE)[models]
     return out
