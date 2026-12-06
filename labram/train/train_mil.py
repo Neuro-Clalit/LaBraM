@@ -77,7 +77,29 @@ def n_descriptors() -> int:
 
 # ----------------------------------------------------------------- model / optim
 def attach_mil(model: torch.nn.Module, mil_cfg) -> torch.nn.Module:
-    """Give ``model`` its bag pooling (``model.mil``), sized to the head input."""
+    """Give ``model`` its bag pooling (``model.mil``), sized to the head input. With
+    ``mil.window_features`` the model first gets its handcrafted-feature branch
+    (``model.window_feat``) and a head that reads [class token, features]."""
+    if getattr(mil_cfg, "window_features", "off") != "off":
+        from labram.layers.window_features import WindowFeatureBranch
+        old = model.head
+        if not isinstance(old, torch.nn.Linear):
+            raise ValueError("mil.window_features needs the linear head (model.head_type=linear)")
+        n_rec = 0
+        if getattr(mil_cfg, "recording_features", ""):
+            from labram.features.slow_dynamics import BANDS, KINDS
+            n_rec = 19 * len(BANDS) * len(KINDS)
+        model.window_feat = WindowFeatureBranch(mil_cfg.feature_dim, mil_cfg.feature_dropout,
+                                                extra=getattr(mil_cfg, "feature_extra", []) or [],
+                                                recording_features=n_rec,
+                                                norm=getattr(mil_cfg, "feature_norm", "none"),
+                                                families=getattr(mil_cfg, "feature_families", []) or [])
+        head = torch.nn.Linear(old.in_features + model.window_feat.out_dim, old.out_features)
+        with torch.no_grad():                    # class-token part as built; feature part at the same scale
+            head.weight[:, :old.in_features] = old.weight
+            head.weight[:, old.in_features:].normal_(std=float(old.weight.std()))
+            head.bias.copy_(old.bias)
+        model.head = head
     dim = model.head.in_features if hasattr(model.head, "in_features") else model.num_features
     kw = dict(score_input=mil_cfg.score_input, dropout=mil_cfg.dropout,
               time_encoding=mil_cfg.time_encoding)
@@ -99,7 +121,7 @@ def split_head_lr(optimizer: torch.optim.Optimizer, model: torch.nn.Module, scal
     if scale == 1.0:
         return
     model = getattr(model, "module", model)
-    fast = {id(p) for n, p in model.named_parameters() if n.startswith(("mil.", "head."))}
+    fast = {id(p) for n, p in model.named_parameters() if n.startswith(("mil.", "head.", "window_feat."))}
     new_groups = []
     for g in optimizer.param_groups:
         moved = [p for p in g["params"] if id(p) in fast]
@@ -167,6 +189,57 @@ def fit_descriptor_norm(model, loader, device, n_batches: int) -> None:
     logger.info("MIL: descriptor standardization fitted on %d windows", sum(len(r) for r in rows))
 
 
+def fit_window_features(model, loader, device, n_batches: int, ch_names) -> None:
+    """Fit the handcrafted-feature branch (``mil.window_features``) on the windows of the first
+    training bags: tangent-space references and standardization, stored in the checkpoint."""
+    m = getattr(model, "module", model)
+    branch = getattr(m, "window_feat", None)
+    if branch is None or bool(branch.extract.fitted):
+        return
+    if utils.get_world_size() > 1:
+        raise NotImplementedError("mil.window_features: fit the features in a single-process run first "
+                                  "(the fitted statistics are then in its checkpoint)")
+    branch.set_channels(utils.get_channel_indices(ch_names))
+    rows, stems = [], []
+    for i, (x, _, st, _, mask) in enumerate(loader):
+        if i >= n_batches:
+            break
+        rows.append(x[mask])
+        stems.extend(st)
+    x = torch.cat(rows)
+    branch.extract.fit(x.to(device))
+    if branch.green is not None:
+        branch.green.init_stats(branch.extract.car(x.to(device).float()))
+    logger.info("MIL: window features (%d per window%s) fitted on %d windows", branch.extract.n_features,
+                "".join(f", {b}" for b in branch.extract.extra) + (", green" if branch.green is not None else ""),
+                len(x))
+    if branch.rec is not None:
+        raw = branch.rec.lookup(stems, device)
+        found = int((~torch.isnan(raw).all(1)).sum())
+        if found < len(stems) // 2:
+            raise ValueError(f"mil.recording_features: only {found} of {len(stems)} training recordings "
+                             "are in the loaded tables")
+        branch.rec.fit(raw)
+        logger.info("MIL: recording features (%d) standardised on %d of %d training recordings",
+                    branch.rec.n_in, found, len(stems))
+
+
+def load_recording_features(model, roots, mil_cfg) -> None:
+    """Load the per-recording table ``mil.recording_features`` from each folder of ``roots``
+    (the cohort and the external test sets) into the model's recording block."""
+    m = getattr(model, "module", model)
+    branch = getattr(m, "window_feat", None)
+    name = getattr(mil_cfg, "recording_features", "")
+    if branch is None or branch.rec is None or not name:
+        return
+    for root in roots:
+        path = os.path.join(str(root), name) if root else ""
+        if path and os.path.exists(path):
+            logger.info("MIL: %d recording feature rows from %s", branch.rec.load_table(path), path)
+        elif root:
+            logger.warning("MIL: no recording features at %s (those recordings get the training mean)", path)
+
+
 # ------------------------------------------------------------------ batches
 def prepare(batch, device, ch_names, dropper, mil, augment_cfg=None, train=False):
     """(x4 [N, C, A, T], channel_indices, bag dict, y [B, ...]) of a bag batch."""
@@ -184,7 +257,7 @@ def prepare(batch, device, ch_names, dropper, mil, augment_cfg=None, train=False
     if train and augment_cfg is not None:
         xr = augment_batch(xr, augment_cfg, ch_names)
     x4 = rearrange(xr, "N C (A T) -> N C A T", T=200)
-    bag = {"mask": mask, "q": q, "t": minutes}
+    bag = {"mask": mask, "q": q, "t": minutes, "stems": list(stems)}
     if dropper is not None:
         bag["present"] = dropper.present(x4)
         bag["ci_all"] = dropper.ci_all

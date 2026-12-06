@@ -294,6 +294,9 @@ class NeuralTransformer(BagForwardMixin, NeuralTransformerBase):
                                                 config.session_head_dim, bias=False)
             self.num_features += config.session_head_dim
         self.head = self._build_head(config.num_classes)
+        # Handcrafted window features joined to the class token (mil.window_features);
+        # set, together with a wider head, by labram/train/train_mil.py::attach_mil.
+        self.window_feat = None
 
         if isinstance(self.head, nn.Linear):
             trunc_normal_(self.head.weight, std=.02)
@@ -421,8 +424,11 @@ class NeuralTransformer(BagForwardMixin, NeuralTransformerBase):
             return (out, None) if return_features else out
         if self.session_mode == "tokens":
             kwargs['session'] = condition
+        signal = x
         x = self.forward_features(x, channel_indices=channel_indices, return_patch_tokens=return_patch_tokens, return_all_tokens=return_all_tokens, **kwargs)
         feature = x
+        # the window's handcrafted features next to its class token (mil.window_features)
+        x = self.join_window_features(x, signal, channel_indices)
         if self.session_mode == "head":
             if condition is None:
                 raise ValueError("this model takes session features: call it with "
