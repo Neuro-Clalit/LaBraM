@@ -1,0 +1,11 @@
+rule,term,value
+weight,P4 weight,0.42
+weight by age,"P4 weight, predicted age 18–29",0.38
+weight by age,"P4 weight, predicted age 30–39",0.45
+weight by age,"P4 weight, predicted age 40–49",0.41
+weight by age,"P4 weight, predicted age 50–59",0.37
+weight by age,"P4 weight, predicted age 60–69",0.43
+weight by age,"P4 weight, predicted age 70+",0.54
+weight + recalibration,intercept,-1.228982800967538
+weight + recalibration,P4 coefficient,0.4316339946840476
+weight + recalibration,REVE coefficient,0.5911402648206551
