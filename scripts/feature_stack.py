@@ -30,6 +30,11 @@ multiscale permutation entropy, STFT statistics, band-power dynamics, cepstral c
         --val OUT/features_val --test OUT/features_test --out OUT/results
     python scripts/feature_stack.py fit ... --feature-model OUT/results/feature_model_predictions.parquet
 
+``stack_summary.csv`` gives every feature set's test MAE change against the fold model (``test_delta``)
+and against ``recalibration only`` (``delta_recal``): the second is what the features add beyond a
+linear refit of the model's own prediction. ``--preds`` may hold any base model in the layout
+``{model: {fold: {"val" | "test": {stem: [prediction, age]}}}}``, e.g. the mean of two fold models.
+
 Per-recording outputs stay outside git (Harvard and TDBRAIN are under data use agreements);
 only aggregates are reported.
 """
@@ -366,6 +371,34 @@ def paired_bootstrap(d, groups, n_boot=2000, seed=0):
     return float(np.percentile(m, 2.5)), float(np.percentile(m, 97.5))
 
 
+RECAL = "recalibration only"
+
+
+def recalibration_deltas(pred, age, patient):
+    """Paired change of the test MAE of every stacked model against ``recalibration only`` (the fold
+    model's prediction refitted linearly on the validation fold, no features), so the part of a gain
+    that a recalibration alone gives is not counted as information in the features.
+    ``pred``: name -> predictions; returns name -> (delta, lo, hi), empty without the control."""
+    if RECAL not in pred:
+        return {}
+    ref = np.abs(np.asarray(pred[RECAL]) - age)
+    out = {}
+    for name, v in pred.items():
+        if name in ("stem", "age", "base", RECAL):
+            continue
+        d = np.abs(np.asarray(v) - age) - ref
+        out[name] = (float(d.mean()), *paired_bootstrap(d, patient))
+    return out
+
+
+def add_recalibration_deltas(summary, deltas):
+    """``stack_summary`` rows with ``delta_recal`` / ``delta_recal_lo`` / ``delta_recal_hi``."""
+    summary = summary.drop(columns=[c for c in summary if c.startswith("delta_recal")])
+    cols = pd.DataFrame([deltas.get(n, (np.nan,) * 3) for n in summary.features],
+                        columns=["delta_recal", "delta_recal_lo", "delta_recal_hi"], index=summary.index)
+    return pd.concat([summary, cols], axis=1)
+
+
 def slope(pred, age):
     return float(np.polyfit(age, pred, 1)[0])
 
@@ -643,7 +676,8 @@ def cmd_fit(args):
     os.makedirs(args.out, exist_ok=True)
     if age_rows:
         pd.DataFrame(age_rows).to_csv(os.path.join(args.out, "age_model_summary.csv"), index=False)
-    pd.DataFrame(rows).to_csv(os.path.join(args.out, "stack_summary.csv"), index=False)
+    add_recalibration_deltas(pd.DataFrame(rows), recalibration_deltas(out_pred, test["age"], test["patient"])).to_csv(
+        os.path.join(args.out, "stack_summary.csv"), index=False)
     pd.DataFrame(out_pred).to_parquet(os.path.join(args.out, "test_predictions.parquet"))   # per recording: stays local
 
     # subgroups of the test split (aggregates), for the baseline, the control and the headline set
@@ -681,6 +715,21 @@ def cmd_fit(args):
     sub.to_csv(os.path.join(args.out, "stack_subgroups.csv"), index=False)
     pd.set_option("display.width", 250)
     print(sub.round(3).to_string(index=False))
+
+
+def cmd_recal(args):
+    """Add the change against ``recalibration only`` to the ``stack_summary.csv`` of a finished fit."""
+    cohort = pd.read_parquet(os.path.join(args.cohort, "cohort.parquet")).set_index("stem")
+    pred = pd.read_parquet(os.path.join(args.results, "test_predictions.parquet"))
+    rows = cohort.loc[pred.stem]
+    patient = np.where(rows.corpus == "heedb", rows.patient_id.astype(str), rows.subject.astype(str))
+    deltas = recalibration_deltas({c: pred[c].to_numpy() for c in pred}, pred.age.to_numpy(), patient)
+    path = os.path.join(args.results, "stack_summary.csv")
+    out = add_recalibration_deltas(pd.read_csv(path), deltas)
+    out.to_csv(path, index=False)
+    pd.set_option("display.width", 250)
+    print(out[["features", "test_mae", "test_delta", "delta_lo", "delta_hi",
+               "delta_recal", "delta_recal_lo", "delta_recal_hi"]].round(3).to_string(index=False))
 
 
 def main():
@@ -726,6 +775,9 @@ def main():
     p.add_argument("--headline", default=None, help="feature set of the subgroup table")
     p.add_argument("--sets", nargs="+", default=None, help="feature sets to run (default: all)")
     p.add_argument("--out", required=True)
+    p = sub.add_parser("recal", help="add the change against 'recalibration only' to a finished fit's summary")
+    p.add_argument("--cohort", required=True)
+    p.add_argument("--results", required=True, help="the --out folder of a fit")
     p = sub.add_parser("feature-model")
     p.add_argument("--cohort", required=True)
     p.add_argument("--train", required=True, help="merged features of the fold's training recordings")
@@ -738,7 +790,7 @@ def main():
     p.add_argument("--out", required=True)
     args = ap.parse_args()
     {"stems": cmd_stems, "extract": cmd_extract, "merge": cmd_merge, "fit": cmd_fit,
-     "feature-model": cmd_feature_model}[args.cmd](args)
+     "feature-model": cmd_feature_model, "recal": cmd_recal}[args.cmd](args)
 
 
 if __name__ == "__main__":

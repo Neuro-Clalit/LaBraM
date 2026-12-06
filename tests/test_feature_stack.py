@@ -56,6 +56,26 @@ def test_paired_bootstrap_resamples_patients():
     assert lo == hi == 2.0
 
 
+def test_recalibration_deltas_are_against_the_control():
+    rng = np.random.default_rng(0)
+    age = rng.uniform(20, 80, 400)
+    patient = np.repeat(np.arange(200), 2).astype(str)
+    recal = age + rng.normal(0, 6, 400)
+    better = age + 0.5 * (recal - age)                 # half the control's error on every recording
+    pred = {"stem": np.arange(400), "age": age, "base": recal + 1.0, fs.RECAL: recal,
+            "age model: x": better, "age model: same": recal}
+    d = fs.recalibration_deltas(pred, age, patient)
+    assert set(d) == {"age model: x", "age model: same"}       # no row for the base or the control itself
+    delta, lo, hi = d["age model: x"]
+    assert np.isclose(delta, -0.5 * np.abs(recal - age).mean()) and lo < delta < hi < 0
+    assert d["age model: same"] == (0.0, 0.0, 0.0)
+    assert fs.recalibration_deltas({"base": recal}, age, patient) == {}
+    summary = pd.DataFrame({"features": [fs.RECAL, "age model: x"], "test_delta": [0.1, -0.2]})
+    out = fs.add_recalibration_deltas(fs.add_recalibration_deltas(summary, d), d)      # idempotent
+    assert list(out.columns) == ["features", "test_delta", "delta_recal", "delta_recal_lo", "delta_recal_hi"]
+    assert np.isnan(out.delta_recal[0]) and np.isclose(out.delta_recal[1], delta)
+
+
 def test_standardize_clips_and_fills():
     x = np.array([[0.0, 1.0], [2.0, np.nan], [4.0, 3.0], [np.inf, 5.0]])
     std = fs.Standardize().fit(x)
