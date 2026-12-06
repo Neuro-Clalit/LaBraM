@@ -572,13 +572,25 @@ class WindowFeatureBranch(nn.Module):
         self.channel_index.copy_(torch.as_tensor(idx, dtype=torch.long))
 
     def _signal(self, x4, channel_indices):
+        """The window in µV on the 19 channels, in the order the features were fitted in: a channel
+        subset (a window encoded without its absent channels) or another channel order is placed by
+        ``channel_indices``."""
         x = x4.detach().flatten(2).float() * self.input_scale
-        if x.shape[1] == N_CHANNELS:
-            return x
-        if channel_indices is None or int(self.channel_index.min()) < 0:
+        fitted_order = self.channel_index.tolist()
+        if channel_indices is None or fitted_order[0] < 0:
+            if x.shape[1] == N_CHANNELS:
+                return x
             raise ValueError(f"window features: {x.shape[1]} channels given and no channel table to place them")
-        table = {int(c): i for i, c in enumerate(self.channel_index.tolist())}
-        pos = [table[int(c)] for c in list(channel_indices)[1:]]
+        given = [int(c) for c in list(channel_indices)[1:]]
+        if len(given) != x.shape[1]:
+            raise ValueError(f"window features: {x.shape[1]} channels in the input, {len(given)} channel indices")
+        if given == fitted_order:
+            return x
+        table = {c: i for i, c in enumerate(fitted_order)}
+        unknown = [c for c in given if c not in table]
+        if unknown:
+            raise ValueError(f"window features: channel indices {unknown} are not among the 19 fitted channels")
+        pos = [table[c] for c in given]
         full = x.new_zeros(x.shape[0], N_CHANNELS, x.shape[-1])
         full[:, pos] = x
         return full
@@ -587,6 +599,10 @@ class WindowFeatureBranch(nn.Module):
                 frozen: bool = False, stems: Optional[Sequence[str]] = None) -> torch.Tensor:
         """``stems``: the recording of every window (``mil.recording_features``); without them the
         recording block reads the training mean."""
+        if not bool(self.extract.fitted):
+            # e.g. a checkpoint loaded non-strictly into a model built with the branch
+            raise RuntimeError("window features used before their statistics were fitted or loaded "
+                               "(train_mil.fit_window_features, or a checkpoint of a run with mil.window_features)")
         with torch.autocast(device_type=x4.device.type, enabled=False):
             x = self._signal(x4, channel_indices)
             feats = self.extract(x)

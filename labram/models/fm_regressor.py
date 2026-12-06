@@ -120,6 +120,9 @@ class FoundationRegressor(BagForwardMixin, nn.Module):
         self.fc_norm = nn.LayerNorm(self.embed_dim, eps=1e-6)
         self.head = _build_head(self.num_features, num_classes, head_type, mlp_head, multitask_head)
         self.head.apply(_init_head)
+        # Handcrafted window features joined to the window feature (mil.window_features);
+        # set, together with a wider head, by labram/train/train_mil.py::attach_mil.
+        self.window_feat = None
         for out_layer in self._head_output_layers():
             out_layer.weight.data.mul_(init_scale)
             out_layer.bias.data.mul_(init_scale)
@@ -233,5 +236,6 @@ class FoundationRegressor(BagForwardMixin, nn.Module):
             raise ValueError(f"{self.backbone.name}: conditioning inputs are not supported")
         return_features = kwargs.pop('return_features', False)
         feature = self.forward_features(x, channel_indices=channel_indices)
-        out = self.head(feature)
+        # handcrafted features from the raw input x, not from the encoder's preprocessed copy
+        out = self.head(self.join_window_features(feature, x, channel_indices))
         return (out, feature) if return_features else out

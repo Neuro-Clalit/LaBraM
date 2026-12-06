@@ -11,7 +11,7 @@ Everything else is P4_L1 fold 0 unchanged: the same cohort (`tuh_heedb_v1`, comp
 same evaluation. The only change is the feature branch.
 
 Code: `labram/layers/window_features.py` (features, projection), `labram/train/train_mil.py`
-(`attach_mil`, `fit_window_features`), `labram/models/neural_transformer.py` (`forward`, `forward_bag`),
+(`attach_mil`, `fit_window_features`), `labram/models/bag_forward.py` (`join_window_features`, `forward_bag`),
 `scripts/window_feature_usage.py` (Section 10), `scripts/window_feature_figures.py` (the example
 figures of Sections 2–7). Feature study that chose the blocks: `scripts/feature_stack.py`.
 
@@ -499,6 +499,29 @@ So the features act in three places: in **which windows count** (the score (8.3)
 minutes 1–6 of the recording (30 windows, after the 60 s trims; external cohorts follow their protocol
 of `scripts/mil_runs/eval_p4_features.sh`).
 
+### 8.3 Other encoders
+
+The join (8.1) is one function for every encoder
+(`labram/models/bag_forward.py::BagForwardMixin.join_window_features`), so the same branch also works
+with the REVE and CBraMod encoders of `labram/models/fm_regressor.py`. With REVE the window vector is
+its attention-pooled readout $r_k \in \mathbb{R}^{512}$ in place of the class token:
+
+$$ h_k = \left[\, r_k \;;\; e_k \,\right] \in \mathbb{R}^{576} \tag{8.9} $$
+
+The features $e_k$ are always computed from the model's input window in µV (Section 2), before an
+encoder's own amplitude clip, re-reference or per-window z-score, so Sections 2–7 hold unchanged for
+every encoder and a window has the same features whichever encoder reads it. Attention, pool and head
+are Eqs. (8.3)–(8.8) with 576 in place of 264.
+
+The job is `RV5F_LN_L1` of `scripts/mil_runs/submit_grid.sh` (locally
+`ENCODER=reve5f scripts/mil_runs/run_local_fm.sh`): the REVE recipe `RV5_L1` with the branch of
+`P4F_LN_L1` (layer norm after the projection, `mil.feature_norm=layernorm`). REVE's batch is 16
+recordings, so the statistics are fitted on 100 batches (`mil.feature_fit_batches=100`), the same
+12,800 windows as for LaBraM. In its first epoch the REVE encoder is frozen
+(`model.encoder.probe_epochs=1`) while the projection and the head train. Not supported with
+the branch: `optimizer.model_ema`, and `model.trainable_prefixes` that leave out `window_feat.`
+(`labram/runs/run_finetune.py::_check_mil_supported`). Tests: `tests/test_fm_window_features.py`.
+
 ## 9. Training
 
 The recipe is P4_L1's (17 epochs, AdamW, peak learning rate 2.8 × 10⁻⁴ with a 3-epoch warm-up and one
@@ -690,7 +713,7 @@ Each step of this document and the function that implements it.
 | Connectivity | (6.1)–(6.3) | `_conn` |
 | Standardisation, projection | (7.1)–(7.4) | `HandcraftedWindowFeatures.fit` / `forward`, `WindowFeatureBranch.forward` |
 | Fit on training windows | (5.4), (7.3) | `labram/train/train_mil.py::fit_window_features` |
-| Joined vector, wider head | (8.1), (8.2) | `labram/train/train_mil.py::attach_mil`, `NeuralTransformer.forward` / `forward_bag` |
+| Joined vector, wider head | (8.1), (8.2), (8.9) | `labram/train/train_mil.py::attach_mil`, `labram/models/bag_forward.py::BagForwardMixin.join_window_features` (called by `NeuralTransformer.forward`, `FoundationRegressor.forward` and `forward_bag`) |
 | Attention pool | (8.3)–(8.7) | `labram/layers/bag_pool.py::GatedAttentionPool` |
 | Training phases, losses | (9.1)–(9.4) | `labram/train/train_mil.py`, `labram/train/train_finetune.py` |
 | Example figures (Dortmund) | Figures 2.1–7.3, (4.19), (5.7) | `scripts/window_feature_figures.py` |

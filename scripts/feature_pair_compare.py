@@ -1,0 +1,196 @@
+"""Do models with handcrafted window features (``mil.window_features``) still help once REVE is in the average?
+
+Every model is scored on the adult test split and the five external cohorts in the report's units
+(``scripts/tech_report_fm_tables.py``: Temple / Harvard by report status, TDBRAIN and Dortmund as
+sessions), with paired differences and 95 % intervals from a bootstrap over people
+(``labram.eval.fm_compare.compare``). Three questions, one CSV each in ``--out``:
+
+* ``single.csv`` -- each ``--run`` (a model of CV fold ``--fold``) against the P4 model of that fold;
+* ``pair_with_reve.csv`` -- the mean of each run and the REVE model of that fold against the mean of
+  the P4 and the REVE model of that fold: does the feature model still add when REVE is averaged in?
+* ``ensemble.csv`` -- each ``--ensemble`` (the mean of its members) against the 5-fold P4 ensemble,
+  and averaged with the 5-fold REVE ensemble against P4ens + REVEens (ten models on both sides when
+  the ensemble has five members). Members that are all fold-0 models make a *proxy* for a 5-fold
+  ensemble: same training recordings, so less diverse than five folds.
+
+``error_correlation.csv`` holds the correlation of the signed test errors of the fold models.
+``--contrast "A+B:C+D"`` adds any other paired comparison to ``contrasts.csv``: the mean of the
+models before the colon against the mean of those after it. A model is a ``--run`` name, ``P4`` /
+``REVE`` (the models of fold ``--fold``) or ``P4ens`` / ``REVEens``. For a REVE run with features::
+
+    --run RV5F=<eval> --run P4F_LN=<eval> --contrast "RV5F:REVE" --contrast "P4F_LN+RV5F:P4F_LN+REVE"
+
+A run is the ``eval`` folder written by ``scripts/mil_runs/eval_p4_features.sh``: ``own.json``,
+``lemon.json``, ``chbp.json``, ``tdbrain.json``, ``dortmund.json``, ``srm.json``, each with one model's
+``splits.test.predictions``. The P4 and REVE fold models and ensembles are those of
+``fm_compare.test_split`` / ``external``.
+
+Usage::
+
+    R=/data/runs/heedb/feature_candidates/runs
+    PYTHONPATH=$PWD .venv/bin/python scripts/feature_pair_compare.py --fold 0 \\
+        --run P4F_L1a=/data/runs/heedb/mil_features/P4F_L1/cv/fold_0/eval --run P4F_L1b=$R/P4F_L1/eval \\
+        --run P4F_LN=$R/P4F_LN_L1/eval --run P4F_GREEN=$R/P4F_GREEN_L1/eval --run P4F_REC=$R/P4F_REC_L1/eval \\
+        --ensemble "proxy5=P4F_L1a,P4F_L1b,P4F_LN,P4F_GREEN,P4F_REC" --out docs/data/window_features
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import sys
+
+import pandas as pd
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import tech_report_fm_tables as tr  # noqa: E402
+from external_cohort_table import load_meta  # noqa: E402
+
+from labram.eval import fm_compare as fc  # noqa: E402
+
+SESSION_COHORTS = ("tdbrain", "dortmund")
+
+
+def run_predictions(folder: str, cohort: str) -> pd.Series:
+    """Recording -> predicted age of the one model scored in ``<folder>/<cohort>.json``."""
+    path = os.path.join(folder, f"{cohort}.json")
+    res = json.load(open(path))
+    if len(res) != 1:
+        raise ValueError(f"{path}: expected one model, found {sorted(res)}")
+    (_, model), = res.items()
+    return pd.Series(model["splits"]["test"]["predictions"], dtype=float)
+
+
+def load(runs: dict):
+    """(test split, external cohorts in report units) with one column per run next to the
+    P4 / REVE fold models and ensembles of ``fm_compare``."""
+    test, _ = fc.test_split()
+    ext = fc.external()
+    for name, folder in runs.items():
+        test[name] = run_predictions(folder, "own").reindex(test.index)
+        ext[name] = (pd.concat([run_predictions(folder, c) for c in fc.EXTERNAL])
+                     .groupby(level=0).first().reindex(ext.index))
+        for label, frame in (("test split", test), ("external cohorts", ext)):
+            missing = int(frame[name].isna().sum())
+            if missing:
+                raise ValueError(f"{name}: {missing} recordings of the {label} have no prediction in {folder}")
+    fold_cols = [f"{m} f{k}" for m in ("P4", "REVE") for k in fc.FOLDS]
+    meta = {c: load_meta(os.path.join(fc.EXT_ROOT, fc.EXTERNAL[c], "cohorts", f"{c}_v1")) for c in SESSION_COHORTS}
+    ext = tr.sessions(ext, fold_cols + list(runs) + fc.MAIN, meta)
+    return test, ext
+
+
+def table(units, models, deltas, ref) -> pd.DataFrame:
+    """MAE of ``models`` and the paired change of ``deltas`` against ``ref`` per unit set."""
+    c = fc.compare(units, models, deltas=deltas, ref=ref)
+    for m in deltas:
+        c[f"Δ {m} [95 % CI]"] = [fc.fmt_delta(d, lo, hi) if pd.notna(d) else ""
+                                 for d, lo, hi in zip(c[f"Δ {m}"], c[f"Δ {m} lo"], c[f"Δ {m} hi"])]
+    c.attrs["ref"] = ref
+    return c
+
+
+def mean_column(frames, names, alias) -> str:
+    """Name of the column holding the mean of the models ``names`` (added to every frame if new)."""
+    unknown = [n for n in names if n not in alias]
+    if unknown:
+        raise ValueError(f"--contrast: unknown model(s) {unknown}; known: {sorted(alias)}")
+    cols = [alias[n] for n in names]
+    if len(cols) == 1:
+        return cols[0]
+    name = " + ".join(cols)
+    for x in frames:
+        if name not in x:
+            x[name] = x[cols].mean(axis=1)
+    return name
+
+
+def show(title: str, c: pd.DataFrame, models, deltas) -> None:
+    print(f"\n== {title} (Δ against {c.attrs['ref']}; negative = lower MAE)")
+    print(c[["n", "People"] + list(models)].round(2).to_string())
+    print(c[[f"Δ {m} [95 % CI]" for m in deltas]].to_string())
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--run", action="append", default=[], metavar="NAME=EVAL_DIR",
+                    help="a model of CV fold --fold (repeat)")
+    ap.add_argument("--ensemble", action="append", default=[], metavar="NAME=RUN,RUN,...",
+                    help="the mean of the named runs, compared with the 5-fold ensembles (repeat)")
+    ap.add_argument("--contrast", action="append", default=[], metavar="A+B:C+D",
+                    help="the mean of the models A, B, ... against the mean of C, D, ... (repeat); a model is a "
+                         "--run name, P4 / REVE (the models of fold --fold) or P4ens / REVEens")
+    ap.add_argument("--fold", type=int, default=0, help="CV fold the runs were trained on")
+    ap.add_argument("--out", required=True)
+    args = ap.parse_args()
+    runs = dict(r.split("=", 1) for r in args.run)
+    if not runs:
+        ap.error("give at least one --run NAME=EVAL_DIR")
+    ensembles = {n: m.split(",") for n, m in (e.split("=", 1) for e in args.ensemble)}
+    for name, members in ensembles.items():
+        unknown = [m for m in members if m not in runs]
+        if unknown:
+            ap.error(f"--ensemble {name}: {unknown} are not --run names")
+    p4, reve = f"P4 f{args.fold}", f"REVE f{args.fold}"
+    pair = f"{p4} + {reve}"
+
+    test, ext = load(runs)
+    for x in (test, ext):
+        x[pair] = (x[p4] + x[reve]) / 2
+        for r in runs:
+            x[f"{r} + {reve}"] = (x[r] + x[reve]) / 2
+        for name, members in ensembles.items():
+            x[name] = x[members].mean(axis=1)
+            x[f"{name} + REVEens"] = (x[name] + x[fc.REVEENS]) / 2
+    alias = {"P4": p4, "REVE": reve, "P4ens": fc.P4ENS, "REVEens": fc.REVEENS, **{r: r for r in runs}}
+    contrasts = []
+    for text in args.contrast:
+        if text.count(":") != 1:
+            ap.error(f"--contrast {text!r}: expected A+B:C+D")
+        new, ref = ([n.strip() for n in side.split("+")] for side in text.split(":"))
+        contrasts.append((mean_column((test, ext), new, alias), mean_column((test, ext), ref, alias)))
+    units = tr.sets(test, ext)
+    os.makedirs(args.out, exist_ok=True)
+    pd.set_option("display.width", 250)
+    pd.set_option("display.max_columns", 60)
+
+    single = table(units, [p4, reve] + list(runs), list(runs), p4)
+    show(f"Single models of fold {args.fold}", single, [p4, reve] + list(runs), list(runs))
+    single.to_csv(os.path.join(args.out, "single.csv"))
+
+    paired = [f"{r} + {reve}" for r in runs]
+    with_reve = table(units, [pair] + paired, paired, pair)
+    show(f"Averaged with the REVE model of fold {args.fold}", with_reve, [pair] + paired, paired)
+    with_reve.to_csv(os.path.join(args.out, "pair_with_reve.csv"))
+
+    if ensembles:
+        names = list(ensembles)
+        a = table(units, [fc.P4ENS] + names, names, fc.P4ENS)
+        both = [f"{n} + REVEens" for n in names]
+        b = table(units, [fc.REVEENS, fc.BOTH] + both, both, fc.BOTH)
+        show("Ensembles: " + "; ".join(f"{n} = mean of {len(m)} models" for n, m in ensembles.items()), a,
+             [fc.P4ENS] + names, names)
+        show("Ensembles averaged with the 5-fold REVE ensemble", b, [fc.REVEENS, fc.BOTH] + both, both)
+        a.join(b.drop(columns=["n", "People"]), how="outer").reindex(a.index).to_csv(os.path.join(args.out, "ensemble.csv"))
+
+    if contrasts:
+        rows = []
+        for new, ref in contrasts:
+            c = table(units, [ref, new], [new], ref)
+            show(f"Contrast: {new}", c, [ref, new], [new])
+            rows.append(pd.DataFrame({
+                "model": new, "reference": ref, "set": c.index, "n": c["n"].values, "People": c["People"].values,
+                "MAE": c[new].values, "MAE reference": c[ref].values, "Δ": c[f"Δ {new}"].values,
+                "Δ lo": c[f"Δ {new} lo"].values, "Δ hi": c[f"Δ {new} hi"].values}))
+        pd.concat(rows, ignore_index=True).to_csv(os.path.join(args.out, "contrasts.csv"), index=False)
+
+    err = test[[p4, reve] + list(runs)].sub(test["age"], axis=0)
+    corr = err.corr()
+    print("\n== Test split: correlation of the signed errors")
+    print(corr.round(3).to_string())
+    corr.to_csv(os.path.join(args.out, "error_correlation.csv"))
+    print(f"\nwrote {args.out}")
+
+
+if __name__ == "__main__":
+    main()

@@ -247,6 +247,9 @@ declare -A JOBS=(
   # ... and with the settings of each encoder's own fine-tuning recipe.
   [CB5_L1]="${PHASED4[*]} ${CV[*]} ${BAG[*]} mil.pool=gated mil.gated=false mil.score_input=h ${CBRAMOD5[*]}"
   [RV5_L1]="${PHASED4[*]} ${CV[*]} ${BAG[*]} mil.pool=gated mil.gated=false mil.score_input=h ${REVE5[*]}"
+  # RV5_L1 + the handcrafted window features of P4F_LN_L1 (layer-normalised feature part). REVE's
+  # bags are 16 recordings, so 100 fit batches give the 12,800 fit windows of the P4F jobs.
+  [RV5F_LN_L1]="${PHASED4[*]} ${CV[*]} ${BAG[*]} mil.pool=gated mil.gated=false mil.score_input=h ${REVE5[*]} ${FEAT[*]} mil.feature_norm=layernorm mil.feature_fit_batches=100"
   [F0]="${SCRATCH[*]} ${WINDOW[*]}"
   [F1]="${SCRATCH[*]} ${BAG[*]} mil.pool=mean"
   [F2]="${SCRATCH[*]} ${BAG[*]} mil.pool=gated mil.score_input=q"
