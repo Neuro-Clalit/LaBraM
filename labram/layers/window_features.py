@@ -44,6 +44,11 @@ Optional blocks (``mil.feature_extra``), each tested as an addition to the vecto
 ``mil.recording_features`` adds one vector per *recording* (slow amplitude dynamics over
 minutes, ``labram/features/slow_dynamics.py``), looked up by recording, standardised with
 training statistics and projected (:class:`RecordingFeatures`).
+
+Evaluation-time re-centring (label-free, off by default, nothing saved with the model;
+``scripts/eval_age_by_cohort.py --recenter``): the tangent-space references, and optionally the
+feature means, are taken from the scored cohort or from each scored recording instead of the
+training windows (:meth:`HandcraftedWindowFeatures.set_recentering`).
 """
 import contextlib
 import math
@@ -76,7 +81,8 @@ def _sym_fn(c: torch.Tensor, fn) -> torch.Tensor:
 
 
 def riemann_mean(covs: torch.Tensor, tol: float = 1e-8, max_iter: int = 50) -> torch.Tensor:
-    """Affine-invariant (Karcher) mean of SPD matrices ``[N, n, n]`` (``labram/features/riemann.py``)."""
+    """Affine-invariant (Karcher) mean of SPD matrices ``[N, n, n]`` (``labram/features/riemann.py``).
+    With ``[N, B, n, n]`` the ``B`` means are iterated together (one stopping rule for all)."""
     ref = covs.mean(0)
     for _ in range(max_iter):
         s = _sym_fn(ref, torch.sqrt)
@@ -155,6 +161,10 @@ class HandcraftedWindowFeatures(nn.Module):
         self.register_buffer("mean", torch.zeros(self.n_features))
         self.register_buffer("std", torch.ones(self.n_features))
         self.register_buffer("fitted", torch.zeros((), dtype=torch.bool))
+        # evaluation-time re-centring (set_recentering): plain attributes, never in the state dict
+        self.recenter = None            # None | "cohort" | "recording"
+        self._eval_whiten = None        # "cohort": [6, m, m] references of the scored cohort
+        self._eval_mean = None          # feature means of the scored cohort (None = the training means)
 
     # ------------------------------------------------------------ pieces
     @staticmethod
@@ -213,10 +223,30 @@ class HandcraftedWindowFeatures(nn.Module):
         tr = torch.diagonal(cov, dim1=-2, dim2=-1).sum(-1)[..., None, None] / cov.shape[-1]
         return (1 - self.shrink) * cov + self.shrink * tr * torch.eye(cov.shape[-1], dtype=cov.dtype, device=cov.device)
 
-    def _tangent(self, cov):
-        """Tangent vectors at the fitted references: ``[N, 6 * 171]``."""
-        log = _sym_fn(self.whiten @ cov @ self.whiten, lambda w: w.clamp_min(EPS).log())
+    def _tangent(self, cov, whiten=None):
+        """Tangent vectors at the fitted references: ``[N, 6 * 171]``. ``whiten``: other references,
+        ``[6, m, m]`` for all windows or ``[N, 6, m, m]`` one set per window (re-centring)."""
+        w = self.whiten if whiten is None else whiten
+        log = _sym_fn(w @ cov @ w, lambda v: v.clamp_min(EPS).log())
         return (log[..., self.iu[0], self.iu[1]] * self.iu_coef).flatten(1).float()
+
+    def whitener(self, cov):
+        """``[6, m, m]``: per band the inverse square root of the Riemannian mean of the band
+        covariances ``[n, 6, m, m]``, i.e. the tangent-space reference of those windows."""
+        return _sym_fn(riemann_mean(cov), lambda w: w.clamp_min(EPS).rsqrt())
+
+    def _recording_whiteners(self, cov, groups):
+        """``[N, 6, m, m]``: every window gets the reference of the windows of its own group (recording)."""
+        if groups is None or len(groups) != cov.shape[0]:
+            raise ValueError("recording-wise re-centring needs the recording of every window (the bag forward)")
+        rows = {}
+        for i, g in enumerate(groups):
+            rows.setdefault(g, []).append(i)
+        out = torch.empty_like(cov)
+        for idx in rows.values():
+            idx = torch.as_tensor(idx, device=cov.device)
+            out[idx] = self.whitener(cov[idx])
+        return out
 
     def _conn(self, psd, csd):
         """Per band: |imaginary part of the mean coherency| and mean squared coherence of the 171 pairs."""
@@ -342,16 +372,24 @@ class HandcraftedWindowFeatures(nn.Module):
         return [fns[b](xc) for b in self.extra]
 
     @torch.no_grad()
-    def vector(self, x: torch.Tensor) -> torch.Tensor:
-        """The raw (unstandardised) feature vector ``[N, n_features]`` of ``x [N, 19, L]`` µV."""
+    def vector(self, x: torch.Tensor, groups: Optional[Sequence] = None) -> torch.Tensor:
+        """The raw (unstandardised) feature vector ``[N, n_features]`` of ``x [N, 19, L]`` µV.
+        ``groups``: the recording of every window, read only by recording-wise re-centring."""
         if x.shape[1] != N_CHANNELS:
             raise ValueError(f"window features need the {N_CHANNELS} scalp channels, got {x.shape[1]}")
-        rows = []
+        per_recording = self.recenter == "recording"
+        core, cov, rest = [], [], []
         for i in range(0, max(x.shape[0], 1), self.CHUNK):
             xc, psd, csd = self._spectra(x[i:i + self.CHUNK].float())
-            parts = [self._core(xc, psd).flatten(1), self._tangent(self._cov(csd)), self._conn(psd, csd)]
-            rows.append(torch.cat(parts + self._extra(xc), 1)[:, self.keep])
-        return torch.nan_to_num(torch.cat(rows), nan=0.0, posinf=0.0, neginf=0.0)
+            c = self._cov(csd)
+            core.append(self._core(xc, psd).flatten(1))
+            cov.append(c if per_recording else self._tangent(c, self._eval_whiten))
+            rest.append(torch.cat([self._conn(psd, csd)] + self._extra(xc), 1))
+        cov = torch.cat(cov)
+        if per_recording:               # a recording's reference needs all of its windows
+            cov = self._tangent(cov, self._recording_whiteners(cov, groups))
+        out = torch.cat([torch.cat(core), cov, torch.cat(rest)], 1)[:, self.keep]
+        return torch.nan_to_num(out, nan=0.0, posinf=0.0, neginf=0.0)
 
     @torch.no_grad()
     def fit_microstates(self, x: torch.Tensor, n_peaks: int = 50000, iters: int = 40, restarts: int = 5):
@@ -411,9 +449,43 @@ class HandcraftedWindowFeatures(nn.Module):
         self.fitted.fill_(True)
         return self
 
+    def set_recentering(self, mode: Optional[str] = None, whiten: Optional[torch.Tensor] = None,
+                        mean: Optional[torch.Tensor] = None):
+        """Evaluation-time re-centring of the covariance block (label-free; ``None`` = off, the default).
+
+        ``"cohort"``: tangent vectors at the references ``whiten [6, m, m]`` of the scored cohort
+        (:meth:`whitener`) instead of the training references, so the cohort's mean covariance maps
+        to the origin as the training windows' does. ``"recording"``: at the references of each
+        recording's own windows (the forward then needs ``groups``). ``mean``: the cohort's raw
+        feature means, standardised with in place of the training means (the training standard
+        deviations are kept). The fitted buffers and the state dict are not touched."""
+        if mode not in (None, "cohort", "recording"):
+            raise ValueError(f"unknown re-centring mode {mode!r}; expected 'cohort' or 'recording'")
+        if mode == "cohort" and whiten is None:
+            raise ValueError("cohort re-centring needs the cohort's references (whitener)")
+        self.recenter = mode
+        self._eval_whiten = whiten.to(self.whiten) if mode == "cohort" else None
+        self._eval_mean = None if mean is None or mode is None else mean.to(self.mean)
+        return self
+
     @torch.no_grad()
-    def forward(self, x: torch.Tensor) -> torch.Tensor:
-        return ((self.vector(x) - self.mean) / self.std).clamp(-6.0, 6.0)
+    def recenter_on(self, x: torch.Tensor, mean: bool = False):
+        """Cohort re-centring from windows ``x [M, 19, L]`` (µV) of the scored cohort: their
+        Riemannian mean covariances become the references; with ``mean`` their raw feature means
+        (computed at these references) replace the training means. ``x`` may stay on the CPU."""
+        dev = self.whiten.device
+        chunks = [x[i:i + self.CHUNK] for i in range(0, x.shape[0], self.CHUNK)]
+        cov = torch.cat([self._cov(self._spectra(c.to(dev).float())[2]) for c in chunks])
+        self.set_recentering("cohort", whiten=self.whitener(cov))
+        if mean:
+            total = sum(self.vector(c.to(dev)).double().sum(0) for c in chunks)
+            self._eval_mean = (total / x.shape[0]).to(self.mean)
+        return self
+
+    @torch.no_grad()
+    def forward(self, x: torch.Tensor, groups: Optional[Sequence] = None) -> torch.Tensor:
+        mean = self.mean if self._eval_mean is None else self._eval_mean
+        return ((self.vector(x, groups) - mean) / self.std).clamp(-6.0, 6.0)
 
 
 class LearnedFilterbankCov(nn.Module):
@@ -595,17 +667,23 @@ class WindowFeatureBranch(nn.Module):
         full[:, pos] = x
         return full
 
+    @torch.no_grad()
+    def windows_uv(self, x4: torch.Tensor, channel_indices: Optional[Sequence[int]] = None) -> torch.Tensor:
+        """The model input as the features read it: ``[N, 19, L]`` µV in the fitted channel order
+        (the input of ``extract.recenter_on``)."""
+        return self._signal(x4, channel_indices)
+
     def forward(self, x4: torch.Tensor, channel_indices: Optional[Sequence[int]] = None,
                 frozen: bool = False, stems: Optional[Sequence[str]] = None) -> torch.Tensor:
-        """``stems``: the recording of every window (``mil.recording_features``); without them the
-        recording block reads the training mean."""
+        """``stems``: the recording of every window (``mil.recording_features``, and recording-wise
+        re-centring at evaluation); without them the recording block reads the training mean."""
         if not bool(self.extract.fitted):
             # e.g. a checkpoint loaded non-strictly into a model built with the branch
             raise RuntimeError("window features used before their statistics were fitted or loaded "
                                "(train_mil.fit_window_features, or a checkpoint of a run with mil.window_features)")
         with torch.autocast(device_type=x4.device.type, enabled=False):
             x = self._signal(x4, channel_indices)
-            feats = self.extract(x)
+            feats = self.extract(x, groups=stems)
             with (torch.no_grad() if frozen else contextlib.nullcontext()):
                 parts = [self.proj(feats)]
                 if self.green is not None:

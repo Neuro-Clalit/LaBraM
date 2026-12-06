@@ -249,3 +249,72 @@ def test_feature_families_select_columns_of_the_full_vector():
     torch.testing.assert_close(v[:, 19 * 44:], full[:, 19 * 68:])            # covariance + connectivity
     with pytest.raises(ValueError):
         HandcraftedWindowFeatures(families=("alpha",))
+
+
+# ---------------------------------------------------------------- evaluation-time re-centring
+def _cov_columns(m):
+    """Columns of the covariance block in the kept feature vector."""
+    block = torch.zeros_like(m.keep)
+    block[m.n_core:m.n_core + m.n_cov] = True
+    return block[m.keep]
+
+
+def test_whitener_is_the_fitted_reference():
+    x = torch.from_numpy(_windows(n=40, seed=1))
+    m = HandcraftedWindowFeatures().fit(x)
+    _, cov, _ = m.raw(x)
+    pick = torch.randperm(40, generator=torch.Generator().manual_seed(0))       # fit's own sample order
+    torch.testing.assert_close(m.whitener(cov[pick]), m.whiten, rtol=1e-6, atol=1e-9)
+
+
+def test_cohort_recentering_removes_a_device_gain_and_keeps_the_state():
+    train, cohort = torch.from_numpy(_windows(n=40, seed=1)), torch.from_numpy(_windows(n=30, seed=5))
+    m = HandcraftedWindowFeatures().fit(train)
+    state = {k: v.clone() for k, v in m.state_dict().items()}
+    cols = _cov_columns(m)
+    plain = m.vector(cohort)
+    gain = 3.0                                                # the same cohort recorded at three times the amplitude
+    assert (m.vector(cohort * gain)[:, cols] - plain[:, cols]).abs().max() > 1.0
+    a = m.recenter_on(cohort).vector(cohort)
+    b = m.recenter_on(cohort * gain).vector(cohort * gain)
+    assert m.recenter == "cohort"
+    torch.testing.assert_close(a[:, cols], b[:, cols], rtol=1e-4, atol=1e-4)    # the gain is gone
+    assert a[:, cols].mean(0).abs().max() < 1e-4              # the cohort's mean covariance maps to the origin
+    torch.testing.assert_close(a[:, ~cols], plain[:, ~cols])  # the other blocks are not touched
+    # nothing of it is saved, and switching it off gives the fitted model back
+    assert set(m.state_dict()) == set(state) and all(torch.equal(m.state_dict()[k], v) for k, v in state.items())
+    torch.testing.assert_close(m.set_recentering(None).vector(cohort), plain)
+    with pytest.raises(ValueError):
+        m.set_recentering("cohort")                           # no references given
+    with pytest.raises(ValueError):
+        m.set_recentering("subject")
+
+
+def test_cohort_recentering_with_the_feature_means():
+    train, cohort = torch.from_numpy(_windows(n=40, seed=1)), torch.from_numpy(_windows(n=30, seed=5)) * 2.0
+    m = HandcraftedWindowFeatures().fit(train)
+    m.recenter_on(cohort, mean=True)
+    v = m.vector(cohort)
+    torch.testing.assert_close(m._eval_mean, v.mean(0), rtol=1e-4, atol=1e-4)
+    torch.testing.assert_close(m(cohort), ((v - v.mean(0)) / m.std).clamp(-6.0, 6.0), rtol=1e-3, atol=1e-3)
+    m.set_recentering(None)
+    assert m._eval_mean is None and m._eval_whiten is None
+
+
+def test_recording_recentering_is_cohort_recentering_per_recording():
+    train = torch.from_numpy(_windows(n=40, seed=1))
+    rec_a, rec_b = torch.from_numpy(_windows(n=12, seed=7)), torch.from_numpy(_windows(n=9, seed=8)) * 1.7
+    m = HandcraftedWindowFeatures().fit(train)
+    each = torch.cat([m.recenter_on(r).vector(r) for r in (rec_a, rec_b)])
+    m.set_recentering("recording")
+    groups = ["a"] * 12 + ["b"] * 9
+    torch.testing.assert_close(m.vector(torch.cat([rec_a, rec_b]), groups), each, rtol=1e-4, atol=1e-4)
+    with pytest.raises(ValueError):
+        m.vector(torch.cat([rec_a, rec_b]))                   # the recording of every window is needed
+    # through the branch: the recordings arrive as the bag forward's stems
+    branch = WindowFeatureBranch(dim=8, dropout=0.0)
+    branch.extract.load_state_dict(m.state_dict())
+    branch.extract.set_recentering("recording")
+    x4 = (torch.cat([rec_a, rec_b]) / 100).reshape(21, N_CHANNELS, 10, 200)
+    assert branch(x4, stems=groups).shape == (21, 8)
+    torch.testing.assert_close(branch.windows_uv(x4), torch.cat([rec_a, rec_b]), rtol=1e-5, atol=1e-4)

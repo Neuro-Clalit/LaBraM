@@ -215,6 +215,14 @@ def test_reve_with_features_trains_and_is_rescored_from_its_folder(tmp_path, rec
                           batch_size=4, pred_stats=(50.0, 10.0), stage_dir="none", num_workers=0)
     preds = res["splits"]["test"]["predictions"]
     assert len(preds) == 1 and all(torch.isfinite(torch.tensor(v)) for v in preds.values())
+    if recipe == "p4":      # --recenter: the features re-centred on the scored recordings, label-free
+        for mode in ev.RECENTER:
+            rc = ev.evaluate_run(run_dir, cfg.data.data_path, ckpt, ["test"], torch.device("cpu"), batch_size=4,
+                                 pred_stats=(50.0, 10.0), stage_dir="none", num_workers=0, recenter=mode)
+            again = rc["splits"]["test"]["predictions"]
+            assert rc["recenter"]["mode"] == mode and set(again) == set(preds)
+            assert all(torch.isfinite(torch.tensor(v)) for v in again.values())
+            assert (rc["recenter"]["reference_windows"]["test"] > 0) == (mode != "recording")
 
 
 def test_labram_state_dict_keys_with_features_are_unchanged(tmp_path):

@@ -4,6 +4,10 @@
 # there (default: the P4 fold model of the same fold).
 #
 #   scripts/mil_runs/eval_p4_features.sh <run dir> <name> [reference name]
+#
+# EVAL_ARGS: further options of eval_age_by_cohort.py for every cohort, with EVAL_OUT for their own folder,
+# e.g. the features re-centred on each scored cohort, scored next to a training run:
+#   EVAL_OUT=$RUN/eval_recenter_cov EVAL_ARGS="--recenter cov --gpu-memory-fraction 0.2 --bag-encode-chunk 64" ...
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 export OMP_NUM_THREADS=1 PYTHONPATH=.
@@ -14,7 +18,7 @@ OUT=${EVAL_OUT:-$RUN/eval}; mkdir -p $OUT          # EVAL_OUT: another folder, e
 score() {   # <cohort key> <cohort folder> [evaluation options]
   local key=$1 path=$2; shift 2
   [[ -f $OUT/$key.json ]] && return
-  $PY scripts/eval_age_by_cohort.py --data-path $path --splits test --stage-dir none "$@" --run $NAME=$RUN \
+  $PY scripts/eval_age_by_cohort.py --data-path $path --splits test --stage-dir none "$@" ${EVAL_ARGS:-} --run $NAME=$RUN \
     --pred-stats-from-log --save-windows $OUT/windows/$key --num-workers ${WORKERS:-8} --out $OUT/$key.json > $OUT/$key.log 2>&1
 }
 score own $C                                                                     # Temple + Harvard test: first 5 min after the 60 s trims
