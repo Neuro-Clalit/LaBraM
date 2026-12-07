@@ -887,11 +887,15 @@ planned.
 A further candidate for the feature vector is the embedding a pretrained encoder gives a window,
 computed once and stored like the handcrafted features. Only a frozen encoder qualifies: the embeddings
 of a fine-tuned fold model have already fitted the age of its training recordings, and a head trained
-on them would rely on that. Before any training run, the saved predictions of fold 0 answer whether the
-frozen REVE embedding carries age information the fine-tuned models lack
-(`scripts/frozen_encoder_stack.py`, output `docs/data/fm_encoders/frozen_stack/REVE.csv`).
+on them would rely on that. Two checks on fold 0, neither of which retrains an encoder, ask whether the
+frozen REVE embedding carries age information the fine-tuned models lack: a linear one with one vector
+per recording (Section 13.1) and one per window through a trained projection, the way the model would
+read it (Section 13.2). Both find nothing.
 
-Inputs, all of fold 0 and all from the frozen-encoder probe of `docs/fm_encoder_onboarding.md`
+### 13.1 One vector per recording, linear model
+
+From the saved predictions of fold 0 (`scripts/frozen_encoder_stack.py`, output
+`docs/data/fm_encoders/frozen_stack/REVE.csv`). Inputs, all of fold 0 and all from the frozen-encoder probe of `docs/fm_encoder_onboarding.md`
 (`scripts/external_runs/fm_probe.sh`): the released REVE-base weights, each window as the mean of its
 patch tokens per channel (19 × 512 values). Per recording $i$:
 
@@ -935,10 +939,110 @@ embedding's weights to almost zero, and the probe's age gets a weight of 0.09 or
 REVE contributes comes from fine-tuning it: the fine-tuned REVE model lowers the test MAE of P4 by 0.32
 years when the two are averaged (6.05 to 5.73), the frozen one by nothing.
 
-Limits of the check: it is linear and uses one vector per recording, while the model would read one
-per window through a trained projection. For the handcrafted features the same kind of check gave −0.07
-years on P4 (`scripts/feature_stack.py`) and the trained model −0.14 (Table 11.1; −0.06 in a second,
-identical run), so a check at −0.01 leaves little to expect. No training run with frozen REVE embeddings is planned.
+This check is linear and uses one vector per recording, while the model would read one per window
+through a trained projection; Section 13.2 removes both limits. For the handcrafted features the same
+kind of check gave −0.07 years on P4 (`scripts/feature_stack.py`) and the trained model −0.14
+(Table 11.1; −0.06 in a second, identical run).
+
+### 13.2 One vector per window, through a trained projection
+
+This check trains the part of the model the embedding would enter and nothing else
+(`scripts/frozen_encoder_bag_check.py`, output `docs/data/fm_encoders/frozen_stack/REVE_bag_check.csv`).
+The encoder of P4 fold 0 stays frozen: its window vectors $c_k \in \mathbb{R}^{200}$ (8.1) are read from
+a cache (`scripts/mil_cache.py --run`), and the projection of the REVE embedding, the attention pool
+and the head are trained from their initial values.
+
+For window $k$ the frozen REVE gives the mean patch token of each channel, 19 × 512 values. Two inputs
+$g_k$ are tried: their mean over the 19 channels (512 values) and all 9,728 values. The input is
+standardised and projected as the handcrafted features are ((7.2), (7.4)), with the layer norm (LN) of
+`P4F_LN_L1`, and joined to P4's window vector:
+
+$$ \tilde{g}_{k,j} = \mathrm{clip}\left( \frac{g_{k,j} - \mu_j}{\sigma_j},\, -6,\, 6 \right) \tag{13.4} $$
+
+$$ q_k = \mathrm{Dropout}_{0.1}\left( \mathrm{LN}\left( W_g\, \tilde{g}_k + b_g \right) \right) \in \mathbb{R}^{64} \tag{13.5} $$
+
+$$ h_k = \left[\, c_k \;;\; q_k \,\right] \in \mathbb{R}^{264} \tag{13.6} $$
+
+where $\mu_j$ and $\sigma_j$ are the mean and the sample standard deviation of value $j$ over 30,000
+windows drawn from the fit recordings, and $W_g$ starts from $\mathcal{N}(0, 1/d)$ with $d$ the number
+of input values. Attention, pool, head and age are Eqs. (8.3)–(8.8) on this $h_k$. A training step takes
+$B$ = 32 recordings and $K_b$ = 8 windows of each, drawn at random from its first 30 (minutes 1–6; all
+of them if it has fewer than 8), and minimises the Huber loss (9.1) of the recording prediction plus
+P4's attention-entropy term:
+
+$$ \mathcal{L} = \bar{\ell}(\hat{y}, y) + 0.01 \cdot \frac{1}{B} \sum_{b=1}^{B} \left( \log K_b + \sum_{k=1}^{K_b} \alpha_{b,k} \log \alpha_{b,k} \right) \tag{13.7} $$
+
+with $y$ the z-scored age and $\alpha_{b,k}$ the attention weights (8.4) of recording $b$ (the term is 0
+for uniform weights; `labram/layers/bag_pool.py::attention_entropy_gap`). AdamW, learning rate
+$10^{-3}$ falling to 0 on a cosine, weight decay 0.05. Unlike the training of P4 (9.2) there is no mixup
+and no per-window loss term. Scoring uses all of a recording's first 30 windows. Every variant is
+trained with three seeds; each seed keeps the epoch with the lowest MAE on the selection recordings,
+and a recording's prediction is the mean of the three seeds' predictions.
+
+Variants:
+
+- **base**: $h_k = c_k$, P4's own pool and head trained again in this setting, the control every change
+  is measured against;
+- **+ mean**: (13.6) with the channel-averaged embedding (512 values);
+- **+ channels**: (13.6) with all 9,728 values;
+- **REVE alone**: $h_k = q_k$ from the channel-averaged embedding, without P4: what the trained branch
+  reads out of the frozen encoder by itself.
+
+Two fit sets bracket a training run, both taken from the recordings of the frozen-encoder probe:
+
+- **T**: 20,000 training recordings of fold 0, 12 epochs, the epoch chosen on 2,000 validation
+  recordings. This is what a training run sees, except that P4's encoder was trained on these
+  recordings: its vectors already fit their ages, which leaves a new input less to explain than on
+  new recordings.
+- **V**: 5,000 validation recordings, on which no fold-0 model was trained, split by people into 4,003
+  to fit and 997 to choose the epoch, 40 epochs. This is stacking per window: nothing is fitted
+  already, but there is a fifth of the data.
+
+All are scored on the 7,610 adult test recordings with the MAE (11.1); the change of a variant is (11.2)
+against base of the same fit set, with its interval (11.3) over people.
+
+### Table 13.2. Frozen REVE embedding per window on top of P4 fold 0
+
+Per fit set and input: the MAE on the selection recordings (mean of the three seeds), the test MAE of a
+single seed (mean of the three, and the range between them), the test MAE of the seed-mean prediction,
+and its change against base with the 95 % interval. All in years.
+
+| Fit set | Input | Selection MAE | Test MAE, one seed (range) | Test MAE | Change against base |
+|---|---|---|---|---|---|
+| T | base | 6.55 | 6.04 (0.02) | 6.03 | |
+| T | + mean | 6.55 | 6.04 (0.04) | 6.03 | −0.01 [−0.02, +0.00] |
+| T | + channels | 6.55 | 6.04 (0.02) | 6.03 | −0.00 [−0.02, +0.01] |
+| T | REVE alone | 10.16 | 10.26 (0.04) | 10.26 | |
+| V | base | 6.55 | 6.23 (0.04) | 6.21 | |
+| V | + mean | 6.55 | 6.26 (0.11) | 6.20 | −0.01 [−0.04, +0.01] |
+| V | + channels | 6.72 | 6.28 (0.12) | 6.17 | −0.04 [−0.08, −0.00] |
+| V | REVE alone | 10.80 | 10.58 (0.07) | 10.56 | |
+
+For reference on the same recordings: P4 fold 0 as trained 6.05, the mean of P4 and the fine-tuned REVE
+of fold 0 5.73, and a constant prediction of the training mean age 16.92.
+
+Result. Trained on the recordings a training run uses (fit set T), the embedding changes nothing: −0.01
+years as the channel mean and −0.00 with all channels, both intervals within ±0.02 (Table 13.2). Base
+reproduces P4 as trained there (6.03 against 6.05), so the setting stands in well for P4's bag part,
+and the selection MAE on 2,000 recordings P4 never saw is the same with and without the embedding (6.55).
+
+On recordings P4 was not trained on (fit set V) a single model does not improve either: 6.26 and 6.28
+with the embedding against 6.23 for base. Only the mean of the three seeds gains, 0.01 and 0.04 years,
+because the three seeds with the embedding differ more from each other (range between seeds 0.12
+against 0.04) and so gain more from being averaged; no single model predicts better.
+Every change is below the 0.05 years asked of a new input.
+
+The branch itself works. From the frozen embedding alone it reaches 10.3 years (10.6 on the smaller fit
+set), against 16.9 for a constant prediction and 9.30 for the probe's ridge of Section 13.1. The frozen
+embedding carries age, but nothing that P4's window vector does not already hold. What REVE contributes
+comes from fine-tuning it (6.05 to 5.73 when the fine-tuned model is averaged with P4), which the
+ensemble P4ens + REVEens already has.
+
+Decision. Both checks find nothing, so no training run with frozen REVE embeddings is planned. What they
+cannot show is a P4 encoder trained together with the embedding from the first epoch. For the
+handcrafted features the stacking check (−0.07 years) and the trained model (−0.14, and −0.06 in a
+second, identical run) agreed within the difference between two runs, so a check at −0.00 to −0.04
+leaves little to expect from a run of about 35–40 hours.
 
 ## 14. Where in the code
 
@@ -961,7 +1065,8 @@ Each step of this document and the function that implements it.
 | Usage diagnostics | (10.1)–(10.6) | `scripts/window_feature_usage.py` |
 | Evaluation and comparison | (11.1)–(11.3) | `scripts/mil_runs/eval_p4_features.sh`, `scripts/mil_runs/compare_runs.py` |
 | Re-centring at evaluation (not adopted) | (12.1)–(12.5) | `HandcraftedWindowFeatures.whitener` / `recenter_on` / `set_recentering`, `scripts/eval_age_by_cohort.py --recenter` (`_recenter_features`), `scripts/recenter_compare.py` |
-| Frozen REVE embedding on top of the fold models (not pursued) | (13.1)–(13.3) | `scripts/frozen_encoder_stack.py` |
+| Frozen REVE embedding per recording on top of the fold models (not pursued) | (13.1)–(13.3) | `scripts/frozen_encoder_stack.py` |
+| Frozen REVE embedding per window on top of P4 fold 0 (not pursued) | (13.4)–(13.7) | `scripts/frozen_encoder_bag_check.py` (`BagNet`, `Runner.train`); caches: `scripts/mil_cache.py --run`, `scripts/external_runs/fm_probe.sh` |
 | Reference numpy implementation (tested equal) | Sections 4–6 | `labram/features/extractors.py`, `tests/test_window_features.py` |
 
 Run settings: `mil.window_features=handcrafted`, `mil.feature_dim=64`, `mil.feature_dropout=0.1`,
