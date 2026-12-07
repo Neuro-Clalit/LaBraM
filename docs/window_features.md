@@ -4,7 +4,9 @@ This document describes the experiment **P4F_L1, fold 0**: the phased attention-
 trained with a second input per 10 s window, a vector of 4,028 handcrafted EEG features
 (`mil.window_features=handcrafted`). It gives every feature as the formula the code computes, how the
 features are standardised and projected, where they enter the model, how the model was trained, how much
-the trained model relies on each feature block, and the result against P4_L1 fold 0.
+the trained model relies on each feature block, and the result against P4_L1 fold 0. Two further
+inputs were tested and not adopted: re-centring the features on the scored cohort at evaluation
+(Section 12) and the embeddings of a frozen REVE encoder as one more feature (Section 13).
 
 Everything else is P4_L1 fold 0 unchanged: the same cohort (`tuh_heedb_v1`, compact copy), the same
 `cv_split.json` fold 0 (train 76,434 / validation 19,071 / test 7,612 recordings), the same recipe and the
@@ -699,9 +701,248 @@ years, five times the spread between P4 folds (0.03 years); Dortmund and TDBRAIN
 normal-report groups change little, except Dortmund. CHBP, the cohort with the recording-device shift,
 leans worse. This is one run on one fold; a second fold is needed before calling it the new best.
 
-## 12. Where in the code
+## 12. Re-centring the features on the scored cohort (tested, not adopted)
 
-### Table 12.1. Code map
+The tangent vectors (5.5) and the standardisation (7.2) are taken at references fitted on training
+windows. A cohort recorded with another device has another mean covariance, so all its windows sit off
+the origin in the same direction; CHBP, the cohort with the device shift, leans worse with features
+(Table 11.2). The usual label-free remedy for covariance features is to re-centre them: the reference is
+taken from the scored data instead of the training data (Zanini et al. 2018, IEEE Trans. Biomed. Eng.
+65:1107; for brain age Mellot et al. 2023, Imaging Neuroscience 1:1), which maps the scored cohort's mean
+covariance to the origin, as the training windows' is. This section tests it at evaluation only: nothing
+is retrained and no age or label is read.
+
+The model is `P4F_LN_L1` fold 0 at its best epoch: the branch of Sections 1–9 with a layer norm after
+the projection (`mil.feature_norm=layernorm`), the configuration trained on all five folds. Three
+variants of `scripts/eval_age_by_cohort.py --recenter`, each scored like the plain model
+(`scripts/mil_runs/eval_p4_features.sh` with `EVAL_ARGS`):
+
+**`cov`: references of the scored set.** Let $\mathcal{S}$ be a sample of the scored set: up to 10
+windows drawn at random from each of up to 400 randomly drawn recordings (seed 0), among the windows the
+scoring reads (4,000 windows for the test split, TDBRAIN and Dortmund; 2,500 for CHBP, 2,140 for LEMON,
+1,530 for SRM; TDBRAIN is scored with its minors and reported on adults). Per band, $R^{\mathcal{S}}_b$
+is the Karcher mean (5.4) of $\hat{C}_b$ (5.3) over the windows of $\mathcal{S}$, and it replaces the
+training reference in (5.5):
+
+$$ T^{\mathcal{S}}_b = \log\left( \left(R^{\mathcal{S}}_b\right)^{-1/2} \hat{C}_b \left(R^{\mathcal{S}}_b\right)^{-1/2} \right) \tag{12.1} $$
+
+Everything after it is unchanged: the vector (5.6), the training mean and standard deviation in (7.2).
+Only the 1,026 covariance features change.
+
+**`cov+mean`: also the means of the scored set.** With $u^{\mathcal{S}}$ the raw vector (7.1) whose
+covariance block comes from (12.1), every one of the 4,028 features is centred on the sample instead of
+on the training windows; the training standard deviation $\sigma_j$ (7.3) is kept:
+
+$$ \mu^{\mathcal{S}}_j = \frac{1}{\lvert \mathcal{S} \rvert} \sum_{m \in \mathcal{S}} u^{\mathcal{S}}_{j,m}, \qquad z_j = \mathrm{clip}\left( \frac{u^{\mathcal{S}}_j - \mu^{\mathcal{S}}_j}{\sigma_j},\, -6,\, 6 \right) \tag{12.2} $$
+
+**`recording`: references of each recording.** For recording $i$ with scored windows $k = 1, \ldots, K_i$,
+$R^{(i)}_b$ is the Karcher mean (5.4) of its own $\hat{C}_{b,k}$, and its windows are mapped at it; the
+training mean and standard deviation are kept:
+
+$$ T^{(i)}_{b,k} = \log\left( \left(R^{(i)}_b\right)^{-1/2} \hat{C}_{b,k} \left(R^{(i)}_b\right)^{-1/2} \right) \tag{12.3} $$
+
+Code: `HandcraftedWindowFeatures.whitener`, `recenter_on`, `set_recentering`
+(`labram/layers/window_features.py`; plain attributes, the checkpoint is not touched),
+`scripts/eval_age_by_cohort.py::_recenter_features`; the comparison is `scripts/recenter_compare.py`,
+its tables `docs/data/window_features/recenter_fold0/{mae,bias}.csv`.
+
+**Units and metrics.** As in the reports (`scripts/tech_report_fm_tables.py`): adults; a unit is a
+recording, for TDBRAIN and Dortmund a session, whose prediction is the mean over its recordings. MAE is
+(11.1) over the units of a set. The change of a variant is (11.2) with the re-centred scoring in place
+of F and the plain scoring of the same model in place of P4, so a positive value means re-centring is
+worse; its interval is (11.3) over people. Two further values per set separate a shift of the whole
+set from a change in the order of its units, the mean signed error and the Pearson correlation of
+predicted and real age:
+
+$$ \mathrm{bias} = \frac{1}{n} \sum_{i=1}^{n} \left( \widehat{\mathrm{age}}_i - \mathrm{age}_i \right) \tag{12.4} $$
+
+$$ r = \frac{\sum_{i} \left( \widehat{\mathrm{age}}_i - \overline{\widehat{\mathrm{age}}} \right) \left( \mathrm{age}_i - \overline{\mathrm{age}} \right)}{\sqrt{\sum_{i} \left( \widehat{\mathrm{age}}_i - \overline{\widehat{\mathrm{age}}} \right)^2 \sum_{i} \left( \mathrm{age}_i - \overline{\mathrm{age}} \right)^2}} \tag{12.5} $$
+
+### Table 12.1. MAE of the plain and the re-centred scorings
+
+MAE (11.1) in years per set. P4: the P4_L1 fold-0 model, for orientation. Plain: `P4F_LN_L1` fold 0 as
+trained. cov, cov + mean, recording: the same model after (12.1), (12.2), (12.3). The recording variant
+was scored on the test split and LEMON only.
+
+| Set | n | People | P4 | Plain | cov | cov + mean | recording |
+|---|---|---|---|---|---|---|---|
+| Test, all | 7,610 | 6,133 | 6.05 | 5.86 | 5.96 | 5.97 | 7.45 |
+| Harvard, all | 7,338 | 5,884 | 6.05 | 5.86 | 5.96 | 5.96 | 7.44 |
+| Harvard, normal report | 1,518 | 1,413 | 5.71 | 5.61 | 5.68 | 5.69 | 7.15 |
+| Harvard, abnormal report | 2,253 | 1,818 | 6.62 | 6.44 | 6.56 | 6.55 | 8.21 |
+| Harvard, no report | 3,567 | 2,976 | 5.82 | 5.60 | 5.71 | 5.71 | 7.09 |
+| Temple, all | 272 | 249 | 6.15 | 5.89 | 6.00 | 6.00 | 7.58 |
+| Temple, normal report | 149 | 147 | 4.65 | 4.47 | 4.56 | 4.57 | 6.48 |
+| Temple, abnormal report | 123 | 102 | 7.97 | 7.61 | 7.75 | 7.73 | 8.90 |
+| TDBRAIN | 1,113 | 1,062 | 5.00 | 4.77 | 5.91 | 6.17 | – |
+| TDBRAIN, healthy controls | 179 | 179 | 4.93 | 4.77 | 5.55 | 5.78 | – |
+| TDBRAIN, patients | 934 | 883 | 5.01 | 4.77 | 5.98 | 6.24 | – |
+| LEMON | 214 | 214 | 4.73 | 4.81 | 5.01 | 5.73 | 6.65 |
+| Dortmund | 816 | 608 | 4.59 | 4.53 | 4.58 | 4.82 | – |
+| SRM | 152 | 110 | 5.01 | 4.96 | 8.55 | 6.83 | – |
+| CHBP | 250 | 250 | 7.45 | 7.34 | 7.57 | 9.97 | – |
+
+### Table 12.2. Change against the plain scoring
+
+Change (11.2) of each re-centred scoring against the plain scoring of the same model, years, with its
+95 % interval (11.3) over people; positive = re-centring is worse. Sets as in Table 12.1.
+
+| Set | cov | cov + mean | recording |
+|---|---|---|---|
+| Test, all | +0.10 [+0.07, +0.13] | +0.10 [+0.08, +0.13] | +1.59 [+1.48, +1.70] |
+| Harvard, all | +0.10 [+0.07, +0.13] | +0.10 [+0.07, +0.13] | +1.58 [+1.47, +1.69] |
+| Harvard, normal report | +0.07 [+0.01, +0.13] | +0.08 [+0.03, +0.13] | +1.54 [+1.31, +1.78] |
+| Harvard, abnormal report | +0.12 [+0.06, +0.18] | +0.11 [+0.06, +0.17] | +1.77 [+1.56, +1.97] |
+| Harvard, no report | +0.10 [+0.06, +0.15] | +0.11 [+0.07, +0.15] | +1.48 [+1.33, +1.64] |
+| Temple, all | +0.11 [−0.04, +0.27] | +0.11 [−0.02, +0.24] | +1.69 [+1.08, +2.30] |
+| Temple, normal report | +0.09 [−0.06, +0.23] | +0.10 [−0.03, +0.22] | +2.01 [+1.32, +2.71] |
+| Temple, abnormal report | +0.14 [−0.12, +0.41] | +0.12 [−0.10, +0.35] | +1.30 [+0.29, +2.39] |
+| TDBRAIN | +1.14 [+0.92, +1.36] | +1.40 [+1.16, +1.63] | – |
+| TDBRAIN, healthy controls | +0.78 [+0.24, +1.27] | +1.01 [+0.43, +1.54] | – |
+| TDBRAIN, patients | +1.21 [+0.96, +1.45] | +1.47 [+1.20, +1.72] | – |
+| LEMON | +0.19 [+0.01, +0.39] | +0.91 [+0.56, +1.27] | +1.84 [+1.38, +2.28] |
+| Dortmund | +0.04 [−0.01, +0.10] | +0.29 [+0.14, +0.43] | – |
+| SRM | +3.59 [+2.70, +4.42] | +1.87 [+1.26, +2.46] | – |
+| CHBP | +0.24 [+0.12, +0.36] | +2.63 [+2.11, +3.16] | – |
+
+### Table 12.3. Mean signed error
+
+Mean real age of the set and bias (12.4) of each scoring, years. Sets and scorings as in Table 12.1.
+
+| Set | Mean age | Plain | cov | cov + mean | recording |
+|---|---|---|---|---|---|
+| Test, all | 53.9 | −0.01 | −1.10 | −0.70 | −1.20 |
+| Harvard, all | 54.1 | −0.01 | −1.10 | −0.71 | −1.22 |
+| Harvard, normal report | 48.8 | +0.16 | −0.80 | −0.30 | −1.16 |
+| Harvard, abnormal report | 58.8 | −0.02 | −1.22 | −0.91 | −1.93 |
+| Harvard, no report | 53.3 | −0.08 | −1.16 | −0.75 | −0.80 |
+| Temple, all | 50.7 | −0.03 | −0.97 | −0.50 | −0.71 |
+| Temple, normal report | 44.6 | −0.20 | −0.91 | −0.36 | +0.48 |
+| Temple, abnormal report | 58.0 | +0.17 | −1.05 | −0.67 | −2.15 |
+| TDBRAIN | 45.2 | −0.22 | +3.83 | +4.24 | – |
+| TDBRAIN, healthy controls | 40.3 | −0.36 | +3.38 | +3.76 | – |
+| TDBRAIN, patients | 46.2 | −0.20 | +3.91 | +4.34 | – |
+| LEMON | 39.2 | +0.82 | +2.07 | +3.70 | +1.65 |
+| Dortmund | 46.1 | +0.12 | +0.51 | +1.87 | – |
+| SRM | 38.8 | +0.98 | +7.41 | +4.84 | – |
+| CHBP | 31.7 | +2.95 | +3.63 | +8.08 | – |
+
+### Table 12.4. Correlation of predicted and real age
+
+Pearson $r$ (12.5) of each scoring. Sets and scorings as in Table 12.1.
+
+| Set | Plain | cov | cov + mean | recording |
+|---|---|---|---|---|
+| Test, all | 0.92 | 0.92 | 0.91 | 0.88 |
+| Harvard, all | 0.92 | 0.92 | 0.92 | 0.88 |
+| Harvard, normal report | 0.92 | 0.92 | 0.92 | 0.88 |
+| Harvard, abnormal report | 0.89 | 0.89 | 0.89 | 0.84 |
+| Harvard, no report | 0.92 | 0.92 | 0.92 | 0.89 |
+| Temple, all | 0.89 | 0.89 | 0.89 | 0.84 |
+| Temple, normal report | 0.93 | 0.93 | 0.93 | 0.88 |
+| Temple, abnormal report | 0.79 | 0.79 | 0.79 | 0.73 |
+| TDBRAIN | 0.92 | 0.91 | 0.91 | – |
+| TDBRAIN, healthy controls | 0.92 | 0.91 | 0.91 | – |
+| TDBRAIN, patients | 0.92 | 0.91 | 0.91 | – |
+| LEMON | 0.95 | 0.95 | 0.95 | 0.94 |
+| Dortmund | 0.92 | 0.92 | 0.92 | – |
+| SRM | 0.88 | 0.87 | 0.87 | – |
+| CHBP | 0.53 | 0.52 | 0.52 | – |
+
+**Result.** No variant improves any set (Table 12.1), and none is adopted. Against the plain scoring
+(Table 12.2), `cov` costs 0.10 years on the test split, 0.24 on CHBP, the cohort it was meant for,
+1.14 on TDBRAIN and 3.59 on SRM; only Dortmund is level (+0.04, interval including 0). `cov+mean` is the
+same on the test split and worse than `cov` on every external cohort except SRM (CHBP +2.63). The
+`recording` variant costs 1.59 years on the test split and 1.84 on LEMON; with those two results the
+other cohorts were not scored.
+
+**Why.** The cohort variants move each cohort as a whole and leave the order of its recordings as it
+was: $r$ changes by at most 0.02 (Table 12.4), while the bias of the external cohorts moves by +0.4 to
++6.4 years with `cov` and by +1.8 to +5.1 years with `cov+mean` (Table 12.3). All five external cohorts are younger
+than the training recordings on average (mean age 32 to 46 against 54 on the test split) and all are
+predicted older after re-centring than before it. A cohort's mean covariance carries its device, but also its age mix
+and its recording state and population (resting protocols, mostly healthy volunteers); a label-free reference cannot
+separate the three and removes them together. The origin is where the model met the average training
+window, a hospital recording of a patient of about 54, so a younger and healthier cohort mapped onto it
+comes out older. The method rests on the scored and the training set differing by the recording chain
+only, which does not hold for these cohorts.
+
+On the test split, which has the training devices, re-centring is not neutral either: the bias moves
+by −1.1 years (Table 12.3). The reference of the test sample is not the training reference; two differences that
+could cause this are the share of Harvard recordings (96 % of the test split, 67 % of the
+training recordings) and the windows used (the first five minutes of a test recording, any part of a
+training recording). Neither was tested separately.
+
+The `recording` variant removes more: a recording's own mean covariance is the stable spatial pattern
+of that person, which is what distinguishes people of different age, so the order of the recordings
+degrades as well ($r$ 0.92 to 0.88 on the test split, Table 12.4).
+
+**Decision.** The features are scored with the training references, as in Sections 5 and 7. The option
+stays in the code, off by default. A version that re-centres every site during training as well would
+remove the mismatch between training and scoring, but not the loss of a cohort's age mix, and is not
+planned.
+
+## 13. Frozen REVE embeddings as a further window feature (checked, not pursued)
+
+A further candidate for the feature vector is the embedding a pretrained encoder gives a window,
+computed once and stored like the handcrafted features. Only a frozen encoder qualifies: the embeddings
+of a fine-tuned fold model have already fitted the age of its training recordings, and a head trained
+on them would rely on that. Before any training run, the saved predictions of fold 0 answer whether the
+frozen REVE embedding carries age information the fine-tuned models lack
+(`scripts/frozen_encoder_stack.py`, output `docs/data/fm_encoders/frozen_stack/REVE.csv`).
+
+Inputs, all of fold 0 and all from the frozen-encoder probe of `docs/fm_encoder_onboarding.md`
+(`scripts/external_runs/fm_probe.sh`): the released REVE-base weights, each window as the mean of its
+patch tokens per channel (19 × 512 values). Per recording $i$:
+
+- $g_i \in \mathbb{R}^{512}$: the embedding averaged over channels and over the recording's windows;
+- $p_i$: the age the probe predicts, a ridge regression on the recording's mean per-channel embedding
+  (9,728 values) fitted on 20,000 training recordings (test MAE 9.30 years);
+- $\hat{a}_i$: the prediction of a base model, P4 fold 0, REVE fold 0 (`RV5_L1`, fine-tuned) or their mean.
+
+Three models are fitted on the probe's 5,000 validation recordings (4,255 people; in the validation fold
+of fold 0, on which no fold model was trained) and scored on the 7,610 adult test recordings. The
+control recalibrates the base model, because any stacking also does that:
+
+$$ \hat{a}^{\mathrm{rc}}_i = \alpha_0 + \alpha_1\, \hat{a}_i \tag{13.1} $$
+
+$$ \hat{a}^{\mathrm{p}}_i = \gamma_0 + \gamma_1\, \hat{a}_i + \gamma_2\, p_i \tag{13.2} $$
+
+$$ \hat{a}^{\mathrm{e}}_i = \hat{a}^{\mathrm{rc}}_i + \beta_0 + \beta^\top \tilde{g}_i \tag{13.3} $$
+
+(13.1) and (13.2) by ordinary least squares. In (13.3) $\tilde{g}_i$ is $g_i$ standardised with the mean
+and standard deviation of the validation recordings, and $(\beta_0, \beta)$ a ridge regression of the
+residual $\mathrm{age}_i - \hat{a}^{\mathrm{rc}}_i$ on it, with the penalty chosen among 13 values from
+$10^0$ to $10^6$ by the MAE over five folds of people. The change of (13.2) or (13.3) is (11.2) against
+(13.1), with its interval (11.3) over people; negative = the embedding helps.
+
+### Table 13.1. Frozen REVE embedding on top of the fold-0 models
+
+Test MAE (11.1) in years of the base model as predicted, after the recalibration (13.1), with the
+probe's age (13.2) and with the embedding (13.3), and the change of the last two against (13.1) with
+its 95 % interval.
+
+| Base model | As predicted | (13.1) | (13.2) | (13.3) | Change, (13.2) | Change, (13.3) |
+|---|---|---|---|---|---|---|
+| P4 fold 0 | 6.05 | 6.07 | 6.07 | 6.07 | +0.01 [−0.01, +0.02] | −0.00 [−0.00, +0.00] |
+| REVE fold 0 | 5.81 | 5.82 | 5.84 | 5.81 | +0.02 [+0.01, +0.03] | −0.01 [−0.02, +0.00] |
+| P4 + REVE fold 0 | 5.73 | 5.71 | 5.71 | 5.70 | +0.00 [+0.00, +0.00] | −0.01 [−0.01, +0.00] |
+
+The frozen embedding adds nothing to any base model (Table 13.1): at most −0.01 years, against the 0.05
+years asked of a new input, and nothing to P4, which has no REVE in it. The chosen penalties are at or
+next to the top of the range ($10^{6}$, $10^{5.5}$, $10^{5.5}$), i.e. cross-validation shrinks the
+embedding's weights to almost zero, and the probe's age gets a weight of 0.09 or less in (13.2). What
+REVE contributes comes from fine-tuning it: the fine-tuned REVE model lowers the test MAE of P4 by 0.32
+years when the two are averaged (6.05 to 5.73), the frozen one by nothing.
+
+Limits of the check: it is linear and uses one vector per recording, while the model would read one
+per window through a trained projection. For the handcrafted features the same kind of check gave −0.07
+years on P4 (`scripts/feature_stack.py`) and the trained model −0.14 (Table 11.1; −0.06 in a second,
+identical run), so a check at −0.01 leaves little to expect. No training run with frozen REVE embeddings is planned.
+
+## 14. Where in the code
+
+### Table 14.1. Code map
 
 Each step of this document and the function that implements it.
 
@@ -719,6 +960,8 @@ Each step of this document and the function that implements it.
 | Example figures (Dortmund) | Figures 2.1–7.3, (4.19), (5.7) | `scripts/window_feature_figures.py` |
 | Usage diagnostics | (10.1)–(10.6) | `scripts/window_feature_usage.py` |
 | Evaluation and comparison | (11.1)–(11.3) | `scripts/mil_runs/eval_p4_features.sh`, `scripts/mil_runs/compare_runs.py` |
+| Re-centring at evaluation (not adopted) | (12.1)–(12.5) | `HandcraftedWindowFeatures.whitener` / `recenter_on` / `set_recentering`, `scripts/eval_age_by_cohort.py --recenter` (`_recenter_features`), `scripts/recenter_compare.py` |
+| Frozen REVE embedding on top of the fold models (not pursued) | (13.1)–(13.3) | `scripts/frozen_encoder_stack.py` |
 | Reference numpy implementation (tested equal) | Sections 4–6 | `labram/features/extractors.py`, `tests/test_window_features.py` |
 
 Run settings: `mil.window_features=handcrafted`, `mil.feature_dim=64`, `mil.feature_dropout=0.1`,

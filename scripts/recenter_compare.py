@@ -14,6 +14,9 @@ TDBRAIN and Dortmund as sessions):
   age) and the Pearson correlation of predicted and real age: a re-centring that moves a whole cohort
   shows in the first, not in the second.
 
+A variant that was not scored on every cohort (a ``<cohort>.json`` missing from its folder) is compared
+on the sets it covers and left empty elsewhere.
+
     R=/data/runs/heedb/feature_candidates/runs/P4F_LN_L1
     PYTHONPATH=$PWD .venv/bin/python scripts/recenter_compare.py --plain $R/eval \\
         --variant cov=$R/eval_recenter_cov --variant "cov + mean=$R/eval_recenter_cov_mean" \\
@@ -30,11 +33,35 @@ import pandas as pd
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import tech_report_fm_tables as tr  # noqa: E402
-from feature_pair_compare import load, show, table  # noqa: E402
+from external_cohort_table import load_meta  # noqa: E402
+from feature_pair_compare import SESSION_COHORTS, run_predictions, show, table  # noqa: E402
 
 from labram.eval import fm_compare as fc  # noqa: E402
 
 PLAIN = "plain"
+
+
+def load(runs: dict):
+    """(test split, external cohorts in report units) with one column per scoring; a cohort a
+    scoring has no file for stays empty (``feature_pair_compare.load`` requires all of them)."""
+    test, _ = fc.test_split()
+    ext = fc.external()
+
+    def cohort(folder, key):
+        if os.path.exists(os.path.join(folder, f"{key}.json")):
+            return run_predictions(folder, key)
+        return pd.Series(dtype=float)
+    for name, folder in runs.items():
+        test[name] = cohort(folder, "own").reindex(test.index)
+        ext[name] = pd.concat([cohort(folder, c) for c in fc.EXTERNAL]).groupby(level=0).first().reindex(ext.index)
+    meta = {c: load_meta(os.path.join(fc.EXT_ROOT, fc.EXTERNAL[c], "cohorts", f"{c}_v1")) for c in SESSION_COHORTS}
+    fold_cols = [f"P4 f{k}" for k in fc.FOLDS]
+    return test, tr.sessions(ext, fold_cols + list(runs), meta)
+
+
+def covered(units, model):
+    """The sets in which every recording has a prediction of ``model``."""
+    return [(name, s) for name, s in units if len(s) and s[model].notna().all()]
 
 
 def bias_table(units, models) -> pd.DataFrame:
@@ -73,11 +100,18 @@ def main() -> None:
     pd.set_option("display.width", 250)
     pd.set_option("display.max_columns", 60)
 
-    models = [f"P4 f{args.fold}", PLAIN] + names
-    c = table(units, models, names, PLAIN)
+    base = [f"P4 f{args.fold}", PLAIN]
+    c = table(covered(units, PLAIN), base, [], PLAIN)
+    b = bias_table(covered(units, PLAIN), [PLAIN])
+    for name in names:                               # each variant on the sets it was scored on
+        part = covered(units, name)
+        c = c.join(table(part, [name], [name], PLAIN).drop(columns=["n", "People"]))
+        b = b.join(bias_table(part, [name]).drop(columns=["n", "People", "mean age"]))
+    c.attrs["ref"] = PLAIN
+    b = b[["n", "People", "mean age"] + [f"{k} {m}" for k in ("bias", "r") for m in [PLAIN] + names]]
+    models = base + names
     show("Re-centred scoring against the plain scoring of the same model", c, models, names)
     c.to_csv(os.path.join(args.out, "mae.csv"))
-    b = bias_table(units, [PLAIN] + names)
     print("\n== Mean signed error (predicted - real age, years) and Pearson r")
     print(b.round(2).to_string())
     b.to_csv(os.path.join(args.out, "bias.csv"))
