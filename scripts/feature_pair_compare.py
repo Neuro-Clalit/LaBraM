@@ -11,7 +11,11 @@ sessions), with paired differences and 95 % intervals from a bootstrap over peop
 * ``ensemble.csv`` -- each ``--ensemble`` (the mean of its members) against the 5-fold P4 ensemble,
   and averaged with the 5-fold REVE ensemble against P4ens + REVEens (ten models on both sides when
   the ensemble has five members). Members that are all fold-0 models make a *proxy* for a 5-fold
-  ensemble: same training recordings, so less diverse than five folds.
+  ensemble: same training recordings, so less diverse than five folds. ``ensemble_bands.csv`` holds
+  the same two comparisons per age group of the test split, of the four pooled external cohorts
+  (``tech_report_fm_tables.band_sets``) and of each external cohort (groups below the small-cell
+  limits are left empty). Both files also carry each ensemble's mean signed error
+  (``bias <model>``: predicted minus real age).
 
 ``error_correlation.csv`` holds the correlation of the signed test errors of the fold models.
 A run is a model of fold ``--fold`` unless its name says otherwise: ``--run NAME@K=EVAL_DIR`` is a
@@ -95,6 +99,16 @@ def table(units, models, deltas, ref) -> pd.DataFrame:
                                  for d, lo, hi in zip(c[f"Δ {m}"], c[f"Δ {m} lo"], c[f"Δ {m} hi"])]
     c.attrs["ref"] = ref
     return c
+
+
+def signed(units, models) -> pd.DataFrame:
+    """Mean signed error (predicted minus real age, years) of ``models`` per unit set, as ``bias <model>``
+    columns; sets below the small-cell limits of ``fm_compare`` are left empty."""
+    rows = {}
+    for name, s in units:
+        ok = len(s) >= fc.MIN_N and s["subject"].nunique() >= fc.MIN_SUBJECTS
+        rows[name] = {f"bias {m}": (s[m] - s["age"]).mean() if ok else float("nan") for m in models}
+    return pd.DataFrame(rows).T
 
 
 def mean_column(frames, names, alias) -> str:
@@ -195,7 +209,25 @@ def main() -> None:
         show("Ensembles: " + "; ".join(f"{n} = mean of {len(m)} models" for n, m in ensembles.items()), a,
              [fc.P4ENS] + names, names)
         show("Ensembles averaged with the 5-fold REVE ensemble", b, [fc.REVEENS, fc.BOTH] + both, both)
-        a.join(b.drop(columns=["n", "People"]), how="outer").reindex(a.index).to_csv(os.path.join(args.out, "ensemble.csv"))
+        every = [fc.P4ENS] + names + [fc.REVEENS, fc.BOTH] + both
+        bias = signed(units, every)
+        print("\n== Mean signed error (predicted minus real age, years)")
+        print(bias.round(2).to_string())
+        a.join(b.drop(columns=["n", "People"]), how="outer").join(bias).reindex(a.index).to_csv(
+            os.path.join(args.out, "ensemble.csv"))
+        bands = tr.band_sets(test, ext[ext.cohort.isin(tr.FOUR)])      # age groups: test split, four pooled cohorts
+        for c in fc.EXTERNAL:                                          # ... and of each external cohort
+            x = ext[ext.cohort == c]
+            bands += [(f"{fc.NAME[c]}|{lab}", x[(x.age >= lo) & (x.age < hi)]) for lo, hi, lab in fc.BANDS]
+        ba = table(bands, [fc.P4ENS] + names, names, fc.P4ENS)
+        bb = table(bands, [fc.REVEENS, fc.BOTH] + both, both, fc.BOTH)
+        band_bias = signed(bands, every)
+        show("Ensembles by age group", ba, [fc.P4ENS] + names, names)
+        show("Ensembles averaged with the 5-fold REVE ensemble, by age group", bb, [fc.REVEENS, fc.BOTH] + both, both)
+        print("\n== Mean signed error by age group (predicted minus real age, years)")
+        print(band_bias.round(2).to_string())
+        ba.join(bb.drop(columns=["n", "People"]), how="outer").join(band_bias).reindex(ba.index).to_csv(
+            os.path.join(args.out, "ensemble_bands.csv"))
 
     if contrasts:
         rows = []

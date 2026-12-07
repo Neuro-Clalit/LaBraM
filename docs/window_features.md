@@ -524,6 +524,54 @@ recordings, so the statistics are fitted on 100 batches (`mil.feature_fit_batche
 the branch: `optimizer.model_ema`, and `model.trainable_prefixes` that leave out `window_feat.`
 (`labram/runs/run_finetune.py::_check_mil_supported`). Tests: `tests/test_fm_window_features.py`.
 
+### 8.4 REVE with features on fold 0: stopped after 7 of 17 epochs
+
+`RV5F_LN_L1` fold 0 trained on the local GPU from 6 Dec 2026 and was stopped on 7 Dec 2026 in its
+eighth epoch. It did not learn as `RV5_L1` does on the same fold (Table 8.1): from the second epoch on
+its validation error was 1.0–2.0 years higher, and it stopped moving after the third epoch. The run
+folder and its checkpoints are kept; the run was not scored on the test cohorts.
+
+Three values per epoch, both runs with the same recipe, fold, seed and schedule. The training loss
+is the mean over the epoch's updates of the Huber loss (9.1) on z-scored age with mixup (9.4). The
+validation error is the MAE (11.1) over the 19,071 recordings of the validation fold, a recording's
+prediction being the mean of its windows in minutes 1–6. The gradient norm is the mean over the
+epoch's updates of
+
+$$ g = \left\lVert \nabla_{\theta}\, \mathcal{L} \right\rVert_2 \tag{8.10} $$
+
+over all trained parameters $\theta$, measured before it is clipped at 2.0
+(`labram/optim_factory.py::optimizer_update`).
+
+### Table 8.1. REVE with and without features, fold 0, first seven epochs
+
+Epochs as logged (0 = first; in epoch 0 the encoder is frozen). Columns: training loss (z-scored,
+no unit), validation MAE in years, gradient norm (8.10). REVE: `RV5_L1`; + features: `RV5F_LN_L1`.
+Source: the `log.txt` of each run.
+
+| Epoch | Loss, REVE | Loss, + features | Val MAE, REVE | Val MAE, + features | Gradient, REVE | Gradient, + features |
+|---|---|---|---|---|---|---|
+| 0 | 0.27 | 0.18 | 13.04 | 10.17 | 2.54 | 2.14 |
+| 1 | 0.17 | 0.14 | 8.51 | 10.01 | 5.38 | 2.26 |
+| 2 | 0.15 | 0.15 | 8.54 | 9.69 | 2.68 | 1.57 |
+| 3 | 0.12 | 0.15 | 8.07 | 9.70 | 2.09 | 1.03 |
+| 4 | 0.11 | 0.15 | 8.33 | 9.59 | 1.63 | 0.63 |
+| 5 | 0.10 | 0.15 | 8.61 | 9.62 | 1.14 | 0.40 |
+| 6 | 0.09 | 0.15 | 7.60 | 9.62 | 0.69 | 0.33 |
+
+The model with features is ahead only in epoch 0, where the encoder is frozen and the features are
+the only trained input. After that its training loss stays at 0.15 while REVE's falls to 0.09, and its
+gradient is a third to a half of REVE's. It under-fits rather than over-fits: on the sampled training
+recordings at epoch 3 its MAE is 8.72 years against 6.46 for `RV5_L1`.
+
+A reading that was not tested: the features take over the head during the frozen-encoder epoch, and
+the encoder then receives too little gradient to catch up. In the head (8.2) the weights on REVE's
+512 readout values have an L2 norm of 0.04 at epoch 4 and 0.09 at epoch 6, against 0.21 on the 64
+feature values; in `RV5_L1` the same 512 weights have a norm of 0.28–0.30 (epochs 9–10, the only
+checkpoints kept, so not the same epoch), and in `P4F_LN_L1` the two parts are equal (0.15 and 0.14).
+Weight norms are not contributions, since the inputs differ in scale. A rerun with a changed start
+(for example without the frozen-encoder epoch, or with the feature branch attached after it) would
+test this; it costs about 40 hours on the local GPU and is not started.
+
 ## 9. Training
 
 The recipe is P4_L1's (17 epochs, AdamW, peak learning rate 2.8 × 10⁻⁴ with a 3-epoch warm-up and one
@@ -699,7 +747,8 @@ The features improve validation by about 0.2 years in every cell and the hospita
 years, five times the spread between P4 folds (0.03 years); Dortmund and TDBRAIN adults improve by about
 0.2 years. Gains concentrate in clinical recordings (no verdict, with an indication); healthy and
 normal-report groups change little, except Dortmund. CHBP, the cohort with the recording-device shift,
-leans worse. This is one run on one fold; a second fold is needed before calling it the new best.
+leans worse. This is one run on one fold; a second fold is needed before calling it the new best. Section 14
+has all five folds of the layer-norm variant `P4F_LN_L1`.
 
 ## 12. Re-centring the features on the scored cohort (tested, not adopted)
 
@@ -1044,9 +1093,267 @@ handcrafted features the stacking check (−0.07 years) and the trained model (�
 second, identical run) agreed within the difference between two runs, so a check at −0.00 to −0.04
 leaves little to expect from a run of about 35–40 hours.
 
-## 14. Where in the code
+## 14. Five folds: the feature ensemble against the P4 and REVE ensembles
 
-### Table 14.1. Code map
+`P4F_LN_L1` (the features with a layer norm after the projection) was trained on all five folds of
+the cross-validation split that `P4_L1` and `RV5_L1` use, on SageMaker: fold 0 on 22–23 Nov 2026,
+folds 1–4 on 6–7 Dec 2026 from the same code (commit `3084709`). Every fold model is taken at its best
+validation epoch and scored on the test split and the five external cohorts by
+`scripts/mil_runs/eval_feature_folds.sh`; `scripts/feature_pair_compare.py` writes the tables to
+`docs/data/window_features/P4F_LN_L1_cv/`.
+
+Units are those of the reports: adults only; a recording of the test split; a session of TDBRAIN and
+Dortmund, its prediction being the mean over the session's files. MAE is Eq. (11.1), a change is
+Eq. (11.2) against the model named in the table, and its 95 % interval is Eq. (11.3) with people
+resampled. An ensemble predicts the mean of its $F = 5$ fold models, each de-normalised with its own
+statistics (8.8):
+
+$$ \widehat{\mathrm{age}}^{\,\mathrm{ens}}_i = \frac{1}{F} \sum_{k=0}^{F-1} \widehat{\mathrm{age}}^{\,(k)}_i \tag{14.1} $$
+
+and the mean of two ensembles A and B gives each ensemble the same weight:
+
+$$ \widehat{\mathrm{age}}^{\,\mathrm{A+B}}_i = \tfrac{1}{2} \left( \widehat{\mathrm{age}}^{\,\mathrm{A}}_i + \widehat{\mathrm{age}}^{\,\mathrm{B}}_i \right) \tag{14.2} $$
+
+The mean signed error of a set of $n$ units, in years (positive: predicted older than the real age):
+
+$$ \mathrm{ME} = \frac{1}{n} \sum_{i=1}^{n} \left( \widehat{\mathrm{age}}_i - \mathrm{age}_i \right) \tag{14.3} $$
+
+Names: P4ens = the five `P4_L1` folds, P4Fens = the five `P4F_LN_L1` folds, REVEens = the five
+`RV5_L1` folds. P4ens + REVEens, Eq. (14.2), is the best model of the reports so far (5.64 years on
+test). The rule fixed before the runs: the features are adopted if the interval of the change on the
+test split excludes 0 and no cohort is significantly worse.
+
+### Table 14.1. Each fold model against the P4 and REVE models of the same fold
+
+Columns: validation MAE of the best epoch from the training logs (the fold's own validation fold; no
+interval, the logs hold no per-recording predictions); test MAE (11.1) of the P4, REVE and feature
+model of the fold; change (11.2) of the feature model against the P4 model; change of the mean (14.2)
+of the feature and REVE models against the mean of the P4 and REVE models. Test split, 7,610 adult
+recordings of 6,133 people. Source: `single_f<k>.csv`, `pair_with_reve_f<k>.csv`.
+
+| Fold | Val, P4 | Val, + features | Test, P4 | Test, REVE | Test, + features | Change against P4 [95 % CI] | Averaged with REVE: change [95 % CI] |
+|---|---|---|---|---|---|---|---|
+| 0 | 6.59 | 6.38 | 6.05 | 5.81 | 5.86 | −0.19 [−0.25, −0.12] | −0.10 [−0.14, −0.07] |
+| 1 | 6.66 | 6.43 | 6.05 | 5.86 | 5.89 | −0.16 [−0.22, −0.09] | −0.06 [−0.10, −0.03] |
+| 2 | 6.59 | 6.39 | 6.09 | 5.85 | 5.91 | −0.18 [−0.24, −0.11] | −0.09 [−0.12, −0.05] |
+| 3 | 6.50 | 6.29 | 6.12 | 5.92 | 5.93 | −0.19 [−0.25, −0.12] | −0.09 [−0.13, −0.06] |
+| 4 | 6.57 | 6.41 | 6.11 | 5.89 | 5.93 | −0.18 [−0.24, −0.12] | −0.10 [−0.13, −0.07] |
+
+The gain of fold 0 repeats on every fold (Table 14.1): 0.16–0.19 years against the P4 model, with
+every interval excluding 0, and 0.06–0.10 years when the REVE model of the fold is averaged in. A
+single feature model is within 0.01–0.06 years of the single REVE model of its fold. The signed test
+errors of the feature model correlate with those of the P4 model at 0.92–0.93 and with those of the
+REVE model at 0.85–0.86, the same as P4 with REVE (0.85–0.86; `error_correlation_f<k>.csv`): the
+features do not move the LaBraM model towards REVE.
+
+### Table 14.2. Change against the P4 model of the same fold, per set and fold
+
+Change (11.2) of the feature model of a fold against the P4 model of that fold, in years. Bold: the
+95 % interval (11.3) excludes 0; the intervals are in `single_f<k>.csv`. Sets and their sizes as in
+Table 14.3.
+
+| Set | Fold 0 | Fold 1 | Fold 2 | Fold 3 | Fold 4 |
+|---|---|---|---|---|---|
+| Test, all | **−0.19** | **−0.16** | **−0.18** | **−0.19** | **−0.18** |
+| Harvard | **−0.18** | **−0.16** | **−0.18** | **−0.20** | **−0.18** |
+| Temple | −0.26 | −0.04 | +0.09 | +0.15 | −0.16 |
+| TDBRAIN | **−0.23** | **−0.30** | **−0.21** | **−0.21** | **−0.23** |
+| Dortmund | −0.05 | −0.14 | −0.10 | −0.07 | −0.17 |
+| LEMON | +0.08 | +0.00 | +0.03 | +0.26 | +0.03 |
+| SRM | −0.05 | **−0.64** | −0.35 | −0.14 | +0.40 |
+| CHBP | −0.11 | −0.22 | +0.60 | **−1.17** | −0.55 |
+
+Harvard and TDBRAIN improve on every fold (Table 14.2). Dortmund leans better and LEMON level or
+worse on every fold, never with an interval that excludes 0. The small sets (Temple 272 recordings,
+SRM 152 sessions, CHBP 250 recordings) move in both directions from fold to fold, CHBP between −1.17
+and +0.60 years, so one fold says nothing about them.
+
+### Table 14.3. The feature ensemble against the P4 ensemble
+
+Five models on both sides, Eq. (14.1). Columns: units and people of the set, MAE (11.1) of P4ens and
+P4Fens, change (11.2) with its interval (11.3), mean signed error (14.3) of each. Source:
+`ensemble.csv`.
+
+| Set | Units | People | P4ens | P4Fens | Change [95 % CI] | ME, P4ens | ME, P4Fens |
+|---|---|---|---|---|---|---|---|
+| Test, all | 7,610 | 6,133 | 5.94 | 5.77 | −0.17 [−0.22, −0.12] | −0.15 | −0.14 |
+| Harvard, all | 7,338 | 5,884 | 5.94 | 5.76 | −0.18 [−0.23, −0.13] | −0.15 | −0.13 |
+| Harvard, normal report | 1,518 | 1,413 | 5.70 | 5.56 | −0.13 [−0.22, −0.04] | +0.00 | +0.13 |
+| Harvard, abnormal report | 2,253 | 1,818 | 6.49 | 6.34 | −0.15 [−0.24, −0.05] | −0.06 | −0.15 |
+| Harvard, no report | 3,567 | 2,976 | 5.70 | 5.48 | −0.21 [−0.28, −0.14] | −0.26 | −0.22 |
+| Temple, all | 272 | 249 | 5.87 | 5.85 | −0.01 [−0.28, +0.24] | −0.37 | −0.49 |
+| Temple, normal report | 149 | 147 | 4.53 | 4.38 | −0.15 [−0.43, +0.14] | −0.37 | −0.41 |
+| Temple, abnormal report | 123 | 102 | 7.49 | 7.64 | +0.15 [−0.32, +0.59] | −0.38 | −0.58 |
+| TDBRAIN, all | 1,113 | 1,062 | 4.92 | 4.68 | −0.24 [−0.36, −0.12] | −0.76 | −0.71 |
+| TDBRAIN, healthy controls | 179 | 179 | 4.96 | 4.86 | −0.10 [−0.40, +0.19] | −0.45 | −0.48 |
+| TDBRAIN, patients | 934 | 883 | 4.92 | 4.65 | −0.27 [−0.40, −0.15] | −0.82 | −0.76 |
+| Dortmund | 816 | 608 | 4.53 | 4.42 | −0.11 [−0.26, +0.04] | −1.14 | −0.04 |
+| LEMON | 214 | 214 | 4.67 | 4.77 | +0.10 [−0.23, +0.42] | −0.76 | +0.71 |
+| SRM | 152 | 110 | 4.84 | 4.70 | −0.14 [−0.64, +0.33] | −1.05 | +0.15 |
+| CHBP | 250 | 250 | 7.95 | 7.61 | −0.34 [−0.79, +0.12] | +3.76 | +3.53 |
+
+### Table 14.4. Averaged with the REVE ensemble: ten models on both sides
+
+The mean (14.2) of P4Fens and REVEens against the mean of P4ens and REVEens, so the two sides differ
+only in the features. Columns: MAE (11.1) of REVEens and of the two means, change (11.2) with its
+interval (11.3), mean signed error (14.3) of the two means. Sets and sizes as in Table 14.3. Source:
+`ensemble.csv`.
+
+| Set | REVEens | P4ens + REVEens | P4Fens + REVEens | Change [95 % CI] | ME, P4ens + REVEens | ME, P4Fens + REVEens |
+|---|---|---|---|---|---|---|
+| Test, all | 5.64 | 5.64 | 5.55 | −0.09 [−0.11, −0.06] | −0.11 | −0.10 |
+| Harvard, all | 5.62 | 5.64 | 5.55 | −0.09 [−0.12, −0.07] | −0.10 | −0.09 |
+| Harvard, normal report | 5.41 | 5.44 | 5.36 | −0.08 [−0.12, −0.03] | +0.04 | +0.10 |
+| Harvard, abnormal report | 6.18 | 6.18 | 6.11 | −0.08 [−0.12, −0.03] | −0.02 | −0.07 |
+| Harvard, no report | 5.36 | 5.38 | 5.27 | −0.11 [−0.14, −0.07] | −0.20 | −0.18 |
+| Temple, all | 6.12 | 5.82 | 5.79 | −0.02 [−0.16, +0.10] | −0.39 | −0.45 |
+| Temple, normal report | 4.66 | 4.42 | 4.35 | −0.06 [−0.21, +0.08] | −0.39 | −0.41 |
+| Temple, abnormal report | 7.90 | 7.52 | 7.54 | +0.02 [−0.21, +0.24] | −0.40 | −0.50 |
+| TDBRAIN, all | 4.88 | 4.67 | 4.58 | −0.09 [−0.15, −0.03] | −0.73 | −0.71 |
+| TDBRAIN, healthy controls | 5.04 | 4.75 | 4.71 | −0.04 [−0.21, +0.12] | −0.26 | −0.27 |
+| TDBRAIN, patients | 4.85 | 4.66 | 4.56 | −0.10 [−0.17, −0.03] | −0.82 | −0.79 |
+| Dortmund | 4.63 | 4.37 | 4.38 | +0.01 [−0.07, +0.08] | −0.60 | −0.05 |
+| LEMON | 4.95 | 4.63 | 4.68 | +0.05 [−0.13, +0.21] | −0.69 | +0.04 |
+| SRM | 5.19 | 4.47 | 4.52 | +0.06 [−0.19, +0.29] | +0.66 | +1.26 |
+| CHBP | 8.24 | 7.58 | 7.44 | −0.14 [−0.36, +0.09] | +5.02 | +4.91 |
+
+As a LaBraM ensemble the features give 0.17 years on the test split and 0.24 on TDBRAIN, in every
+Harvard report group; the other cohorts are level (Table 14.3). With REVE in the mean the gain is
+half of that, 0.09 years on the test split (5.55 against 5.64) and on TDBRAIN, and LEMON, Dortmund
+and SRM are level (Table 14.4). The estimate made from five fold-0 models (5.55 against 5.64, −0.09
+[−0.12, −0.06]) is reproduced by the five folds. No set is significantly worse in either table.
+
+The mean signed error shows what happens on the healthy research cohorts. The feature ensemble
+predicts LEMON, Dortmund and SRM 1.1–1.5 years older than P4ens does (−0.76 → +0.71, −1.14 → −0.04,
+−1.05 → +0.15; Table 14.3), while the test split, TDBRAIN and CHBP keep their level (changes of
++0.01, +0.05 and −0.23 years). The shift is a level, not a better ordering by age: it helps the
+older and harms the younger people of these cohorts, as the age groups show.
+
+### Table 14.5. By age group
+
+Age groups of the test split and of the four external cohorts pooled (TDBRAIN, LEMON, Dortmund, SRM;
+CHBP is left out as in the reports' age tables). Columns: units, MAE (11.1) and change (11.2) with its
+interval (11.3) for P4Fens against P4ens, then for P4Fens + REVEens against P4ens + REVEens. Source:
+`ensemble_bands.csv`.
+
+| Set | Age | Units | P4ens | P4Fens | Change [95 % CI] | P4ens + REVEens | P4Fens + REVEens | Change [95 % CI] |
+|---|---|---|---|---|---|---|---|---|
+| Test | 18–29 | 1,246 | 4.32 | 4.35 | +0.03 [−0.06, +0.11] | 4.24 | 4.24 | +0.00 [−0.05, +0.05] |
+| Test | 30–39 | 846 | 5.96 | 5.76 | −0.21 [−0.34, −0.07] | 5.67 | 5.55 | −0.11 [−0.18, −0.04] |
+| Test | 40–49 | 899 | 6.56 | 6.33 | −0.23 [−0.38, −0.09] | 6.03 | 5.90 | −0.12 [−0.20, −0.05] |
+| Test | 50–59 | 1,212 | 5.91 | 5.65 | −0.26 [−0.38, −0.13] | 5.53 | 5.41 | −0.12 [−0.19, −0.06] |
+| Test | 60–69 | 1,456 | 5.66 | 5.48 | −0.18 [−0.30, −0.06] | 5.21 | 5.10 | −0.11 [−0.17, −0.04] |
+| Test | 70+ | 1,951 | 6.90 | 6.70 | −0.20 [−0.29, −0.10] | 6.75 | 6.66 | −0.09 [−0.14, −0.04] |
+| External | 18–29 | 554 | 3.09 | 3.56 | +0.47 [+0.31, +0.63] | 3.30 | 3.59 | +0.29 [+0.20, +0.37] |
+| External | 30–39 | 413 | 4.57 | 4.39 | −0.19 [−0.38, +0.00] | 4.31 | 4.30 | −0.02 [−0.12, +0.08] |
+| External | 40–49 | 403 | 5.42 | 5.12 | −0.30 [−0.53, −0.09] | 5.02 | 4.93 | −0.09 [−0.20, +0.03] |
+| External | 50–59 | 459 | 5.03 | 4.62 | −0.42 [−0.62, −0.22] | 4.41 | 4.20 | −0.20 [−0.31, −0.10] |
+| External | 60–69 | 331 | 5.71 | 5.12 | −0.59 [−0.85, −0.34] | 5.39 | 5.13 | −0.26 [−0.39, −0.14] |
+| External | 70+ | 135 | 6.86 | 6.59 | −0.27 [−0.65, +0.10] | 7.37 | 7.28 | −0.09 [−0.30, +0.12] |
+| External | all | 2,295 | 4.75 | 4.60 | −0.16 [−0.24, −0.07] | 4.55 | 4.51 | −0.03 [−0.08, +0.01] |
+
+### Table 14.6. Mean signed error by age group
+
+Mean signed error (14.3) in years for the sets of Table 14.5. Source: `ensemble_bands.csv`.
+
+| Set | Age | P4ens | P4Fens | P4ens + REVEens | P4Fens + REVEens |
+|---|---|---|---|---|---|
+| Test | 18–29 | +3.52 | +3.58 | +3.53 | +3.56 |
+| Test | 30–39 | +2.79 | +2.65 | +2.95 | +2.89 |
+| Test | 40–49 | +2.44 | +2.30 | +2.50 | +2.43 |
+| Test | 50–59 | +1.70 | +1.51 | +1.66 | +1.57 |
+| Test | 60–69 | −0.61 | −0.55 | −0.53 | −0.51 |
+| Test | 70+ | −5.78 | −5.57 | −5.74 | −5.63 |
+| External | 18–29 | +1.46 | +2.42 | +2.08 | +2.56 |
+| External | 30–39 | +0.19 | +0.87 | +0.87 | +1.21 |
+| External | 40–49 | −0.21 | +0.39 | +0.27 | +0.57 |
+| External | 50–59 | −1.90 | −1.43 | −1.64 | −1.41 |
+| External | 60–69 | −3.67 | −3.20 | −3.88 | −3.64 |
+| External | 70+ | −6.01 | −5.90 | −6.88 | −6.83 |
+| External | all | −0.91 | −0.29 | −0.59 | −0.27 |
+
+On the test split the features lower the MAE by 0.18–0.26 years in every age group from 30 up and
+leave 18–29 unchanged (Table 14.5); the signed errors hardly move (Table 14.6). On the external
+cohorts the groups from 40 to 69 gain 0.30–0.59 years, but **18–29 is 0.47 years worse** (3.56
+against 3.09), and still 0.29 years worse with REVE in the mean, both with intervals that exclude 0.
+These young adults were already predicted too old (+1.46 years), and the level shift of the feature
+ensemble adds about one year (+2.42; Table 14.6). Over all ages of the four cohorts the result with
+REVE is level (−0.03 [−0.08, +0.01]). An age-bias correction (as in the summary report) was not
+applied here, so whether it removes this loss is not known.
+
+### Table 14.7. Ages 18–29 per external cohort
+
+The 18–29 group of each external cohort. Columns: units, MAE (11.1) of P4ens and P4Fens with the
+change (11.2) and its interval (11.3), mean signed error (14.3) of each, and the change of P4Fens +
+REVEens against P4ens + REVEens. Source: `ensemble_bands.csv`, which holds every age group of every
+cohort (groups under 30 units or 10 people are left empty).
+
+| Cohort | Units | P4ens | P4Fens | Change [95 % CI] | ME, P4ens | ME, P4Fens | With REVE: change [95 % CI] |
+|---|---|---|---|---|---|---|---|
+| LEMON | 132 | 3.54 | 4.32 | +0.78 [+0.39, +1.16] | +1.65 | +3.21 | +0.45 [+0.24, +0.65] |
+| Dortmund | 142 | 2.91 | 3.62 | +0.71 [+0.40, +1.00] | +1.49 | +2.87 | +0.46 [+0.29, +0.62] |
+| SRM | 42 | 2.91 | 4.13 | +1.23 [+0.46, +2.18] | +1.45 | +3.56 | +0.74 [+0.34, +1.24] |
+| TDBRAIN | 238 | 2.98 | 3.00 | +0.02 [−0.16, +0.20] | +1.33 | +1.50 | +0.01 [−0.08, +0.11] |
+| CHBP | 107 | 8.56 | 8.29 | −0.27 [−0.92, +0.37] | +7.70 | +7.43 | −0.15 [−0.47, +0.17] |
+
+The loss sits in the three healthy research cohorts (Table 14.7): their young adults are predicted
+1.4–2.1 years older by the feature ensemble and are 0.7–1.2 years worse, 0.45–0.74 with REVE in the
+mean. TDBRAIN, a clinical cohort, and CHBP do not change. The same shift is what improves the older
+groups of LEMON and Dortmund (`ensemble_bands.csv`).
+
+### Table 14.8. Training of the five folds
+
+One row per fold run. Best epoch, validation and test MAE at that epoch come from the training log
+(epochs counted from 0, 17 epochs). Two selection checks, with $\mathrm{MAE}^{\mathrm{test}}_t$ the
+test MAE after epoch $t$ and $t^{*}$ the best validation epoch:
+
+$$ \mathrm{regret} = \mathrm{MAE}^{\mathrm{test}}_{t^{*}} - \min_t \mathrm{MAE}^{\mathrm{test}}_t \tag{14.4} $$
+
+and $\rho$, the Spearman correlation of the validation and test MAE over the epochs. The gap between
+training and validation at the last epoch $T$, as a share of the validation error:
+
+$$ \mathrm{gap} = 100 \cdot \frac{\mathrm{MAE}^{\mathrm{val}}_T - \mathrm{MAE}^{\mathrm{train}}_T}{\mathrm{MAE}^{\mathrm{val}}_T} \tag{14.5} $$
+
+where $\mathrm{MAE}^{\mathrm{train}}_T$ is the logged training MAE of that epoch (bags with mixup and
+dropout). "Hours" is the training time of the SageMaker job (folds 1–4 on demand, fold 0 on spot
+capacity). Computed by `scripts/overfit_report.py` (`labram/eval/overfit.py`); "Gap, P4" is the same
+value for the `P4_L1` run of the fold.
+
+| Fold | Machine | Hours | Best epoch | Val MAE | Test MAE at best | Regret (14.4) | ρ | Gap (14.5), + features | Gap, P4 |
+|---|---|---|---|---|---|---|---|---|---|
+| 0 | `ml.g5.2xlarge` | 22.3 | 15 | 6.38 | 5.87 | 0.00 | 1.00 | 42 % | 42 % |
+| 1 | `ml.g5.4xlarge` | 17.0 | 16 | 6.43 | 5.89 | 0.00 | 1.00 | 42 % | 42 % |
+| 2 | `ml.g5.8xlarge` | 17.1 | 16 | 6.39 | 5.92 | 0.00 | 0.99 | 41 % | 41 % |
+| 3 | `ml.g5.2xlarge` | 23.0 | 16 | 6.29 | 5.93 | 0.00 | 1.00 | 40 % | 41 % |
+| 4 | `ml.g5.2xlarge` | 22.9 | 16 | 6.41 | 5.94 | 0.00 | 1.00 | 41 % | 41 % |
+
+Reading of the runs (Table 14.8):
+
+- Headroom: the last epoch is the best on four folds, but it changes the validation MAE by at most
+  0.03 years, at the end of the cosine schedule. The runs have converged; a longer schedule is not
+  planned.
+- Selection: the best validation epoch is also the best test epoch on every fold (regret 0.00,
+  $\rho \ge 0.99$), so choosing the epoch on validation costs nothing.
+- Over-fitting: the gap (14.5) is 40–42 % with and without features. The bag recipe fits the
+  training recordings far better than the validation fold in both cases (3.4–3.7 years on the
+  sampled training recordings), and the features do not add to it.
+- Cost: 80 instance-hours for folds 1–4, all billed. A run takes 17 hours on `ml.g5.4xlarge` or
+  `ml.g5.8xlarge` (24 and 16 loader workers) and 22–23 hours on `ml.g5.2xlarge` (10 workers); why the
+  smaller instance is slower was not examined.
+
+Result against the rule. On the test split the interval excludes 0 on every fold, for the ensemble
+(−0.17 [−0.22, −0.12]) and for the ensemble averaged with REVE (−0.09 [−0.11, −0.06]); no cohort and
+no report group is significantly worse. The rule is met: P4Fens + REVEens is the best model on the
+test split (5.55 years against 5.64) and on TDBRAIN (4.58 against 4.67), and level with P4ens +
+REVEens on LEMON, Dortmund, SRM and CHBP. What the rule does not cover is an age group: the adults
+under 30 of LEMON, Dortmund and SRM are 0.45–0.74 years worse with the features (Table 14.7), which
+the gains of their older groups cancel in each cohort's MAE. The summary report
+(`docs/fm_encoder_summary.md`) and the technical report still name P4ens + REVEens; they are changed
+only once it is decided that P4Fens replaces P4ens there.
+
+## 15. Where in the code
+
+### Table 15.1. Code map
 
 Each step of this document and the function that implements it.
 
@@ -1067,6 +1374,9 @@ Each step of this document and the function that implements it.
 | Re-centring at evaluation (not adopted) | (12.1)–(12.5) | `HandcraftedWindowFeatures.whitener` / `recenter_on` / `set_recentering`, `scripts/eval_age_by_cohort.py --recenter` (`_recenter_features`), `scripts/recenter_compare.py` |
 | Frozen REVE embedding per recording on top of the fold models (not pursued) | (13.1)–(13.3) | `scripts/frozen_encoder_stack.py` |
 | Frozen REVE embedding per window on top of P4 fold 0 (not pursued) | (13.4)–(13.7) | `scripts/frozen_encoder_bag_check.py` (`BagNet`, `Runner.train`); caches: `scripts/mil_cache.py --run`, `scripts/external_runs/fm_probe.sh` |
+| REVE with features, fold 0 (stopped) | (8.9), (8.10) | `scripts/mil_runs/run_local_fm.sh` (`ENCODER=reve5f`), job `RV5F_LN_L1` of `scripts/mil_runs/submit_grid.sh` |
+| Five folds: fetch, score, compare with the P4 and REVE ensembles | (14.1)–(14.3) | `scripts/mil_runs/eval_feature_folds.sh`, `scripts/feature_pair_compare.py` (`table`, `signed`) |
+| Training diagnostics of the folds (Table 14.8) | (14.4), (14.5) | `scripts/overfit_report.py`, `labram/eval/overfit.py::analyze` |
 | Reference numpy implementation (tested equal) | Sections 4–6 | `labram/features/extractors.py`, `tests/test_window_features.py` |
 
 Run settings: `mil.window_features=handcrafted`, `mil.feature_dim=64`, `mil.feature_dropout=0.1`,
