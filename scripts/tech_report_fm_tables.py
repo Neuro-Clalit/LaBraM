@@ -1,20 +1,26 @@
-"""Tables 31-35 of the technical report (Section 6.8: the REVE and CBraMod encoders).
+"""Tables 31-35 of the technical report (Section 6.8: window features, the REVE and CBraMod encoders).
 
 The encoder comparison of ``docs/fm_encoder_summary.md`` (``labram/eval/fm_compare.py``)
 re-scored in the technical report's protocol: adults only, the first 5 minutes in-domain,
 every window externally, TDBRAIN and Dortmund as sessions (mean of a session's files, the
-units of Table 13). Writes the intermediate CSVs and ``tables.md`` (the Markdown rows that
-go into ``docs/tech_report/brain_age_tech_report.src.md``) to ``--out``:
+units of Table 13). The LaBraM ensemble is P4F, the five P4 fold models with handcrafted
+window features (``fm_compare.REPORT``). Writes the intermediate CSVs and ``tables.md`` (the
+Markdown rows that go into ``docs/tech_report/brain_age_tech_report.src.md``) to ``--out``:
 
-* Table 31 -- the P4, REVE and P4 + REVE ensembles by cohort and subset, MAE (R^2) and
-  the paired-bootstrap Delta against the P4 ensemble (``A.csv``; CBraMod against P4
+* Table 31 -- the P4F, REVE and P4F + REVE ensembles by cohort and subset, MAE (R^2) and
+  the paired-bootstrap Delta against the P4F ensemble (``A.csv``; CBraMod against P4F
   fold 0 in ``D.csv``, quoted in the text);
 * Table 32 -- the same by age group, MAE (mean gap) (``B.csv``);
 * Table 33 -- mean absolute corrected gap after quad-norm per ensemble and for the
-  P4 + REVE ensemble after lin-all / quad-norm-H / quad-ref (``C.csv``);
-* Table 34 -- the P4 + REVE ensemble by age group under each correction (``Cband_*.csv``);
+  P4F + REVE ensemble after lin-all / quad-norm-H / quad-ref (``C.csv``);
+* Table 34 -- the P4F + REVE ensemble by age group under each correction (``Cband_*.csv``);
 * Table 35 -- selected groups of the out-of-fold pathology tables
   ``docs/data/fm_encoders/tables/table_6_{3,4}.md`` (``fm_compare.group_band_gap``).
+
+Quoted in the text: what the features add, the P4F ensemble against the P4 ensemble of
+Table 13 and P4F + REVE against P4 + REVE, per set (``F.csv``) and per age group
+(``Fband.csv``), and after each correction (``Fcorr.csv``; the age groups of each healthy
+external cohort before and after lin-all in ``Fyoung.csv``).
 
 Usage::
 
@@ -34,7 +40,9 @@ from external_cohort_table import load_meta  # noqa: E402
 
 from labram.eval import fm_compare as fc  # noqa: E402
 
-M = fc.MAIN                                     # P4ens, REVEens, P4ens + REVEens
+M = fc.REPORT                                   # P4Fens, REVEens, P4Fens + REVEens
+OLD = [fc.P4ENS, fc.BOTH]                       # the ensembles without the window features
+FEATURE_PAIRS = [(fc.P4FENS, fc.P4ENS), (fc.BOTHF, fc.BOTH)]
 FOUR = ["tdbrain", "lemon", "dortmund", "srm"]  # the external cohorts pooled in Table 23
 CORRECTIONS = ["none", "lin-all", "quad-norm", "quad-norm-H", "quad-ref"]
 ROWS = [("Temple, in-domain", "all", "Temple, all"), ("", "normal report", "Temple, normal report"),
@@ -105,24 +113,30 @@ def compute(out: str) -> None:
     oof = fc.cv_validation()
     meta = {c: load_meta(os.path.join(fc.EXT_ROOT, fc.EXTERNAL[c], "cohorts", f"{c}_v1"))
             for c in ("tdbrain", "dortmund")}
-    e = sessions(ext, M + [fc.P4, fc.CB], meta)
+    e = sessions(ext, M + OLD + [fc.P4F, fc.CB], meta)
     s = sets(test, e)
-    a = fc.compare(s, M, deltas=[fc.REVEENS, fc.BOTH], ref=fc.P4ENS)          # Table 31
+    a = fc.compare(s, M, deltas=[fc.REVEENS, fc.BOTHF], ref=fc.P4FENS)        # Table 31
     for n, x in s:
         for m in M:
             a.loc[n, f"R2 {m}"] = r2(x, m)
     a.to_csv(os.path.join(out, "A.csv"))
-    fc.compare(s, [fc.P4, fc.CB], deltas=[fc.CB], ref=fc.P4).to_csv(os.path.join(out, "D.csv"))
+    fc.compare(s, [fc.P4F, fc.CB], deltas=[fc.CB], ref=fc.P4F).to_csv(os.path.join(out, "D.csv"))
     bs = band_sets(test, e[e.cohort.isin(FOUR)])
-    b = fc.compare(bs, M, deltas=[fc.REVEENS, fc.BOTH], ref=fc.P4ENS)         # Table 32
+    features(s, bs).to_csv(os.path.join(out, "F.csv"))                        # what the features add
+    b = fc.compare(bs, M, deltas=[fc.REVEENS, fc.BOTHF], ref=fc.P4FENS)       # Table 32
     for n, x in bs:
         for m in M:
             b.loc[n, f"bias {m}"] = (x[m] - x.age).mean()
     b.to_csv(os.path.join(out, "B.csv"))
-    corr = fc.report_corrections(test, ext, M, oof)                           # Tables 33, 34
-    rows = {}
+    corr = fc.report_corrections(test, ext, M + OLD, oof)                     # Tables 33, 34
+    rows, feat, young = {}, [], []
     for k, (t, x) in corr.items():
-        ek = sessions(x, M, meta)
+        ek = sessions(x, M + OLD, meta)
+        feat.append(features(sets(t, ek), band_sets(t, ek[ek.cohort.isin(FOUR)])).assign(correction=k))
+        if k in ("none", "lin-all"):
+            by_cohort = [(f"{fc.NAME[c]}|{lab}", y) for c in FOUR for lab, y in
+                         [(n.split("|")[1], z) for n, z in band_sets(t, ek[ek.cohort == c]) if n.startswith("TDBRAIN")]]
+            young.append(features([], by_cohort).assign(correction=k))
         c = fc.compare(sets(t, ek), M)
         for m in M:
             rows[(k, m)] = c[m]
@@ -132,6 +146,26 @@ def compute(out: str) -> None:
             cb[f"bias {m}"] = [(y[m] - y.age).mean() for _, y in bb]
         cb.to_csv(os.path.join(out, f"Cband_{k}.csv"))
     pd.DataFrame(rows).to_csv(os.path.join(out, "C.csv"))
+    pd.concat(feat).to_csv(os.path.join(out, "Fcorr.csv"))
+    pd.concat(young).to_csv(os.path.join(out, "Fyoung.csv"))
+
+
+def features(s, bs) -> pd.DataFrame:
+    """What the window features add on each set of ``s`` and age group of ``bs``: MAE and mean gap
+    of the ensembles with and without them, and the paired change of the MAE (P4F against P4,
+    P4F + REVE against P4 + REVE) with its 95 % interval over people."""
+    rows = []
+    for name, x in list(s) + list(bs):
+        row = {"set": name, "n": len(x), "people": x.subject.nunique()}
+        if len(x) < fc.MIN_N or row["people"] < fc.MIN_SUBJECTS:
+            continue                                        # small cells are not written at all
+        for new, old in FEATURE_PAIRS:
+            for m in (old, new):
+                row[f"MAE {m}"], row[f"gap {m}"] = (x[m] - x.age).abs().mean(), (x[m] - x.age).mean()
+            row[f"Δ {new}"], row[f"Δ {new} lo"], row[f"Δ {new} hi"] = fc.paired_delta(
+                x[new] - x.age, x[old] - x.age, x.subject)
+        rows.append(row)
+    return pd.DataFrame(rows).set_index("set")
 
 
 def minus(s: str) -> str:
@@ -158,7 +192,7 @@ def markdown(out: str) -> str:
     b = pd.read_csv(os.path.join(out, "B.csv"), index_col=0)
     c = pd.read_csv(os.path.join(out, "C.csv"), header=[0, 1], index_col=0)
     lines = ["Table 31", "",
-             "| cohort | subset | n | P4 ens. | REVE ens. | P4 + REVE ens. | Δ REVE ens. | Δ P4 + REVE ens. |",
+             "| cohort | subset | n | P4F ens. | REVE ens. | P4F + REVE ens. | Δ REVE ens. | Δ P4F + REVE ens. |",
              "|---|---|---|---|---|---|---|---|"]
     for coh, sub, r in ROWS:
         bv = bold([a.loc[r, m] for m in M])
@@ -166,7 +200,7 @@ def markdown(out: str) -> str:
         lines.append(f"| {coh} | {sub} | {int(a.loc[r, 'n']):,} | " + " | ".join(cells)
                      + f" | {delta(a, rv, r)} | {delta(a, bo, r)} |")
     lines += ["", "Table 32", "",
-              "| set | age | n | P4 ens. | REVE ens. | P4 + REVE ens. | Δ REVE ens. | Δ P4 + REVE ens. |",
+              "| set | age | n | P4F ens. | REVE ens. | P4F + REVE ens. | Δ REVE ens. | Δ P4F + REVE ens. |",
               "|---|---|---|---|---|---|---|---|"]
     for r in b.index:
         s, age = r.split("|")
@@ -175,8 +209,8 @@ def markdown(out: str) -> str:
         lines.append(f"| {s if age == '18–29' else ''} | {age} | {int(b.loc[r, 'n']):,} | " + " | ".join(cells)
                      + f" | {delta(b, rv, r)} | {delta(b, bo, r)} |")
     lines += ["", "Table 33", "",
-              "| cohort | subset | P4 ens., quad-norm | REVE ens., quad-norm | P4 + REVE ens., quad-norm "
-              "| P4 + REVE ens., lin-all | P4 + REVE ens., quad-norm-H | P4 + REVE ens., quad-ref |",
+              "| cohort | subset | P4F ens., quad-norm | REVE ens., quad-norm | P4F + REVE ens., quad-norm "
+              "| P4F + REVE ens., lin-all | P4F + REVE ens., quad-norm-H | P4F + REVE ens., quad-ref |",
               "|---|---|---|---|---|---|---|---|"]
     for coh, sub, r in ROWS:
         v = [c.loc[r, ("quad-norm", m)] for m in M] + [c.loc[r, (k, bo)] for k in ("lin-all", "quad-norm-H", "quad-ref")]

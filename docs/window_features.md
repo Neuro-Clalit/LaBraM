@@ -1393,9 +1393,10 @@ test split (5.55 years against 5.64) and on TDBRAIN (4.58 against 4.67), and lev
 REVEens on LEMON, Dortmund, SRM and CHBP. What the rule does not cover is an age group: the adults
 under 30 of LEMON, Dortmund and SRM are 0.45–0.74 years worse with the features (Table 14.7), which
 the gains of their older groups cancel in each cohort's MAE. After each of the reports' age-bias
-corrections this loss is gone and the three cohorts improve (Section 14.1). The summary report
-(`docs/fm_encoder_summary.md`) and the technical report still name P4ens + REVEens; they are changed
-only once it is decided that P4Fens replaces P4ens there.
+corrections this loss is gone and the three cohorts improve (Section 14.1). Since 8 Dec 2026 the
+summary report (`docs/fm_encoder_summary.md`) and Section 6.8 of the technical report name P4Fens and
+P4Fens + REVEens; P4ens appears there only as the reference for what the features add (summary
+report Tables 3.6 and 3.7).
 
 ### 14.1 After the reports' age-bias corrections
 
@@ -1687,7 +1688,8 @@ Reading (Tables 14.10–14.17):
 
 Result. The decision rule is met as predicted (Section 14) and after every correction of the reports.
 The one loss, the adults under 30 of three healthy cohorts, exists only for uncorrected predictions.
-Whether P4Fens replaces P4ens in the summary and technical reports is not decided here.
+On 8 Dec 2026 P4Fens replaced P4ens in the summary report and in Section 6.8 of the technical
+report, with this caveat stated there.
 
 ## 15. Where in the code
 
