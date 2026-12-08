@@ -9,6 +9,7 @@ from labram.losses.codebook_regularized import CodebookRegularizedCriterion
 from labram.losses.outputs import LossBreakdown
 from labram.losses.regression import (
     AbnormalConditionedAgeCriterion,
+    AgeGapCovariancePenalty,
     SessionFeatureAgeCriterion,
     BalancedRegressionLoss,
     MultiTaskAgeCriterion,
@@ -27,6 +28,7 @@ from labram.losses.vqnsp import get_vqnsp_losses
 
 __all__ = [
     'AbnormalConditionedAgeCriterion',
+    'AgeGapCovariancePenalty',
     'SessionFeatureAgeCriterion',
     'BalancedRegressionLoss',
     'CodebookRegularizedCriterion',

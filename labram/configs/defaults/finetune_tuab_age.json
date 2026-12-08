@@ -460,6 +460,8 @@
         "window_loss_weight": 0.0,
         "bag_repeats": 1,
         "freeze_head": false,
+        "age_gap_weight": 0.0,
+        "age_gap_momentum": 0.99,
         "window_features": "off",
         "feature_dim": 64,
         "feature_dropout": 0.1,

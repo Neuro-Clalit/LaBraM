@@ -36,7 +36,7 @@ from einops import rearrange
 import labram.utils as utils
 from labram.layers.bag_pool import MILPooling, attention_entropy_gap
 from labram.losses.outputs import LossBreakdown
-from labram.losses.regression import regression_output, regression_target
+from labram.losses.regression import AgeGapCovariancePenalty, regression_output, regression_target
 from labram.models.codebook_aux import get_codebook_aux
 from labram.optim_factory import apply_lr_wd_schedule, optimizer_update
 from labram.train.augment import augment_batch
@@ -297,6 +297,19 @@ def _reference_encoder(model, path=None):
     return _REF[key]
 
 
+_AGE_GAP = {}
+
+
+def _age_gap_penalty(model, mil_cfg) -> AgeGapCovariancePenalty:
+    """The run's age-gap penalty (``mil.age_gap_weight``; at weight 0 a monitor of the running
+    covariance between target and error). One per model, kept over the epochs."""
+    key = id(model)
+    if key not in _AGE_GAP:
+        _AGE_GAP[key] = AgeGapCovariancePenalty(getattr(mil_cfg, "age_gap_weight", 0.0),
+                                                getattr(mil_cfg, "age_gap_momentum", 0.99))
+    return _AGE_GAP[key]
+
+
 # ------------------------------------------------------------------- train
 def train_one_epoch_bags(model, criterion, data_loader, optimizer, device, epoch, loss_scaler,
                          trainer_cfg=None, optim_cfg=None, num_training_steps_per_epoch=None,
@@ -321,6 +334,7 @@ def train_one_epoch_bags(model, criterion, data_loader, optimizer, device, epoch
     ref = (_reference_encoder(model, os.path.join(out_dir, "retention_reference.pth") if out_dir else None)
            if mil_cfg.retention_weight > 0 else None)
     mixup_on = (mixup_cfg is not None and getattr(mixup_cfg, "enabled", False))
+    age_gap = _age_gap_penalty(model, mil_cfg)
     metric_logger = utils.MetricLogger(delimiter="  ")
     metric_logger.add_meter('lr', utils.SmoothedValue(window_size=1, fmt='{value:.6f}'))
     header = f'Epoch: [{epoch}]'
@@ -349,6 +363,12 @@ def train_one_epoch_bags(model, criterion, data_loader, optimizer, device, epoch
             ent = attention_entropy_gap(alpha.float(), bag["mask"])
             if mil_cfg.pool in COMPETING_POOLS and mil_cfg.entropy_weight > 0:
                 loss = loss + mil_cfg.entropy_weight * ent
+            # covariance of the (possibly mixed) target and the error: penalised in the
+            # trained-encoder bag epochs (mil.age_gap_weight), tracked in all of them
+            gap_loss, gap_cov = age_gap(
+                regression_output(criterion, out).reshape(len(y), -1)[:, 0],
+                regression_target(criterion, y.reshape(len(y), -1))[:, 0], penalise=not frozen)
+            loss = loss + gap_loss
             win_loss = None
             if window_loss and not frozen:
                 # per-window age loss: the head on each window's embedding vs. its recording's target
@@ -384,6 +404,10 @@ def train_one_epoch_bags(model, criterion, data_loader, optimizer, device, epoch
         mae = float((pred - tgt).abs().mean()) * std
         metric_logger.update(loss=loss_value, mae=mae, attn_entropy_gap=float(ent),
                              attn_max=float(alpha.max(-1).values.mean()))
+        if not frozen:
+            metric_logger.update(age_gap_cov=gap_cov)
+            if age_gap.weight > 0:
+                metric_logger.update(age_gap_loss=float(gap_loss))
         if aux_stats:
             metric_logger.update(**aux_stats)
         if ret_loss is not None:
@@ -396,6 +420,8 @@ def train_one_epoch_bags(model, criterion, data_loader, optimizer, device, epoch
         if log_writer is not None:
             log_writer.update(loss=loss_value, head="loss")
             log_writer.update(mae=mae, attn_entropy_gap=float(ent), head="mil")
+            if not frozen:
+                log_writer.update(age_gap_cov=gap_cov, head="mil")
             if aux_stats:
                 log_writer.update(**aux_stats, head="codebook_aux")
             log_writer.set_step()

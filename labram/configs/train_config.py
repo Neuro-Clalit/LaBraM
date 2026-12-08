@@ -394,6 +394,12 @@ class MILConfig(ConfigBase):
       (and the head too when ``freeze_head``), then everything trains on bags.
       ``head_lr_scale`` applies from the first bag epoch. Retention (if any)
       pulls toward the encoder as it was at the end of the window phase.
+    * ``age_gap_weight`` adds that weight times the squared covariance between
+      the recording target and the prediction error (``losses/regression.py::
+      AgeGapCovariancePenalty``) to the bag loss in the trained-encoder bag
+      epochs, against old recordings being predicted too young and young ones
+      too old. The covariance is a running mean over steps (``age_gap_momentum``)
+      and is logged as ``age_gap_cov`` in every bag run, also at weight 0.
     """
     enabled: bool = False
     bag_size: int = 8
@@ -427,6 +433,8 @@ class MILConfig(ConfigBase):
     window_loss_weight: float = 0.0
     bag_repeats: int = 1
     freeze_head: bool = False
+    age_gap_weight: float = 0.0
+    age_gap_momentum: float = 0.99
     # Handcrafted features of every window next to its class token (labram/layers/window_features.py):
     # "handcrafted" computes spectral / spectrum / time features, band covariances (tangent space) and
     # connectivity of the 19 scalp channels from the model input, projects them to ``feature_dim``
@@ -482,6 +490,8 @@ class MILConfig(ConfigBase):
                              "window_loss_weight >= 0 are required")
         if self.bag_lr > 0 and self.window_epochs < 1:
             raise ValueError("mil.bag_lr (a separate bag-phase LR schedule) needs mil.window_epochs >= 1")
+        if self.age_gap_weight < 0 or not 0 <= self.age_gap_momentum < 1:
+            raise ValueError("mil.age_gap_weight >= 0 and 0 <= mil.age_gap_momentum < 1 are required")
 
 @dataclass
 class CodebookAuxConfig(ConfigBase):
