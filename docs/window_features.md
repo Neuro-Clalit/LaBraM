@@ -563,14 +563,59 @@ the only trained input. After that its training loss stays at 0.15 while REVE's 
 gradient is a third to a half of REVE's. It under-fits rather than over-fits: on the sampled training
 recordings at epoch 3 its MAE is 8.72 years against 6.46 for `RV5_L1`.
 
-A reading that was not tested: the features take over the head during the frozen-encoder epoch, and
-the encoder then receives too little gradient to catch up. In the head (8.2) the weights on REVE's
-512 readout values have an L2 norm of 0.04 at epoch 4 and 0.09 at epoch 6, against 0.21 on the 64
-feature values; in `RV5_L1` the same 512 weights have a norm of 0.28–0.30 (epochs 9–10, the only
-checkpoints kept, so not the same epoch), and in `P4F_LN_L1` the two parts are equal (0.15 and 0.14).
-Weight norms are not contributions, since the inputs differ in scale. A rerun with a changed start
-(for example without the frozen-encoder epoch, or with the feature branch attached after it) would
-test this; it costs about 40 hours on the local GPU and is not started.
+A search for a fault in the code found none. The configuration of the run equals that of `RV5_L1`
+apart from the feature options of Section 8.3. The learning-rate groups are the configured ones and
+those of `RV5_L1`: every encoder layer at 0.2 of the rate of the readout, head, pool and projection
+(`labram/optim_factory.py`). The feature statistics, the join (8.9) and the gradient path are the code
+that trains `P4F_LN_L1`, and `tests/test_fm_window_features.py` covers them for REVE. Two measurements
+on the saved checkpoints (`scripts/checkpoint_drift.py`, Table 8.2) show what the run did instead.
+
+The first asks whether the encoder was trained after its frozen epoch. For each of the 91 weight
+matrices $W_j$ of the encoder, with $W_j^{0}$ the same matrix in the released weights:
+
+$$ \kappa_j = \frac{\langle W_j, W_j^{0} \rangle}{\lVert W_j \rVert_F\, \lVert W_j^{0} \rVert_F}, \qquad \varrho_j = \frac{\lVert W_j \rVert_F}{\lVert W_j^{0} \rVert_F} \tag{8.11} $$
+
+Both are 1 for an encoder that never moved; Table 8.2 gives their medians over $j$. The second asks
+what the head reads: the L2 norms $\lVert w_c \rVert_2$ and $\lVert w_e \rVert_2$ of the two parts of
+the head weights (8.2), on the encoder's values and on the feature values, and, between two
+checkpoints $t_1 < t_2$ of one run, the cosine of each part:
+
+$$ \cos\left(w^{(t_1)}, w^{(t_2)}\right) = \frac{\langle w^{(t_1)}, w^{(t_2)} \rangle}{\lVert w^{(t_1)} \rVert_2\, \lVert w^{(t_2)} \rVert_2} \tag{8.12} $$
+
+A value near 1 means the direction the head reads has settled.
+
+### Table 8.2. Encoder movement and head weights at saved checkpoints
+
+One row per checkpoint; the epochs are those whose checkpoints were kept, so the two REVE runs are not
+compared at the same epoch. Columns: median cosine and median norm ratio (8.11) of the encoder against
+the released REVE weights (not defined for the LaBraM run); norms of the head weights on the encoder
+values (512 for REVE, 200 for LaBraM) and on the 64 feature values; cosine (8.12) of each part to the
+earlier checkpoint of the same run. Source: `docs/data/window_features/reve_features_checkpoints.csv`.
+
+| Checkpoint | Encoder cosine | Encoder norm ratio | Head norm, encoder part | Head norm, feature part | Cosine to earlier, encoder part | Cosine to earlier, feature part |
+|---|---|---|---|---|---|---|
+| `RV5F_LN_L1`, epoch 4 | 0.988 | 0.87 | 0.04 | 0.21 | | |
+| `RV5F_LN_L1`, epoch 6 | 0.980 | 0.80 | 0.09 | 0.21 | 0.63 | 0.99 |
+| `RV5_L1`, epoch 9 | 0.969 | 0.77 | 0.28 | | | |
+| `RV5_L1`, epoch 14 | 0.966 | 0.75 | 0.35 | | 0.81 | |
+| `P4F_LN_L1` fold 0, epoch 15 | | | 0.15 | 0.14 | | |
+
+The encoder of the run with features is not frozen (Table 8.2): from epoch 4 to epoch 6 its matrices
+move further from the released ones (cosine 0.988 to 0.980, norm ratio 0.87 to 0.80), towards the
+values `RV5_L1` shows at epoch 9 (0.969 and 0.77). The head, however, hardly reads it. Its weights on the 512 encoder
+values have a norm of 0.04–0.09 against 0.28–0.35 in `RV5_L1`, and their direction still turns between
+epochs 4 and 6 (cosine 0.63), while the weights on the 64 feature values are in place (0.99). In
+`P4F_LN_L1` the two parts have the same norm (0.15 and 0.14). Weight norms are not contributions, since
+the inputs differ in scale.
+
+The reading that remains was not tested. In the frozen-encoder epoch the head learns to predict from
+the features alone (validation 10.17 years against 13.04 for the frozen REVE without them, Table 8.1).
+Afterwards it reads the encoder through small weights whose direction keeps changing, so the encoder's
+weights move without lowering the loss. One change would test this: holding the feature branch back
+during the frozen-encoder epoch, so that the head first learns to read the encoder as in `RV5_L1` and
+the features join afterwards. It is not implemented. A fold-0 run would take about 45 hours on the
+local GPU, with a first reading after 7 hours (the validation MAE after epoch 1, against 8.51 and
+10.01 years in Table 8.1). No rerun is planned.
 
 ## 9. Training
 
@@ -1278,8 +1323,8 @@ cohorts the groups from 40 to 69 gain 0.30–0.59 years, but **18–29 is 0.47 y
 against 3.09), and still 0.29 years worse with REVE in the mean, both with intervals that exclude 0.
 These young adults were already predicted too old (+1.46 years), and the level shift of the feature
 ensemble adds about one year (+2.42; Table 14.6). Over all ages of the four cohorts the result with
-REVE is level (−0.03 [−0.08, +0.01]). An age-bias correction (as in the summary report) was not
-applied here, so whether it removes this loss is not known.
+REVE is level (−0.03 [−0.08, +0.01]). Section 14.1 repeats the comparison after the reports'
+age-bias corrections.
 
 ### Table 14.7. Ages 18–29 per external cohort
 
@@ -1347,9 +1392,302 @@ no report group is significantly worse. The rule is met: P4Fens + REVEens is the
 test split (5.55 years against 5.64) and on TDBRAIN (4.58 against 4.67), and level with P4ens +
 REVEens on LEMON, Dortmund, SRM and CHBP. What the rule does not cover is an age group: the adults
 under 30 of LEMON, Dortmund and SRM are 0.45–0.74 years worse with the features (Table 14.7), which
-the gains of their older groups cancel in each cohort's MAE. The summary report
+the gains of their older groups cancel in each cohort's MAE. After each of the reports' age-bias
+corrections this loss is gone and the three cohorts improve (Section 14.1). The summary report
 (`docs/fm_encoder_summary.md`) and the technical report still name P4ens + REVEens; they are changed
 only once it is decided that P4Fens replaces P4ens there.
+
+### 14.1 After the reports' age-bias corrections
+
+The reports give every MAE also after an age-bias correction, so the comparisons of Tables 14.3–14.7
+are repeated after each correction of the technical report (`scripts/feature_bias_compare.py`, tables
+in `docs/data/window_features/P4F_LN_L1_cv/`). The units are those of Section 14; a correction is
+applied to each recording before the files of a session are averaged.
+
+With the gap of a prediction
+
+$$ g_i = \widehat{\mathrm{age}}_i - \mathrm{age}_i \tag{14.6} $$
+
+a correction fits a polynomial $q_S$ of degree $d$ of the gap (14.6) on the real age on a fit set $S$
+by least squares (`fm_compare.bias_curve`, `np.polyfit`) and subtracts it:
+
+$$ q_S = \arg\min_{q \in \mathcal{P}_d} \sum_{j \in S} \left( g_j - q(\mathrm{age}_j) \right)^2 \tag{14.7} $$
+
+$$ \widehat{\mathrm{age}}^{\,\mathrm{corr}}_i = \widehat{\mathrm{age}}_i - q_S(\mathrm{age}_i) \tag{14.8} $$
+
+where $\mathcal{P}_d$ are the polynomials of degree $d$. Table 14.9 lists the five corrections with
+their degree and fit set. Each ensemble has its own curve. A corrected
+prediction uses the real age of the person, so a corrected MAE compares models after their
+age-dependent bias is removed; it is not the error of a prediction for a person of unknown age. MAE,
+change and interval are Eqs. (11.1)–(11.3) on the corrected predictions, the mean signed error is
+Eq. (14.3).
+
+### Table 14.9. The corrections and their fit sets
+
+The corrections of `labram/eval/fm_compare.py::report_corrections`, named as in the reports (lin-all
+is Eq. (2.5) of `docs/fm_encoder_summary.md`, the correction the reports use; quad-norm is that of
+Gemein et al., Eqs. (2.6)–(2.7) there; quad-norm-H its Eq. (4.4); quad-ref its Eqs. (6.4)–(6.5)).
+"Out of fold": every recording of a validation fold, predicted by the model that held it out — the
+feature model of the fold for P4Fens, and the mean of the feature and the REVE model of the fold for
+P4Fens + REVEens. Recordings = size of the fit set.
+
+| Correction | Degree $d$ | Fit set $S$ | Recordings |
+|---|---|---|---|
+| none | | | |
+| lin-all | 1 | adult test split; a test recording is corrected with the line of the other four of five parts of the people, an external cohort with the line of the whole split | 7,610 |
+| quad-norm | 2 | out-of-fold recordings with a normal report | 25,058 |
+| quad-norm-H | 2 | out-of-fold recordings of Harvard with a normal report | 12,944 |
+| quad-ref | 2 | out-of-fold reference set (healthy reference, no report, or headache only; no other pathology group): per source for the test split, both sources together for the external cohorts | 23,860 Harvard, 12,832 Temple |
+
+The out-of-fold predictions of the five feature models are their validation files of the best epoch
+(`analysis/val_bag_weights_epochNN.parquet` of each run); their MAE per fold reproduces the logged
+validation MAE of Table 14.8 (6.38, 6.43, 6.39, 6.29, 6.41 years). For P4ens, REVEens and P4ens +
+REVEens the script reproduces the corrected values of the technical report's Tables 33 and 34 exactly.
+
+### Table 14.10. The feature ensemble against the P4 ensemble after each correction
+
+MAE (11.1) of P4ens → P4Fens in years, after the correction (14.8) named in the column. Bold: the
+95 % interval (11.3) of the change excludes 0. Sets and sizes as in Table 14.3. Source:
+`corrected.csv`.
+
+| Set | none | lin-all | quad-norm | quad-norm-H | quad-ref |
+|---|---|---|---|---|---|
+| Test, all | **5.94→5.77** | **5.52→5.38** | **5.52→5.41** | **5.35→5.24** | **5.28→5.16** |
+| Harvard, all | **5.94→5.76** | **5.53→5.38** | **5.54→5.42** | **5.36→5.25** | **5.27→5.15** |
+| Harvard, normal report | **5.70→5.56** | **5.47→5.31** | **5.32→5.18** | **5.18→5.06** | **5.23→5.08** |
+| Harvard, abnormal report | **6.49→6.34** | 5.85→5.78 | 6.01→5.96 | 5.82→5.76 | 5.59→5.55 |
+| Harvard, no report | **5.70→5.48** | **5.35→5.16** | **5.33→5.18** | **5.15→5.00** | **5.09→4.93** |
+| Temple, all | 5.87→5.85 | 5.38→5.39 | 5.14→5.11 | 5.11→5.12 | 5.38→5.34 |
+| Temple, normal report | 4.53→4.38 | 4.52→4.33 | 4.28→4.08 | 4.18→4.01 | 4.62→4.42 |
+| Temple, abnormal report | 7.49→7.64 | 6.43→6.66 | 6.19→6.36 | 6.23→6.47 | 6.30→6.44 |
+| TDBRAIN, all | **4.92→4.68** | **5.34→4.97** | **5.11→4.75** | **4.97→4.65** | **5.26→4.92** |
+| TDBRAIN, healthy controls | 4.96→4.86 | **5.74→5.34** | **5.33→4.97** | 5.13→4.88 | **5.45→5.16** |
+| TDBRAIN, patients | **4.92→4.65** | **5.26→4.90** | **5.07→4.71** | **4.94→4.61** | **5.22→4.88** |
+| Dortmund | 4.53→4.42 | **4.65→4.16** | **4.44→4.03** | **4.37→4.02** | **4.68→4.17** |
+| LEMON | 4.67→4.77 | **5.05→4.24** | **4.55→3.98** | **4.44→3.97** | **4.68→4.04** |
+| SRM | 4.84→4.70 | **5.80→4.96** | **5.50→4.82** | **5.31→4.70** | **5.70→5.00** |
+| CHBP | 7.95→7.61 | 7.21→6.88 | 7.28→6.97 | 7.34→7.03 | 7.40→7.14 |
+
+### Table 14.11. Averaged with the REVE ensemble, after each correction
+
+MAE (11.1) of P4ens + REVEens → P4Fens + REVEens, Eq. (14.2), as in Table 14.10. Source:
+`corrected.csv`.
+
+| Set | none | lin-all | quad-norm | quad-norm-H | quad-ref |
+|---|---|---|---|---|---|
+| Test, all | **5.64→5.55** | **5.20→5.14** | **5.22→5.16** | **5.03→4.96** | **4.95→4.89** |
+| Harvard, all | **5.64→5.55** | **5.20→5.13** | **5.23→5.17** | **5.03→4.96** | **4.93→4.87** |
+| Harvard, normal report | **5.44→5.36** | **5.19→5.10** | **5.05→4.95** | **4.89→4.81** | **4.95→4.85** |
+| Harvard, abnormal report | **6.18→6.11** | 5.50→5.48 | 5.69→5.66 | 5.46→5.43 | 5.21→5.19 |
+| Harvard, no report | **5.38→5.27** | **5.02→4.93** | **5.01→4.94** | **4.81→4.74** | **4.75→4.68** |
+| Temple, all | 5.82→5.79 | 5.29→5.27 | 5.05→5.01 | 5.01→4.99 | 5.31→5.30 |
+| Temple, normal report | 4.42→4.35 | 4.38→4.26 | **4.18→4.03** | 4.09→3.95 | 4.54→4.44 |
+| Temple, abnormal report | 7.52→7.54 | 6.38→6.49 | 6.10→6.19 | 6.12→6.24 | 6.24→6.33 |
+| TDBRAIN, all | **4.67→4.58** | **4.86→4.71** | **4.63→4.49** | **4.54→4.42** | **4.83→4.72** |
+| TDBRAIN, healthy controls | 4.75→4.71 | **5.00→4.83** | 4.67→4.59 | 4.59→4.54 | 4.83→4.81 |
+| TDBRAIN, patients | **4.66→4.56** | **4.84→4.68** | **4.62→4.47** | **4.53→4.39** | **4.84→4.70** |
+| Dortmund | 4.37→4.38 | **4.32→4.09** | **4.13→3.94** | **4.09→3.93** | **4.36→4.10** |
+| LEMON | 4.63→4.68 | **4.69→4.26** | **4.19→3.85** | **4.09→3.79** | **4.36→3.96** |
+| SRM | 4.47→4.52 | **4.71→4.41** | **4.53→4.28** | 4.40→4.24 | **4.65→4.41** |
+| CHBP | 7.58→7.44 | 6.09→5.94 | 6.26→6.14 | 6.41→6.31 | 6.38→6.28 |
+
+### Table 14.12. Changes after lin-all and quad-norm-H
+
+Change (11.2) with its interval (11.3) after lin-all (the reports' correction) and after quad-norm-H
+(the best of the summary report's four corrections on the test split): P4Fens against P4ens, and
+P4Fens + REVEens against P4ens + REVEens ("with REVE"). The other corrections are in `corrected.csv`.
+
+| Set | Units | lin-all: P4Fens against P4ens | lin-all: with REVE | quad-norm-H: P4Fens against P4ens | quad-norm-H: with REVE |
+|---|---|---|---|---|---|
+| Test, all | 7,610 | −0.14 [−0.19, −0.10] | −0.07 [−0.09, −0.04] | −0.11 [−0.16, −0.06] | −0.06 [−0.08, −0.03] |
+| Harvard, all | 7,338 | −0.15 [−0.20, −0.10] | −0.07 [−0.09, −0.05] | −0.12 [−0.17, −0.07] | −0.06 [−0.09, −0.04] |
+| Harvard, normal report | 1,518 | −0.17 [−0.26, −0.07] | −0.09 [−0.14, −0.05] | −0.12 [−0.21, −0.03] | −0.08 [−0.13, −0.04] |
+| Harvard, abnormal report | 2,253 | −0.07 [−0.15, +0.03] | −0.02 [−0.07, +0.02] | −0.06 [−0.15, +0.03] | −0.03 [−0.08, +0.02] |
+| Harvard, no report | 3,567 | −0.19 [−0.26, −0.12] | −0.09 [−0.13, −0.06] | −0.15 [−0.21, −0.08] | −0.07 [−0.11, −0.04] |
+| Temple, all | 272 | +0.00 [−0.28, +0.27] | −0.02 [−0.16, +0.11] | +0.01 [−0.27, +0.28] | −0.02 [−0.16, +0.11] |
+| Temple, normal report | 149 | −0.18 [−0.47, +0.10] | −0.12 [−0.27, +0.02] | −0.18 [−0.46, +0.11] | −0.14 [−0.28, +0.01] |
+| Temple, abnormal report | 123 | +0.23 [−0.25, +0.70] | +0.10 [−0.14, +0.34] | +0.24 [−0.25, +0.73] | +0.12 [−0.11, +0.36] |
+| TDBRAIN, all | 1,113 | −0.37 [−0.49, −0.25] | −0.16 [−0.22, −0.10] | −0.32 [−0.44, −0.21] | −0.12 [−0.18, −0.06] |
+| TDBRAIN, healthy controls | 179 | −0.41 [−0.71, −0.12] | −0.17 [−0.33, −0.02] | −0.25 [−0.55, +0.03] | −0.05 [−0.22, +0.11] |
+| TDBRAIN, patients | 934 | −0.36 [−0.49, −0.24] | −0.15 [−0.22, −0.09] | −0.34 [−0.46, −0.21] | −0.14 [−0.20, −0.07] |
+| Dortmund | 816 | −0.49 [−0.64, −0.34] | −0.23 [−0.30, −0.15] | −0.35 [−0.50, −0.20] | −0.16 [−0.24, −0.08] |
+| LEMON | 214 | −0.81 [−1.12, −0.48] | −0.43 [−0.61, −0.25] | −0.47 [−0.78, −0.17] | −0.31 [−0.48, −0.14] |
+| SRM | 152 | −0.84 [−1.30, −0.43] | −0.30 [−0.56, −0.07] | −0.61 [−1.08, −0.16] | −0.16 [−0.41, +0.07] |
+| CHBP | 250 | −0.33 [−0.78, +0.11] | −0.15 [−0.37, +0.08] | −0.31 [−0.75, +0.14] | −0.10 [−0.32, +0.12] |
+
+### Table 14.13. Ages 18–29 per external cohort, after each correction
+
+The 18–29 group of each external cohort, as Table 14.7 with one row per correction (LEMON 132,
+Dortmund 142, SRM 42, TDBRAIN 238 and CHBP 107 units). Columns: MAE (11.1) of P4ens and P4Fens, their
+change (11.2) with its interval (11.3), and the change of P4Fens + REVEens against P4ens + REVEens.
+Source: `corrected_bands.csv`, which holds every age group of every cohort.
+
+| Cohort | Correction | P4ens | P4Fens | Change [95 % CI] | With REVE: change [95 % CI] |
+|---|---|---|---|---|---|
+| LEMON | none | 3.54 | 4.32 | +0.78 [+0.39, +1.16] | +0.45 [+0.24, +0.65] |
+| LEMON | lin-all | 4.63 | 3.95 | −0.67 [−1.10, −0.25] | −0.36 [−0.60, −0.12] |
+| LEMON | quad-norm | 4.02 | 3.64 | −0.38 [−0.78, +0.01] | −0.26 [−0.51, −0.03] |
+| LEMON | quad-norm-H | 3.77 | 3.60 | −0.16 [−0.52, +0.22] | −0.16 [−0.39, +0.07] |
+| LEMON | quad-ref | 4.07 | 3.69 | −0.38 [−0.78, +0.01] | −0.25 [−0.50, −0.02] |
+| Dortmund | none | 2.91 | 3.62 | +0.71 [+0.40, +1.00] | +0.46 [+0.29, +0.62] |
+| Dortmund | lin-all | 4.31 | 3.34 | −0.97 [−1.28, −0.66] | −0.42 [−0.58, −0.27] |
+| Dortmund | quad-norm | 3.54 | 2.96 | −0.58 [−0.89, −0.28] | −0.22 [−0.39, −0.06] |
+| Dortmund | quad-norm-H | 3.22 | 2.90 | −0.32 [−0.64, −0.01] | −0.10 [−0.27, +0.06] |
+| Dortmund | quad-ref | 3.62 | 3.01 | −0.61 [−0.92, −0.31] | −0.23 [−0.39, −0.07] |
+| SRM | none | 2.91 | 4.13 | +1.23 [+0.46, +2.18] | +0.74 [+0.34, +1.24] |
+| SRM | lin-all | 4.54 | 3.56 | −0.98 [−1.61, −0.29] | −0.19 [−0.61, +0.34] |
+| SRM | quad-norm | 3.61 | 3.22 | −0.38 [−1.16, +0.48] | +0.05 [−0.38, +0.57] |
+| SRM | quad-norm-H | 3.25 | 3.09 | −0.16 [−0.98, +0.73] | +0.29 [−0.14, +0.80] |
+| SRM | quad-ref | 3.67 | 3.27 | −0.40 [−1.16, +0.45] | +0.06 [−0.36, +0.58] |
+| TDBRAIN | none | 2.98 | 3.00 | +0.02 [−0.16, +0.20] | +0.01 [−0.08, +0.11] |
+| TDBRAIN | lin-all | 4.77 | 4.45 | −0.32 [−0.49, −0.15] | −0.12 [−0.21, −0.03] |
+| TDBRAIN | quad-norm | 3.77 | 3.60 | −0.17 [−0.33, −0.00] | −0.01 [−0.11, +0.08] |
+| TDBRAIN | quad-norm-H | 3.38 | 3.30 | −0.08 [−0.24, +0.09] | +0.01 [−0.08, +0.10] |
+| TDBRAIN | quad-ref | 3.79 | 3.65 | −0.13 [−0.29, +0.03] | +0.01 [−0.08, +0.10] |
+| CHBP | none | 8.56 | 8.29 | −0.27 [−0.92, +0.37] | −0.15 [−0.47, +0.17] |
+| CHBP | lin-all | 6.56 | 5.95 | −0.62 [−1.24, −0.03] | −0.37 [−0.69, −0.06] |
+| CHBP | quad-norm | 6.75 | 6.26 | −0.49 [−1.12, +0.14] | −0.29 [−0.60, +0.00] |
+| CHBP | quad-norm-H | 6.95 | 6.51 | −0.44 [−1.09, +0.18] | −0.25 [−0.57, +0.05] |
+| CHBP | quad-ref | 6.79 | 6.29 | −0.51 [−1.13, +0.12] | −0.30 [−0.62, −0.00] |
+
+### Table 14.14. Mean signed error at ages 18–29, after each correction
+
+Mean signed error (14.3) in years of the units of Table 14.13, per ensemble and correction (positive:
+predicted older than the real age). Source: `corrected_bands.csv`.
+
+| Cohort | Ensemble | none | lin-all | quad-norm | quad-norm-H | quad-ref |
+|---|---|---|---|---|---|---|
+| LEMON | P4ens | +1.65 | −3.28 | −2.06 | −1.38 | −2.17 |
+| LEMON | P4Fens | +3.21 | −1.60 | −0.39 | +0.24 | −0.54 |
+| LEMON | P4ens + REVEens | +2.08 | −2.89 | −1.77 | −1.05 | −1.83 |
+| LEMON | P4Fens + REVEens | +2.86 | −2.05 | −0.93 | −0.24 | −1.02 |
+| Dortmund | P4ens | +1.49 | −3.37 | −2.20 | −1.53 | −2.33 |
+| Dortmund | P4Fens | +2.87 | −1.86 | −0.71 | −0.09 | −0.88 |
+| Dortmund | P4ens + REVEens | +2.07 | −2.84 | −1.76 | −1.05 | −1.85 |
+| Dortmund | P4Fens + REVEens | +2.76 | −2.09 | −1.02 | −0.33 | −1.12 |
+| SRM | P4ens | +1.45 | −3.77 | −2.28 | −1.58 | −2.29 |
+| SRM | P4Fens | +3.56 | −1.52 | −0.07 | +0.58 | −0.13 |
+| SRM | P4ens + REVEens | +2.98 | −2.28 | −0.89 | −0.14 | −0.85 |
+| SRM | P4Fens + REVEens | +4.03 | −1.16 | +0.21 | +0.94 | +0.23 |
+| TDBRAIN | P4ens | +1.33 | −3.80 | −2.40 | −1.70 | −2.44 |
+| TDBRAIN | P4Fens | +1.50 | −3.49 | −2.12 | −1.48 | −2.20 |
+| TDBRAIN | P4ens + REVEens | +1.92 | −3.25 | −1.94 | −1.20 | −1.93 |
+| TDBRAIN | P4Fens + REVEens | +2.01 | −3.10 | −1.80 | −1.09 | −1.81 |
+| CHBP | P4ens | +7.70 | +2.55 | +3.97 | +4.67 | +3.94 |
+| CHBP | P4Fens | +7.43 | +2.42 | +3.81 | +4.45 | +3.73 |
+| CHBP | P4ens + REVEens | +8.44 | +3.25 | +4.58 | +5.32 | +4.60 |
+| CHBP | P4Fens + REVEens | +8.31 | +3.18 | +4.50 | +5.21 | +4.49 |
+
+### Table 14.15. Age groups after lin-all
+
+As Table 14.5, after lin-all. Test = Temple + Harvard; External = TDBRAIN, LEMON, Dortmund and SRM
+pooled. Source: `corrected_bands.csv`.
+
+| Set | Age | Units | P4ens | P4Fens | Change [95 % CI] | P4ens + REVEens | P4Fens + REVEens | Change [95 % CI] |
+|---|---|---|---|---|---|---|---|---|
+| Test | 18–29 | 1,246 | 4.70 | 4.65 | −0.06 [−0.15, +0.04] | 4.69 | 4.67 | −0.03 [−0.07, +0.02] |
+| Test | 30–39 | 846 | 6.11 | 5.85 | −0.26 [−0.39, −0.13] | 5.66 | 5.56 | −0.11 [−0.17, −0.04] |
+| Test | 40–49 | 899 | 6.35 | 6.14 | −0.21 [−0.36, −0.07] | 5.82 | 5.71 | −0.11 [−0.19, −0.04] |
+| Test | 50–59 | 1,212 | 5.98 | 5.73 | −0.26 [−0.38, −0.13] | 5.59 | 5.46 | −0.13 [−0.19, −0.07] |
+| Test | 60–69 | 1,456 | 5.80 | 5.66 | −0.15 [−0.27, −0.03] | 5.36 | 5.27 | −0.09 [−0.15, −0.02] |
+| Test | 70+ | 1,951 | 4.92 | 4.88 | −0.04 [−0.13, +0.05] | 4.69 | 4.68 | −0.01 [−0.05, +0.04] |
+| Test | all | 7,610 | 5.52 | 5.38 | −0.14 [−0.19, −0.10] | 5.20 | 5.14 | −0.07 [−0.09, −0.04] |
+| External | 18–29 | 554 | 4.60 | 3.98 | −0.62 [−0.79, −0.46] | 4.17 | 3.91 | −0.26 [−0.35, −0.17] |
+| External | 30–39 | 413 | 5.50 | 4.97 | −0.53 [−0.74, −0.33] | 5.00 | 4.77 | −0.23 [−0.34, −0.13] |
+| External | 40–49 | 403 | 5.61 | 5.18 | −0.43 [−0.65, −0.21] | 5.14 | 4.96 | −0.18 [−0.30, −0.07] |
+| External | 50–59 | 459 | 4.96 | 4.55 | −0.41 [−0.61, −0.21] | 4.33 | 4.12 | −0.21 [−0.31, −0.11] |
+| External | 60–69 | 331 | 5.02 | 4.55 | −0.47 [−0.72, −0.22] | 4.61 | 4.38 | −0.24 [−0.36, −0.11] |
+| External | 70+ | 135 | 5.03 | 4.78 | −0.25 [−0.65, +0.12] | 5.16 | 5.05 | −0.11 [−0.31, +0.08] |
+| External | all | 2,295 | 5.10 | 4.61 | −0.48 [−0.57, −0.40] | 4.64 | 4.43 | −0.22 [−0.26, −0.17] |
+
+### Table 14.16. Age groups after quad-norm-H
+
+As Table 14.15, after quad-norm-H. Source: `corrected_bands.csv`.
+
+| Set | Age | Units | P4ens | P4Fens | Change [95 % CI] | P4ens + REVEens | P4Fens + REVEens | Change [95 % CI] |
+|---|---|---|---|---|---|---|---|---|
+| Test | 18–29 | 1,246 | 3.80 | 3.84 | +0.04 [−0.05, +0.13] | 3.73 | 3.74 | +0.01 [−0.04, +0.05] |
+| Test | 30–39 | 846 | 5.96 | 5.73 | −0.23 [−0.36, −0.10] | 5.55 | 5.45 | −0.11 [−0.17, −0.04] |
+| Test | 40–49 | 899 | 6.35 | 6.14 | −0.21 [−0.36, −0.06] | 5.81 | 5.70 | −0.11 [−0.19, −0.04] |
+| Test | 50–59 | 1,212 | 5.96 | 5.72 | −0.25 [−0.37, −0.12] | 5.55 | 5.43 | −0.12 [−0.18, −0.05] |
+| Test | 60–69 | 1,456 | 5.89 | 5.75 | −0.14 [−0.26, −0.02] | 5.45 | 5.36 | −0.08 [−0.14, −0.02] |
+| Test | 70+ | 1,951 | 4.84 | 4.84 | −0.00 [−0.09, +0.08] | 4.62 | 4.61 | −0.01 [−0.05, +0.04] |
+| Test | all | 7,610 | 5.35 | 5.24 | −0.11 [−0.16, −0.06] | 5.03 | 4.96 | −0.06 [−0.08, −0.03] |
+| External | 18–29 | 554 | 3.42 | 3.25 | −0.17 [−0.32, −0.01] | 3.20 | 3.16 | −0.04 [−0.12, +0.05] |
+| External | 30–39 | 413 | 5.19 | 4.72 | −0.48 [−0.68, −0.28] | 4.75 | 4.54 | −0.20 [−0.31, −0.10] |
+| External | 40–49 | 403 | 5.62 | 5.18 | −0.44 [−0.66, −0.22] | 5.17 | 4.98 | −0.19 [−0.30, −0.08] |
+| External | 50–59 | 459 | 4.98 | 4.56 | −0.42 [−0.63, −0.22] | 4.37 | 4.15 | −0.22 [−0.33, −0.12] |
+| External | 60–69 | 331 | 4.93 | 4.48 | −0.45 [−0.70, −0.21] | 4.51 | 4.29 | −0.22 [−0.34, −0.09] |
+| External | 70+ | 135 | 4.74 | 4.51 | −0.23 [−0.64, +0.14] | 4.62 | 4.57 | −0.06 [−0.26, +0.14] |
+| External | all | 2,295 | 4.73 | 4.37 | −0.37 [−0.45, −0.28] | 4.33 | 4.17 | −0.16 [−0.20, −0.11] |
+
+### Table 14.17. The curve each correction subtracts
+
+The fitted curve $q_S$ (14.7) of each ensemble, as the gap in years it subtracts at ages 25, 45 and 70.
+For lin-all the row is the line of the whole adult test split (it corrects the external cohorts; the
+five cross-fitted lines of the test split differ from it only by their fit sample). For quad-ref the
+row is the curve of both sources together; the curves per source and the coefficients are in
+`bias_curves.csv`.
+
+| Correction | Fit set | Recordings | Ensemble | Gap at 25 | Gap at 45 | Gap at 70 |
+|---|---|---|---|---|---|---|
+| lin-all | adult test split | 7,610 | P4ens | +4.88 | +1.40 | −2.95 |
+| lin-all | adult test split | 7,610 | P4Fens | +4.75 | +1.37 | −2.86 |
+| lin-all | adult test split | 7,610 | P4ens + REVEens | +4.92 | +1.45 | −2.90 |
+| lin-all | adult test split | 7,610 | P4Fens + REVEens | +4.86 | +1.43 | −2.85 |
+| quad-norm | out-of-fold normal reports | 25,058 | P4ens | +3.72 | +1.67 | −4.74 |
+| quad-norm | out-of-fold normal reports | 25,058 | P4Fens | +3.60 | +1.53 | −4.60 |
+| quad-norm | out-of-fold normal reports | 25,058 | P4ens + REVEens | +3.86 | +1.79 | −4.73 |
+| quad-norm | out-of-fold normal reports | 25,058 | P4Fens + REVEens | +3.80 | +1.72 | −4.66 |
+| quad-norm-H | Harvard out-of-fold normal reports | 12,944 | P4ens | +3.04 | +1.47 | −3.88 |
+| quad-norm-H | Harvard out-of-fold normal reports | 12,944 | P4Fens | +2.98 | +1.38 | −3.72 |
+| quad-norm-H | Harvard out-of-fold normal reports | 12,944 | P4ens + REVEens | +3.14 | +1.61 | −3.80 |
+| quad-norm-H | Harvard out-of-fold normal reports | 12,944 | P4Fens + REVEens | +3.11 | +1.56 | −3.72 |
+| quad-ref | out-of-fold reference set, both sources | 36,692 | P4ens | +3.85 | +2.60 | −3.58 |
+| quad-ref | out-of-fold reference set, both sources | 36,692 | P4Fens | +3.78 | +2.47 | −3.49 |
+| quad-ref | out-of-fold reference set, both sources | 36,692 | P4ens + REVEens | +3.94 | +2.76 | −3.47 |
+| quad-ref | out-of-fold reference set, both sources | 36,692 | P4Fens + REVEens | +3.91 | +2.69 | −3.43 |
+
+Reading (Tables 14.10–14.17):
+
+- **Test split.** The gain of the features holds after every correction: 0.11–0.14 years for P4Fens
+  against P4ens (0.17 as predicted) and 0.06–0.07 years with REVE in the mean (0.09 as predicted),
+  every interval excluding 0 (Tables 14.10–14.12). It sits in the Harvard recordings with a normal
+  report or without a report. In the abnormal-report group it is within its interval of zero after a
+  correction (0.04–0.07 years, 0.02–0.03 with REVE). By age it is 0.21–0.26 years from 30 to 59,
+  0.14–0.15 at 60–69 and level at 18–29 and 70+ (Tables 14.15, 14.16).
+- **External cohorts.** After each correction P4Fens is better than P4ens on TDBRAIN (0.32–0.37
+  years), Dortmund (0.35–0.52), LEMON (0.47–0.81) and SRM (0.61–0.84), every interval excluding 0, and
+  leans better on CHBP (0.26–0.33, intervals including 0; Table 14.10). With REVE in the mean the gain
+  is 0.12–0.16 years on TDBRAIN, 0.16–0.26 on Dortmund and 0.31–0.43 on LEMON after every correction,
+  and 0.24–0.30 on SRM after lin-all, quad-norm and quad-ref (after quad-norm-H 0.16 with an interval
+  that includes 0); CHBP is level (0.10–0.15; Tables 14.11, 14.12). As predicted, LEMON, Dortmund and
+  SRM were level.
+- **Nothing is worse.** After each of the four corrections no set and no age group is significantly
+  worse with the features, alone or with REVE (15 sets and 33 scored age groups per correction in
+  `corrected.csv` and `corrected_bands.csv`). As predicted, four age groups are: the 18–29 group of
+  LEMON, of Dortmund, of SRM and of the four pooled cohorts (Tables 14.5, 14.7).
+- **Young adults.** The loss of the adults under 30 of LEMON, Dortmund and SRM turns into a gain or a
+  level result (Table 14.13): after lin-all −0.67, −0.97 and −0.98 years, after quad-norm-H −0.16,
+  −0.32 and −0.16. With REVE in the mean LEMON and Dortmund gain after lin-all, quad-norm and quad-ref
+  and are level after quad-norm-H; SRM's 42 units are level after every correction.
+- **Why.** On the hospital data both ensembles predict young adults about 3.5 years too old
+  (Table 14.6), so the curves fitted there are the same within 0.2 years for the two ensembles
+  (Table 14.17): each correction takes the same amount from both. On the healthy cohorts LEMON,
+  Dortmund and SRM, P4ens predicts the adults under 30 only 1.45–1.65 years too old and P4Fens
+  2.87–3.56 years (Table 14.14, column "none"), which is close to its error on the hospital data. A
+  curve from the hospital data therefore takes too much from P4ens there (mean signed error −3.3 to
+  −3.8 years after lin-all) and less from P4Fens (−1.5 to −1.9). The features make the age bias of the LaBraM ensemble more alike between the
+  hospital data and the healthy cohorts; whether that helps or harms the young adults depends on
+  whether a correction is applied.
+- **Best model.** After each correction P4Fens + REVEens has the lowest MAE of the five ensembles, or
+  is within 0.02 years of it, on the test split, Harvard and every external cohort. The one group
+  where it is not is Temple with an abnormal report (123 recordings; 0.09–0.12 years above P4ens +
+  REVEens, intervals including 0).
+
+Result. The decision rule is met as predicted (Section 14) and after every correction of the reports.
+The one loss, the adults under 30 of three healthy cohorts, exists only for uncorrected predictions.
+Whether P4Fens replaces P4ens in the summary and technical reports is not decided here.
 
 ## 15. Where in the code
 
@@ -1377,6 +1715,8 @@ Each step of this document and the function that implements it.
 | REVE with features, fold 0 (stopped) | (8.9), (8.10) | `scripts/mil_runs/run_local_fm.sh` (`ENCODER=reve5f`), job `RV5F_LN_L1` of `scripts/mil_runs/submit_grid.sh` |
 | Five folds: fetch, score, compare with the P4 and REVE ensembles | (14.1)–(14.3) | `scripts/mil_runs/eval_feature_folds.sh`, `scripts/feature_pair_compare.py` (`table`, `signed`) |
 | Training diagnostics of the folds (Table 14.8) | (14.4), (14.5) | `scripts/overfit_report.py`, `labram/eval/overfit.py::analyze` |
+| The ensembles after the reports' age-bias corrections | (14.6)–(14.8) | `scripts/feature_bias_compare.py` (`add_fold_models`, `tables`, `curves`), `labram/eval/fm_compare.py::report_corrections` |
+| Checkpoint checks of the REVE run with features (Table 8.2) | (8.11), (8.12) | `scripts/checkpoint_drift.py` |
 | Reference numpy implementation (tested equal) | Sections 4–6 | `labram/features/extractors.py`, `tests/test_window_features.py` |
 
 Run settings: `mil.window_features=handcrafted`, `mil.feature_dim=64`, `mil.feature_dropout=0.1`,

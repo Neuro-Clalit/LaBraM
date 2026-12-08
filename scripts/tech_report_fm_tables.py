@@ -119,12 +119,7 @@ def compute(out: str) -> None:
         for m in M:
             b.loc[n, f"bias {m}"] = (x[m] - x.age).mean()
     b.to_csv(os.path.join(out, "B.csv"))
-    corr = {"none": (test, ext),                                              # Tables 33, 34
-            "lin-all": (fc.corrected(test, M), fc.corrected(ext, M, fit=test)),
-            "quad-norm": (fc.gemein(test, M, oof), fc.gemein(ext, M, oof)),
-            "quad-norm-H": (fc.gemein(test, M, oof[oof["family"] == "harvard"]),
-                            fc.gemein(ext, M, oof[oof["family"] == "harvard"])),
-            "quad-ref": (fc.reference_from_oof(test, M, oof), fc.reference_from_oof(ext, M, oof, by=None))}
+    corr = fc.report_corrections(test, ext, M, oof)                           # Tables 33, 34
     rows = {}
     for k, (t, x) in corr.items():
         ek = sessions(x, M, meta)

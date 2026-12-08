@@ -359,16 +359,17 @@ def bias_corrected(x, fit, models, degree=1, source=None):
 OOF_SOURCE = {P4ENS: P4, REVEENS: RV, BOTH: PAIR}
 
 
-def gemein(x, models, oof, degree=2, status=("normal",)):
+def gemein(x, models, oof, degree=2, status=("normal",), source=None):
     """``x`` with the age-bias correction of Gemein et al. 2024 ("gap quad, normal"; report
     Eqs. (2.6), (2.7)): the quadratic of the gap on the real age, fitted on the out-of-fold
     predictions (``cv_validation``) of the recordings with a ``status`` report, subtracted from each
-    prediction. An ensemble's curve is fitted on its fold models (``OOF_SOURCE``): every recording
-    there is scored by the models of the fold that held it out, as the test split is by the
-    ensemble. ``labram/eval/research_summary.py::bias_corrected_test`` is the same correction for
-    the TUAB experiments."""
+    prediction. An ensemble's curve is fitted on its fold models (``source``, default
+    ``OOF_SOURCE``: ensemble -> column of ``oof``): every recording there is scored by the models of
+    the fold that held it out, as the test split is by the ensemble.
+    ``labram/eval/research_summary.py::bias_corrected_test`` is the same correction for the TUAB
+    experiments."""
     fit = oof if status is None else oof[oof["label"].isin(status)]
-    return bias_corrected(x, fit, models, degree, OOF_SOURCE)
+    return bias_corrected(x, fit, models, degree, source or OOF_SOURCE)
 
 
 def gap_line(x, model, ages=(25, 70)):
@@ -450,20 +451,39 @@ def reference_corrected(x, models, degree=2, folds=5, cluster="subject", seed=0,
     return out
 
 
-def reference_from_oof(x, models, oof, degree=2, by="family"):
+def reference_from_oof(x, models, oof, degree=2, by="family", source=None):
     """quad-ref for the ensembles on the test split (report Eqs. (6.4), (6.5)): per source (column
     ``by``), each prediction minus the polynomial of the gap on the real age fitted on the fit set
     (``reference_fit_set``) of that source's out-of-fold recordings ``oof``, scored by the
-    ensemble's fold models (``OOF_SOURCE``), as ``gemein`` does for quad-norm. The test split is not
-    part of ``oof``, so no cross-fitting is needed. ``by=None`` fits one curve on the fit sets of
-    all sources together (the external cohorts, which belong to neither source)."""
+    ensemble's fold models (``source``, default ``OOF_SOURCE``), as ``gemein`` does for quad-norm.
+    The test split is not part of ``oof``, so no cross-fitting is needed. ``by=None`` fits one curve
+    on the fit sets of all sources together (the external cohorts, which belong to neither source)."""
     out = x.copy()
     fit = oof[reference_fit_set(oof)]
+    source = source or OOF_SOURCE
     if by is None:
-        return bias_corrected(x, fit, models, degree, OOF_SOURCE)
+        return bias_corrected(x, fit, models, degree, source)
     for s, xs in x.groupby(by):
-        out.loc[xs.index, models] = bias_corrected(xs, fit[fit[by] == s], models, degree, OOF_SOURCE)[models]
+        out.loc[xs.index, models] = bias_corrected(xs, fit[fit[by] == s], models, degree, source)[models]
     return out
+
+
+def report_corrections(test, ext, models, oof, source=None):
+    """name -> (test split, external recordings) after each age-bias correction of the technical
+    report's Tables 33 and 34, in its order: ``none``; ``lin-all`` (Eq. (2.5): the line of the gap on
+    the real age, cross-fitted by person inside ``test`` and fitted on ``test`` for the external
+    cohorts); ``quad-norm`` (``gemein``: a quadratic fitted on the out-of-fold normal reports);
+    ``quad-norm-H`` (the same on Harvard's out-of-fold normal reports); ``quad-ref``
+    (``reference_from_oof``: per source on the test split, one pooled curve for the external
+    cohorts). ``source`` maps each of ``models`` to the column of ``oof`` holding its fold models."""
+    harvard = oof[oof["family"] == "harvard"]
+    return {"none": (test, ext),
+            "lin-all": (corrected(test, models), corrected(ext, models, fit=test)),
+            "quad-norm": (gemein(test, models, oof, source=source), gemein(ext, models, oof, source=source)),
+            "quad-norm-H": (gemein(test, models, harvard, source=source),
+                            gemein(ext, models, harvard, source=source)),
+            "quad-ref": (reference_from_oof(test, models, oof, source=source),
+                         reference_from_oof(ext, models, oof, by=None, source=source))}
 
 
 def group_band_gap(x, groups, models, cluster="subject"):

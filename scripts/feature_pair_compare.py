@@ -72,9 +72,16 @@ def run_predictions(folder: str, cohort: str) -> pd.Series:
     return pd.Series(model["splits"]["test"]["predictions"], dtype=float)
 
 
-def load(runs: dict):
+def session_meta() -> dict:
+    """cohort -> per-file table (subject, session, age, healthy) of the cohorts scored per session."""
+    return {c: load_meta(os.path.join(fc.EXT_ROOT, fc.EXTERNAL[c], "cohorts", f"{c}_v1")) for c in SESSION_COHORTS}
+
+
+def load(runs: dict, sessions: bool = True):
     """(test split, external cohorts in report units) with one column per run next to the
-    P4 / REVE fold models and ensembles of ``fm_compare``."""
+    P4 / REVE fold models and ensembles of ``fm_compare``. ``sessions=False`` leaves the external
+    cohorts as one row per recording (an age-bias correction is applied per recording, before
+    ``tech_report_fm_tables.sessions``)."""
     test, _ = fc.test_split()
     ext = fc.external()
     for name, folder in runs.items():
@@ -85,9 +92,9 @@ def load(runs: dict):
             missing = int(frame[name].isna().sum())
             if missing:
                 raise ValueError(f"{name}: {missing} recordings of the {label} have no prediction in {folder}")
-    fold_cols = [f"{m} f{k}" for m in ("P4", "REVE") for k in fc.FOLDS]
-    meta = {c: load_meta(os.path.join(fc.EXT_ROOT, fc.EXTERNAL[c], "cohorts", f"{c}_v1")) for c in SESSION_COHORTS}
-    ext = tr.sessions(ext, fold_cols + list(runs) + fc.MAIN, meta)
+    if sessions:
+        fold_cols = [f"{m} f{k}" for m in ("P4", "REVE") for k in fc.FOLDS]
+        ext = tr.sessions(ext, fold_cols + list(runs) + fc.MAIN, session_meta())
     return test, ext
 
 
