@@ -129,11 +129,14 @@ class MathRenderer:
 class Converter:
     INLINE_MATH = re.compile(r"(?<![\\$])\$(?!\$)(.+?)(?<!\\)\$")
 
-    def __init__(self, workdir, width, base_dir=".", max_image_height=13.5 * cm):
+    def __init__(self, workdir, width, base_dir=".", max_image_height=13.5 * cm, tall_image_height=None):
         self.math = MathRenderer(workdir)
         self.st = _styles()
         self.width = width
         self.base_dir, self.max_image_height = base_dir, max_image_height
+        # Limit for a figure about as tall as wide, or taller (three or four rows of panels): at the
+        # default limit it would use 60-80 % of the text width. None = the default limit.
+        self.tall_image_height = tall_image_height or max_image_height
 
     def inline(self, text):
         """Markdown inline markup -> reportlab paragraph XML."""
@@ -225,6 +228,8 @@ class Converter:
     def image(self, caption, path, max_height):
         from reportlab.lib.utils import ImageReader
         iw, ih = ImageReader(path).getSize()
+        if ih > 0.97 * iw:
+            max_height = max(max_height, self.tall_image_height)
         scale = min(self.width / iw, max_height / ih)
         out = [Spacer(1, 4), Image(path, width=iw * scale, height=ih * scale, hAlign="CENTER")]
         if caption:
@@ -323,6 +328,8 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("markdown")
     ap.add_argument("--out", default=None)
+    ap.add_argument("--tall-image-height", type=float, default=None,
+                    help="height limit in cm for a figure about as tall as wide, or taller (default: 13.5, as every figure)")
     args = ap.parse_args()
     out = args.out or os.path.splitext(args.markdown)[0] + ".pdf"
     _register_fonts()
@@ -343,7 +350,9 @@ def main():
                             topMargin=1.8 * cm, bottomMargin=2 * cm, title=title,
                             author="LaBraM brain-age project")
     with tempfile.TemporaryDirectory() as tmp:
-        story = Converter(tmp, doc.width, os.path.dirname(os.path.abspath(args.markdown))).convert(md)
+        tall = args.tall_image_height * cm if args.tall_image_height else None
+        story = Converter(tmp, doc.width, os.path.dirname(os.path.abspath(args.markdown)),
+                          tall_image_height=tall).convert(md)
         doc.build(story, onFirstPage=footer, onLaterPages=footer)
     print(f"wrote {out}")
 

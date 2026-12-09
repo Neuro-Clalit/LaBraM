@@ -1,0 +1,36 @@
+quantity,value
+"Peak alpha frequency, posterior channels",-0.20663728085881866
+"1/f exponent, mean of the 19 channels",-0.33835391408748877
+spectral: features,323.0
+spectral: share of the features (%),8.018867924528301
+spectral: median |rho| with age,0.1967155746399708
+"spectral: weight share, fold mean (%)",3.5522123340878586
+"spectral: weight share, fold min (%)",3.395153291555042
+"spectral: weight share, fold max (%)",3.707608219686566
+1 Hz bins: features,836.0
+1 Hz bins: share of the features (%),20.754716981132077
+1 Hz bins: median |rho| with age,0.07865626109400803
+"1 Hz bins: weight share, fold mean (%)",12.453048487323981
+"1 Hz bins: weight share, fold min (%)",12.052686813234292
+"1 Hz bins: weight share, fold max (%)",12.904391609512128
+time domain: features,133.0
+time domain: share of the features (%),3.30188679245283
+time domain: median |rho| with age,0.16889762900730987
+"time domain: weight share, fold mean (%)",3.0071568885700772
+"time domain: weight share, fold min (%)",2.5925453560258997
+"time domain: weight share, fold max (%)",3.276543170887562
+band covariances: features,1026.0
+band covariances: share of the features (%),25.471698113207548
+band covariances: median |rho| with age,0.0715541847294848
+"band covariances: weight share, fold mean (%)",48.145890087746814
+"band covariances: weight share, fold min (%)",47.80327963458868
+"band covariances: weight share, fold max (%)",48.58665797650153
+connectivity: features,1710.0
+connectivity: share of the features (%),42.45283018867924
+connectivity: median |rho| with age,0.05142369093392768
+"connectivity: weight share, fold mean (%)",32.84169220227127
+"connectivity: weight share, fold min (%)",32.497805273694034
+"connectivity: weight share, fold max (%)",33.3536034896722
+people,604.0
+age of person A,20.0
+age of person B,70.0

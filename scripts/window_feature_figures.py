@@ -53,7 +53,8 @@ def finish(fig, path, axes=None):
 def load_branch(run, device):
     state = torch.load(os.path.join(run, "checkpoint-best.pth"), map_location="cpu", weights_only=False)["model"]
     sub = {k[len("window_feat."):]: v for k, v in state.items() if k.startswith("window_feat.")}
-    branch = WindowFeatureBranch(sub["proj.weight"].shape[0], 0.1)
+    branch = WindowFeatureBranch(sub["proj.weight"].shape[0], 0.1,
+                                 norm="layernorm" if "out_norm.weight" in sub else "none")
     branch.load_state_dict(sub)
     return branch.to(device).eval()
 

@@ -1,14 +1,15 @@
 #!/usr/bin/env python
 """Explanatory figures of the technical report (``docs/tech_report/``).
 
-* ``fig_pipeline.png``: (a) the LaBraM pre-training that is reused unchanged
-  (neural tokenizer, masked EEG modelling) and (b) the recording-level
-  brain-age pipeline of this work built on its encoder (Sections 4.1-4.5).
+* ``fig_pipeline.png``: the recording-level brain-age pipeline of this work
+  (Sections 4.1-4.6): the fine-tuned LaBraM encoder, the handcrafted window
+  features joined to its class token, attention pooling, the fold ensemble
+  and its mean with the REVE ensemble.
 * ``fig_attention_example.png``: attention pooling over the windows of one
   recording of an open cohort (LEMON, CC BY), P4 ensemble: window predictions
   and relative attention weights over time, weight against the deviation from
   the pooled prediction, and the EEG of the highest- and the lowest-weighted
-  window. Ensemble window quantities as Eq. (20) of the report: ``p_i`` the
+  window. Ensemble window quantities as Eq. (29) of the report: ``p_i`` the
   fold mean of the window predictions, ``w_i = (n/K) sum_k alpha_ik``; the
   pooled prediction is the fold mean of ``sum_i alpha_ik p_ik``.
 
@@ -95,96 +96,124 @@ def pipeline(path, labram_png="labram.png"):
         ax.text(x, y, txt, ha="center", va="top", fontsize=10.5, color="#a33a0f", **kw)
 
     shutil.copyfile(labram_png, os.path.join(os.path.dirname(path), "fig_labram_original.png"))
-    fig, ax = plt.subplots(figsize=(14, 9.6))
-    ax.set_xlim(0, 100)
-    ax.set_ylim(0, 62)
-    ax.axis("off")
-    ax.text(0.5, 60.5, "Fine-tuning", fontsize=13, fontweight="bold", color=INK, va="top", family="serif")
+    # two axes over the whole figure with the same scale: ``at`` holds the fine-tuning row and is
+    # shifted up by 14 units against ``ax``, which holds the feature branch, the pooling row and the
+    # second encoder (a point (x, y) of ``at`` lies at (x, y + 14) of ``ax``)
+    fig = plt.figure(figsize=(14, 13.8))
+    ax, at = fig.add_axes([0, 0, 1, 1]), fig.add_axes([0, 0, 1, 1])
+    for a_, lo in ((ax, -13.0), (at, -27.0)):
+        a_.set_xlim(0, 100)
+        a_.set_ylim(lo, lo + 89.0)
+        a_.axis("off")
+        a_.patch.set_alpha(0)
+    at.text(0.5, 60.5, "Fine-tuning", fontsize=13, fontweight="bold", color=INK, va="top", family="serif")
     # 1. preprocessed recording
     chans = ["Fp1", "C3", "O1", "Fp2", "C4", "O2"]
     x0, x1, ytop = 3.6, 17.5, 54.0
-    ax.add_patch(Rectangle((x0, ytop - 15.5), x1 - x0, 16.5, fc="white", ec="#9a9a9a", lw=0.9))
+    at.add_patch(Rectangle((x0, ytop - 15.5), x1 - x0, 16.5, fc="white", ec="#9a9a9a", lw=0.9))
     for k, c in enumerate(chans):
         yy = ytop - 1.4 - k * 2.6
-        ax.plot(np.linspace(x0 + 0.2, x1 - 0.2, 400), yy + 0.9 * trace(400, 4), color=TRACE, lw=0.6)
-        ax.text(x0 - 0.3, yy, c, ha="right", va="center", fontsize=9, family="serif")
+        at.plot(np.linspace(x0 + 0.2, x1 - 0.2, 400), yy + 0.9 * trace(400, 4), color=TRACE, lw=0.6)
+        at.text(x0 - 0.3, yy, c, ha="right", va="center", fontsize=9, family="serif")
     for xx in np.linspace(x0, x1, 6)[1:-1]:
-        ax.plot([xx, xx], [ytop - 15.5, ytop + 1.0], color=INK, lw=0.7, ls=":")
-    ax.text((x0 + x1) / 2, ytop + 1.6, "preprocessed recording", ha="center", fontsize=11)
-    shape(ax, (x0 + x1) / 2, ytop - 16.0, "19 × (200 Hz × duration)\nEqs. (1)–(4)")
-    arrow(ax, x1 + 0.6, 46.5, x1 + 3.4, 46.5)
+        at.plot([xx, xx], [ytop - 15.5, ytop + 1.0], color=INK, lw=0.7, ls=":")
+    at.text((x0 + x1) / 2, ytop + 1.6, "preprocessed recording", ha="center", fontsize=11)
+    shape(at, (x0 + x1) / 2, ytop - 16.0, "19 × (200 Hz × duration)\nEqs. (1)–(4)")
+    arrow(at, x1 + 0.6, 46.5, x1 + 3.4, 46.5)
     # 2. bag of K windows
     for k in range(3):
-        mini(ax, 22.0 + 1.0 * k, 41.0 + 1.6 * (2 - k), 7.4, 7.0, n=70, rows=4)
-    ax.text(26.6, 53.0, "bag of K = 8 windows", ha="center", fontsize=11)
-    shape(ax, 26.6, 40.4, "K × 19 × 2,000\n(test: all scored windows)")
-    arrow(ax, 32.2, 46.5, 35.0, 46.5)
+        mini(at, 22.0 + 1.0 * k, 41.0 + 1.6 * (2 - k), 7.4, 7.0, n=70, rows=4)
+    at.text(26.6, 53.0, "bag of K = 8 windows", ha="center", fontsize=11)
+    shape(at, 26.6, 40.4, "K × 19 × 2,000\n(test: all scored windows)")
+    arrow(at, 32.2, 46.5, 35.0, 46.5)
     # 3. CAR + patches
     for r in range(4):
         for c in range(4):
             if r == 2 and c == 2:
                 continue
-            mini(ax, 35.8 + c * 3.2, 51.0 - r * 2.9, 2.8, 2.4, n=18)
-    ax.text(43.6, 46.4, "⋱", fontsize=14, ha="center", va="center")
-    ax.text(42.0, 54.4, "CAR, ÷ 100, 1 s patches", ha="center", fontsize=11)
-    shape(ax, 42.0, 41.3, "19 × 10 × 200\nper window, Eq. (5)")
-    arrow(ax, 48.8, 46.5, 51.6, 46.5)
+            mini(at, 35.8 + c * 3.2, 51.0 - r * 2.9, 2.8, 2.4, n=18)
+    at.text(43.6, 46.4, "⋱", fontsize=14, ha="center", va="center")
+    at.text(42.0, 54.4, "CAR, ÷ 100, 1 s patches", ha="center", fontsize=11)
+    shape(at, 42.0, 41.3, "19 × 10 × 200\nper window, Eq. (5)")
+    arrow(at, 48.8, 46.5, 51.6, 46.5)
     # 4. encoder f_theta (LaBraM architecture, pre-trained weights, fine-tuned)
-    box(ax, 52.2, 32.6, 46.6, 25.0, "none", "#2f5597", ls=(0, (5, 3)), lw=1.6, r=2.5)
-    ax.text(75.5, 58.6, "encoder $f_\\theta$: LaBraM base, initialised from pre-training (Figure 5), fine-tuned\n12 blocks · width 200 · 10 heads · 5.8 M parameters", ha="center", fontsize=10.5, color="#2f5597", linespacing=1.3)
+    box(at, 52.2, 32.6, 46.6, 25.0, "none", "#2f5597", ls=(0, (5, 3)), lw=1.6, r=2.5)
+    at.text(75.5, 58.6, "encoder $f_\\theta$: LaBraM base, initialised from pre-training (Figure 5), fine-tuned\n12 blocks · width 200 · 10 heads · 5.8 M parameters", ha="center", fontsize=10.5, color="#2f5597", linespacing=1.3)
     cols = [("Temporal Encoder", "temporal", "-", "190×200"), ("Temporal & Spatial\nEmbedding", "embed", (0, (3, 2)), "191×200"),
             ("Transformer Block 1", "block", "-", ""), ("Transformer Block 2", "block", "-", ""),
             (None, None, None, None), ("Transformer Block 12", "block", "-", "191×200")]
     xs = [53.0, 57.4, 62.0, 66.2, 70.6, 71.6]
     for (lbl, kind, ls, shp), xx in zip(cols, xs):
         if lbl is None:
-            ax.text(xx, 46.3, "…", fontsize=14, ha="center", va="center")
+            at.text(xx, 46.3, "…", fontsize=14, ha="center", va="center")
             continue
         w = 3.7
         fc, ec = LB[kind]
-        box(ax, xx, 37.6, w, 17.8, fc, ec, ls=ls, r=0.8)
-        ax.text(xx + w / 2, 46.5, lbl, rotation=-90, ha="center", va="center", fontsize=10, family="serif", linespacing=1.0)
+        box(at, xx, 37.6, w, 17.8, fc, ec, ls=ls, r=0.8)
+        at.text(xx + w / 2, 46.5, lbl, rotation=-90, ha="center", va="center", fontsize=10, family="serif", linespacing=1.0)
         if shp:
             yy = 35.4 if kind == "embed" else 37.1                 # staggered so the labels do not touch
-            ax.text(xx + w / 2, yy, shp, ha="center", va="top", fontsize=9, color="#a33a0f")
-    ax.text(59.25, 33.9, "(+ [CLS])", ha="center", va="top", fontsize=9, color="#b8860b")
+            at.text(xx + w / 2, yy, shp, ha="center", va="top", fontsize=9, color="#a33a0f")
+    at.text(59.25, 33.9, "(+ [CLS])", ha="center", va="top", fontsize=9, color="#b8860b")
     # token view of block 12's output: one class token that reads every patch token; the readout is the class token
     CLS_C, PATCH_C = ("#f8d77a", "#b8860b"), ("#e6e6e6", "#8c8c8c")
     tx, tw, th = 79.4, 1.7, 1.25
-    ax.text(tx + tw / 2, 56.7, "191 output tokens", ha="center", va="center", fontsize=9.5, color=MUTED)
-    ax.add_patch(Rectangle((tx, 54.3), tw, th, fc=CLS_C[0], ec=CLS_C[1], lw=1.6))
-    ax.text(tx + tw + 0.5, 54.95, "[CLS]", ha="left", va="center", fontsize=10, fontweight="bold", color=CLS_C[1])
+    at.text(tx + tw / 2, 56.7, "191 output tokens", ha="center", va="center", fontsize=9.5, color=MUTED)
+    at.add_patch(Rectangle((tx, 54.3), tw, th, fc=CLS_C[0], ec=CLS_C[1], lw=1.6))
+    at.text(tx + tw + 0.5, 54.95, "[CLS]", ha="left", va="center", fontsize=10, fontweight="bold", color=CLS_C[1])
     patch_y = [51.9, 50.4, 48.9, 47.4, 44.4, 42.9]
     patch_lbl = ["Fp1, 0–1 s", "Fp1, 1–2 s", "Fp1, 2–3 s", "Fp1, 3–4 s", "O2, 8–9 s", "O2, 9–10 s"]
     for yy, lb in zip(patch_y, patch_lbl):
-        ax.add_patch(Rectangle((tx, yy), tw, th, fc=PATCH_C[0], ec=PATCH_C[1], lw=1.0))
-        ax.text(tx + tw + 0.5, yy + th / 2, lb, ha="left", va="center", fontsize=8.5, color=MUTED)
-        ax.annotate("", xy=(tx, 54.3 + th / 2), xytext=(tx, yy + th / 2),
+        at.add_patch(Rectangle((tx, yy), tw, th, fc=PATCH_C[0], ec=PATCH_C[1], lw=1.0))
+        at.text(tx + tw + 0.5, yy + th / 2, lb, ha="left", va="center", fontsize=8.5, color=MUTED)
+        at.annotate("", xy=(tx, 54.3 + th / 2), xytext=(tx, yy + th / 2),
                     arrowprops=dict(arrowstyle="-|>", color=CLS_C[1], lw=0.8, alpha=0.75, mutation_scale=7,
                                     connectionstyle=f"arc3,rad={-0.25 - 0.03 * (54.3 - yy)}"))
-    ax.text(tx + tw / 2, 46.2, "⋮", ha="center", va="center", fontsize=13, color=MUTED)
-    ax.text(tx + tw + 0.5, 41.8, "190 patch tokens\n(19 channels × 10 s)\nnot pooled", ha="left", va="top", fontsize=8.5,
+    at.text(tx + tw / 2, 46.2, "⋮", ha="center", va="center", fontsize=13, color=MUTED)
+    at.text(tx + tw + 0.5, 41.8, "190 patch tokens\n(19 channels × 10 s)\nnot pooled", ha="left", va="top", fontsize=8.5,
             color=MUTED, style="italic", linespacing=1.15)
-    ax.text(tx - 0.4, 37.6, "arcs: in every block, [CLS]\nattends to all patch tokens", ha="left", va="top", fontsize=8.5,
+    at.text(tx - 0.4, 37.6, "arcs: in every block, [CLS]\nattends to all patch tokens", ha="left", va="top", fontsize=8.5,
             color=CLS_C[1])
     # readout: LayerNorm of the class token only
     fc, ec = LB["head"]
-    box(ax, 87.4, 44.4, 11.2, 4.6, fc, ec, r=0.6)
-    ax.text(93.0, 46.7, "window embedding\n$h_i = \\mathrm{LN}([\\mathrm{CLS}]) \\in \\mathbb{R}^{200}$", ha="center", va="center",
+    box(at, 87.4, 44.4, 11.2, 4.6, fc, ec, r=0.6)
+    at.text(93.0, 46.7, "class token\n$c_i = \\mathrm{LN}([\\mathrm{CLS}]) \\in \\mathbb{R}^{200}$", ha="center", va="center",
             fontsize=9, linespacing=1.4)
-    ax.annotate("", xy=(93.0, 49.2), xytext=(tx + tw + 4.6, 54.95),
+    at.annotate("", xy=(93.0, 49.2), xytext=(tx + tw + 4.6, 54.95),
                 arrowprops=dict(arrowstyle="-|>", color=CLS_C[1], lw=2.2, mutation_scale=15,
                                 connectionstyle="arc3,rad=-0.35"))
-    ax.text(94.6, 53.2, "readout from\n[CLS] only", ha="left", va="center", fontsize=8.5, color=CLS_C[1], linespacing=1.1)
-    # row 2: window embeddings -> attention pooling -> head -> folds -> ensemble
-    arrow(ax, 96.6, 44.2, 96.6, 28.9)
+    at.text(94.6, 53.2, "readout from\n[CLS] only", ha="left", va="center", fontsize=8.5, color=CLS_C[1], linespacing=1.1)
+    # middle row: the handcrafted features of the same windows, joined to the class token
+    ax.text(0.5, 44.6, "Window features", fontsize=13, fontweight="bold", color=INK, va="top", family="serif")
+    arrow(ax, 26.6, 50.2, 26.6, 44.5)
+    ax.text(27.3, 47.3, "the same windows,\nas served (µV)", ha="left", va="center", fontsize=8.5, color=MUTED,
+            style="italic", linespacing=1.1)
+    box(ax, 17.0, 32.8, 30.0, 11.2, *OURS, lw=2.0, r=1.2)
+    ax.text(32.0, 43.0, "handcrafted features, fixed", ha="center", va="top", fontsize=11.5, fontweight="bold")
+    ax.text(32.0, 40.3, "Welch cross-spectrum, 1–45 Hz → 4,028 values\n"
+            "spectral 323 · 1 Hz bins 836 · time domain 133\n"
+            "band covariances in the tangent space 1,026\n"
+            "connectivity 1,710 · Eqs. (12)–(18)", ha="center", va="top", fontsize=9.6, linespacing=1.4)
+    arrow(ax, 47.6, 38.4, 50.4, 38.4)
+    box(ax, 51.0, 32.8, 22.0, 11.2, *OURS, lw=2.0, r=1.2)
+    ax.text(62.0, 43.0, "standardise and project", ha="center", va="top", fontsize=11.5, fontweight="bold")
+    ax.text(62.0, 40.3, "z-score with statistics of training\nwindows, clip at ±6\n"
+            "linear 4,028 → 64 (trained), layer norm\n$e_i \\in \\mathbb{R}^{64}$, Eq. (19)",
+            ha="center", va="top", fontsize=9.6, linespacing=1.4)
+    arrow(ax, 73.6, 38.4, 76.4, 38.4)
+    box(ax, 77.0, 34.2, 21.6, 8.4, *OURS, lw=2.0, r=1.2)
+    ax.text(87.8, 41.6, "joined window vector", ha="center", va="top", fontsize=11.5, fontweight="bold")
+    ax.text(87.8, 37.0, "$h_i = [\\,c_i\\,;\\,e_i\\,] \\in \\mathbb{R}^{264}$", ha="center", va="center", fontsize=11)
+    arrow(ax, 96.6, 58.2, 96.6, 42.9)                                  # class token -> join
+    arrow(ax, 91.4, 34.0, 91.4, 29.6)                                  # join -> the bag's window vectors
+    # row 2: window vectors -> attention pooling -> head -> folds -> ensemble
     ax.text(0.5, 30.5, "Inference & pooling", fontsize=13, fontweight="bold", color=INK, va="top", family="serif")
-    # embeddings matrix
-    for k in range(8):
+    for k in range(8):                                                 # blue: class token, orange: features
         for c in range(10):
-            ax.add_patch(Rectangle((85.6 + c * 1.15, 25.6 - k * 1.35), 1.05, 1.15, fc=plt.cm.Blues(0.25 + 0.6 * rng.random()), ec="white", lw=0.3))
-    ax.text(91.4, 27.8, "window embeddings", ha="center", fontsize=11)
-    shape(ax, 91.4, 14.3, "K × 200")
+            cmap = plt.cm.Blues if c < 8 else plt.cm.Oranges
+            ax.add_patch(Rectangle((85.6 + c * 1.15, 25.6 - k * 1.35), 1.05, 1.15, fc=cmap(0.25 + 0.6 * rng.random()), ec="white", lw=0.3))
+    ax.text(91.4, 27.8, "window vectors $h_i$", ha="center", fontsize=11)
+    shape(ax, 91.4, 14.3, "K × 264")
     arrow(ax, 85.0, 21.0, 82.4, 21.0)
     # attention pooling (this work)
     box(ax, 59.2, 11.4, 22.6, 16.0, *OURS, lw=2.0, r=1.2)
@@ -193,14 +222,14 @@ def pipeline(path, labram_png="labram.png"):
     for k, v in enumerate(al):
         ax.add_patch(Rectangle((63.2 + k * 1.9, 19.4), 1.4, v * 1.75, fc="#eb6834" if v >= 1 else "#f4b183", ec="none"))
     ax.text(70.5, 19.0, "$\\alpha_i = \\mathrm{softmax}_i(\\mathbf{w}^\\top \\tanh(\\mathbf{V} h_i))$\n"
-            "$\\mathbf{V} \\in \\mathbb{R}^{128 \\times 200}$;  $\\sum_i \\alpha_i h_i \\in \\mathbb{R}^{200}$\nEq. (10)",
+            "$\\mathbf{V} \\in \\mathbb{R}^{128 \\times 264}$;  $\\sum_i \\alpha_i h_i \\in \\mathbb{R}^{264}$\nEq. (10)",
             ha="center", va="top", fontsize=10.2, linespacing=1.5)
     arrow(ax, 58.6, 21.0, 56.0, 21.0)
     # head g
     fc, ec = LB["head"]
     box(ax, 50.0, 13.0, 5.4, 14.0, fc, ec, r=0.9)
     ax.text(52.7, 20.0, "Age Head $g$", rotation=-90, ha="center", va="center", fontsize=11, family="serif")
-    shape(ax, 52.7, 12.5, "200 → 1\n$\\hat y_k = \\mu + \\sigma \\hat z_k$")
+    shape(ax, 52.7, 12.5, "264 → 1\n$\\hat y_k = \\mu + \\sigma \\hat z_k$")
     arrow(ax, 49.4, 21.0, 46.6, 21.0)
     # five fold models
     for k in range(5):
@@ -211,24 +240,38 @@ def pipeline(path, labram_png="labram.png"):
     arrow(ax, 34.0, 21.0, 32.8, 21.0)
     # ensemble and confidence
     box(ax, 2.0, 11.4, 30.2, 16.0, *OURS, lw=2.0, r=1.2)
-    ax.text(17.1, 26.0, "ensemble age and confidence", ha="center", va="top", fontsize=11.5, fontweight="bold")
-    ax.text(17.1, 22.6, "$\\hat y_r = \\frac{1}{5}\\sum_k \\hat y_{r,k}$, Eq. (12)\n"
+    ax.text(17.1, 26.0, "LaBraM ensemble (P4F), confidence", ha="center", va="top", fontsize=11.5, fontweight="bold")
+    ax.text(17.1, 22.6, "$\\hat y_r = \\frac{1}{5}\\sum_k \\hat y_{r,k}$, Eq. (20)\n"
             "fold disagreement $d_r$, window spread $s_{r,k}$\n"
-            "$\\rightarrow$ uncertainty $u_r$, Eq. (14)\n"
+            "$\\rightarrow$ uncertainty $u_r$, Eq. (23)\n"
             "brain-age gap $\\hat y_r - y_r$; 20 % least\nconfident recordings set aside",
             ha="center", va="top", fontsize=10.5, linespacing=1.45)
-    shape(ax, 17.1, 10.9, "one age and one $u_r$ per recording")
+    # row 3: the second encoder and the mean of the two ensembles
+    arrow(ax, 17.1, 11.0, 17.1, 6.9)
+    box(ax, 2.0, -3.4, 30.2, 9.8, *OURS, lw=2.0, r=1.2)
+    ax.text(17.1, 5.2, "best model: P4F + REVE ensemble", ha="center", va="top", fontsize=11.5, fontweight="bold")
+    ax.text(17.1, 2.2, "$\\hat y_r = \\frac{1}{2}\\,(\\hat y^{P4F}_r + \\hat y^{REVE}_r)$, Eq. (21)\n"
+            "10 models, one age per recording", ha="center", va="top", fontsize=10.5, linespacing=1.5)
+    box(ax, 38.0, -3.4, 60.6, 9.8, "#ffffff", "#2f5597", ls=(0, (5, 3)), lw=1.6, r=1.2)
+    ax.text(68.3, 5.2, "second encoder: REVE ensemble", ha="center", va="top", fontsize=11.5, fontweight="bold",
+            color="#2f5597")
+    ax.text(68.3, 2.4, "the same windows, attention pooling, head, folds and test split; encoder REVE-base\n"
+            "(69 M parameters, pre-trained weights, fine-tuned with its authors' protocol), no window\n"
+            "features; mean of its 5 fold models", ha="center", va="top", fontsize=9.8, linespacing=1.35)
+    arrow(ax, 37.4, 1.5, 32.8, 1.5)
     # training note and legend
-    ax.text(50.0, 5.6, "Training (17 epochs, one run): window phase (E2L-like, window mean) → attention only → joint;"
-            " Huber loss on the z-scored age, Eq. (11).", ha="center", fontsize=10.5, color=MUTED, style="italic")
+    ax.text(50.0, -6.4, "Training (17 epochs, one run per fold): window phase (class token and features into the head, per"
+            " window) → attention only → joint; Huber loss on the z-scored age, Eq. (11).", ha="center", fontsize=10,
+            color=MUTED, style="italic")
     hand = [(LB["block"], "-", "LaBraM components (as in Figure 5)"), (OURS, "-", "this work"), (("#ffffff", "#2f5597"), (0, (5, 3)), "pre-trained weights, fine-tuned")]
     for k, ((fc, ec), ls, lbl) in enumerate(hand):
         xx = 10 + k * 31
-        ax.add_patch(Rectangle((xx, 0.6), 2.6, 1.8, fc=fc, ec=ec, ls=ls, lw=1.6))
-        ax.text(xx + 3.4, 1.5, lbl, va="center", fontsize=11)
+        ax.add_patch(Rectangle((xx, -11.4), 2.6, 1.8, fc=fc, ec=ec, ls=ls, lw=1.6))
+        ax.text(xx + 3.4, -10.5, lbl, va="center", fontsize=11)
     fig.savefig(path, dpi=150, bbox_inches="tight")
     plt.close(fig)
     print(path)
+
 
 def attention_example(path, wdir, cohort, stem, trim, model_glob="P4_L1_f*_test.parquet"):
     import matplotlib.pyplot as plt
@@ -240,11 +283,11 @@ def attention_example(path, wdir, cohort, stem, trim, model_glob="P4_L1_f*_test.
     if d.empty:
         raise SystemExit(f"{stem} not in {wdir}")
     d["a"] = d.alpha / d.groupby("fold").alpha.transform("sum")
-    pooled = (d.a * d.window_pred).groupby(d.fold).sum().mean()             # Eq. (12) of the fold models' Eq. (10)
+    pooled = (d.a * d.window_pred).groupby(d.fold).sum().mean()             # Eq. (20) of the fold models' Eq. (10)
     w = d.groupby("slot").agg(p=("window_pred", "mean"), a=("a", "mean"), minute=("minute", "first")).reset_index()
     n, K = len(w), len(files)
-    w["wrel"] = w.a * n                                                      # Eq. (20): 1 = uniform weight
-    w["dev"] = (w.p - pooled).abs()                                          # Eq. (21)
+    w["wrel"] = w.a * n                                                      # Eq. (29): 1 = uniform weight
+    w["dev"] = (w.p - pooled).abs()                                          # Eq. (30)
     age = float(d.age.iloc[0])
     plain = w.p.mean()
     meta = {r["stem"]: r for r in json.load(open(os.path.join(cohort, "manifest.json")))["recordings"]}[stem]
@@ -340,8 +383,8 @@ def attention_heatmaps(path, wdir, cohort, cases, trim, model_glob="P4_L1_f*_tes
         r = d[d.recording == stem].copy()
         r["a"] = r.alpha / r.groupby("fold").alpha.transform("sum")
         n = r[r.fold == 0].shape[0]
-        r["w"] = r.a * n                                                     # Eq. (20): 1 = uniform weight
-        pooled = (r.a * r.window_pred).groupby(r.fold).sum().mean()          # Eq. (12)
+        r["w"] = r.a * n                                                     # Eq. (29): 1 = uniform weight
+        pooled = (r.a * r.window_pred).groupby(r.fold).sum().mean()          # Eq. (20)
         W = r.pivot(index="fold", columns="slot", values="w")
         P = r.pivot(index="fold", columns="slot", values="window_pred").mean(axis=0)
         mat = np.vstack([W.to_numpy(), W.mean(axis=0).to_numpy()])
@@ -418,9 +461,9 @@ def attention_on_eeg(path, wdir, cohort, cases, trim, model_glob="P4_L1_f*_test.
         r = d[d.recording == stem].copy()
         r["a"] = r.alpha / r.groupby("fold").alpha.transform("sum")
         n = r[r.fold == 0].shape[0]
-        w = (r.a * n).groupby(r.slot).mean()                                  # Eq. (20)
+        w = (r.a * n).groupby(r.slot).mean()                                  # Eq. (29)
         p = r.groupby("slot").window_pred.mean()
-        pooled = (r.a * r.window_pred).groupby(r.fold).sum().mean()          # Eq. (12)
+        pooled = (r.a * r.window_pred).groupby(r.fold).sum().mean()          # Eq. (20)
         age = float(r.age.iloc[0])
         mask = np.asarray(meta[stem]["channel_mask"], bool)
         x = np.load(os.path.join(cohort, "recordings", f"{stem}.npy"), mmap_mode="r")
@@ -738,9 +781,10 @@ def preprocessing_figure(path, edf, start_s=140.0, channels=("FP1", "F3", "C3", 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--out-dir", default="docs/tech_report")
-    ap.add_argument("--windows", required=True, help="saved windows of the cohort (eval_age_by_cohort --save-windows)")
-    ap.add_argument("--cohort", required=True, help="cohort folder with manifest.json and recordings/*.npy")
-    ap.add_argument("--recording", required=True)
+    ap.add_argument("--windows", help="saved windows of the cohort (eval_age_by_cohort --save-windows)")
+    ap.add_argument("--cohort", help="cohort folder with manifest.json and recordings/*.npy")
+    ap.add_argument("--recording")
+    ap.add_argument("--only-pipeline", action="store_true", help="draw fig_pipeline.png only (needs no data)")
     ap.add_argument("--trim-windows", type=int, default=0, help="windows trimmed at the start when the cohort was scored")
     ap.add_argument("--preproc-edf", default=None, help="Dortmund EDF for the preprocessing figure (fig_preprocessing.png)")
     ap.add_argument("--cv-curves", default=None, help="docs/data/mil_phased_cv/cv_curves.csv -> fig_cv_curves.png")
@@ -753,6 +797,10 @@ def main():
     matplotlib.use("Agg")
     os.makedirs(args.out_dir, exist_ok=True)
     pipeline(os.path.join(args.out_dir, "fig_pipeline.png"))
+    if args.only_pipeline:
+        return
+    if not (args.windows and args.cohort and args.recording):
+        ap.error("--windows, --cohort and --recording are needed for the attention figures")
     attention_example(os.path.join(args.out_dir, "fig_attention_example.png"), args.windows, args.cohort,
                       args.recording, args.trim_windows)
     if args.preproc_edf:

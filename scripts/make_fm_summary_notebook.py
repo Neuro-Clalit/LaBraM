@@ -593,7 +593,7 @@ md(r"""
     P4ens, whose MAE is in Table 3.6).
   * The verdict depends on the scoring unit. This report scores every recording (Dortmund: up to
     four runs per session, TDBRAIN: eyes closed and eyes open). Scored per session, as in the
-    technical report (`docs/tech_report/`, Table 31), REVEens is behind P4Fens on TDBRAIN
+    technical report (`docs/tech_report/`, Table 33), REVEens is behind P4Fens on TDBRAIN
     (+0.20 [+0.02, +0.37]) and on Dortmund (+0.21 [+0.00, +0.42]), which fails the rule's
     Dortmund condition by the narrowest margin.
 * **P4Fens + REVEens** (Table 3.1):
@@ -1439,14 +1439,14 @@ MAE in years (Eq. (2.1)) as predicted, after quad-norm (Eq. (2.7)) and after qua
 reference group, recordings without a report and headache / migraine; per source on the test
 split, both sources' fit sets together for the external cohorts). **Published**: the lowest
 MAE on the same cohort from a paper that describes its method, as collected in the technical
-report (`docs/tech_report/`, Section 7, Table 36), with a short reference; Dortmund from
+report (`docs/tech_report/`, Section 7, Table 39), with a short reference; Dortmund from
 Hajhassani 2026 (Results section). **Δ** = ours − published in years (negative: ours
 lower); no interval, the published predictions are not available. Bold: the lowest MAE of the row
 and every MAE within 0.15 years of it.
 """, tags=("pdf-newpage",))
 code(r"""
 # lowest published MAE (years) per set of Table 4.6 from a paper with a method description:
-# docs/tech_report/brain_age_tech_report.src.md, Table 36; Dortmund: Hajhassani et al., arXiv:2609.31195
+# docs/tech_report/brain_age_tech_report.src.md, Table 39; Dortmund: Hajhassani et al., arXiv:2609.31195
 PUBLISHED = {"Test, Temple, normal report": (6.60, "Gemein 2024"),
              "Test, Temple, abnormal report": (12.85, "Gemein 2024"),
              "LEMON": (7.75, "Engemann 2022"), "Dortmund": (7.69, "Hajhassani 2026"),

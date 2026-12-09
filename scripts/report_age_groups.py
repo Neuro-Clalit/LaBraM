@@ -1,5 +1,5 @@
 #!/usr/bin/env python
-"""Error by age group, model, age-bias correction and rejection (Tables 13-15 of
+"""Error by age group, model, age-bias correction and rejection (Tables 25 and 26 of
 ``docs/tech_report/``).
 
 For every cohort set (as in ``external_cohort_table.py``; predictions may come
