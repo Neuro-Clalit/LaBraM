@@ -1,6 +1,6 @@
 #!/usr/bin/env python
 """Every configuration field on which the report's models differ, read from each run's
-saved ``run_config.yaml`` (Table 16 of ``docs/tech_report/``). Bookkeeping fields
+saved ``run_config.yaml`` (Table 24 of ``docs/tech_report/``). Bookkeeping fields
 (output, logging, ClearML, SageMaker, data paths, evaluation reporting) are left out
 (``labram.eval.research_summary.NON_SCIENTIFIC``), and the ``mil.*`` fields of runs
 without bag training (``mil.enabled`` false) are blanked, since such runs never read them.

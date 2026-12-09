@@ -126,14 +126,38 @@ class MathRenderer:
         return path, w_px * 72 / DPI, h_px * 72 / DPI, depth or 0
 
 
+class CaptionedTable(KeepTogether):
+    """A "**Table n.**" caption with its table: moved whole to the next page when it does not
+    fit on this one, like a KeepTogether. A table taller than a whole page has to break
+    anyway, so it starts on this page when the caption, the header and the first ``ROWS``
+    rows fit, instead of leaving the rest of the page empty."""
+
+    ROWS = 3
+
+    def split(self, aW, aH):
+        if getattr(self, "_wrapInfo", None) != (aW, aH):
+            self.wrap(aW, aH)
+        frame = getattr(self, "_frame", None)
+        caption, table = self._content
+        if frame is not None and self._H > frame._height:
+            first = caption.wrap(aW, aH)[1] + caption.getSpaceAfter()
+            first += sum(table._rowHeights[:1 + self.ROWS])
+            if first <= aH:
+                return list(self._content)
+        return super().split(aW, aH)
+
+
 class Converter:
     INLINE_MATH = re.compile(r"(?<![\\$])\$(?!\$)(.+?)(?<!\\)\$")
 
-    def __init__(self, workdir, width, base_dir=".", max_image_height=13.5 * cm):
+    def __init__(self, workdir, width, base_dir=".", max_image_height=13.5 * cm, tall_image_height=None):
         self.math = MathRenderer(workdir)
         self.st = _styles()
         self.width = width
         self.base_dir, self.max_image_height = base_dir, max_image_height
+        # Limit for a figure about as tall as wide, or taller (three or four rows of panels): at the
+        # default limit it would use 60-80 % of the text width. None = the default limit.
+        self.tall_image_height = tall_image_height or max_image_height
 
     def inline(self, text):
         """Markdown inline markup -> reportlab paragraph XML."""
@@ -225,6 +249,8 @@ class Converter:
     def image(self, caption, path, max_height):
         from reportlab.lib.utils import ImageReader
         iw, ih = ImageReader(path).getSize()
+        if ih > 0.97 * iw:
+            max_height = max(max_height, self.tall_image_height)
         scale = min(self.width / iw, max_height / ih)
         out = [Spacer(1, 4), Image(path, width=iw * scale, height=ih * scale, hAlign="CENTER")]
         if caption:
@@ -310,9 +336,7 @@ class Converter:
                         rows.append([c.strip() for c in lines[k].strip().strip("|").split("|")])
                         k += 1
                     table = self.table(rows)
-                    table[0].keepWithNext = 0
-                    para.keepWithNext = 1
-                    story += [para] + table
+                    story += [CaptionedTable([para, table[0]])] + table[1:]
                     i = k
                 else:
                     story.append(para)
@@ -323,6 +347,8 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("markdown")
     ap.add_argument("--out", default=None)
+    ap.add_argument("--tall-image-height", type=float, default=None,
+                    help="height limit in cm for a figure about as tall as wide, or taller (default: 13.5, as every figure)")
     args = ap.parse_args()
     out = args.out or os.path.splitext(args.markdown)[0] + ".pdf"
     _register_fonts()
@@ -343,7 +369,9 @@ def main():
                             topMargin=1.8 * cm, bottomMargin=2 * cm, title=title,
                             author="LaBraM brain-age project")
     with tempfile.TemporaryDirectory() as tmp:
-        story = Converter(tmp, doc.width, os.path.dirname(os.path.abspath(args.markdown))).convert(md)
+        tall = args.tall_image_height * cm if args.tall_image_height else None
+        story = Converter(tmp, doc.width, os.path.dirname(os.path.abspath(args.markdown)),
+                          tall_image_height=tall).convert(md)
         doc.build(story, onFirstPage=footer, onLaterPages=footer)
     print(f"wrote {out}")
 

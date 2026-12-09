@@ -52,7 +52,7 @@ def parse_bib(path):
 
 def detex(s):
     """BibTeX text -> plain Unicode for the Markdown reference list."""
-    for a, b in ((r"\&", "&"), (r'{\"o}', "ö"), (r"{\'e}", "é"), (r"{\'a}", "á"), (r"{\~n}", "ñ"), (r"{\o}", "ø")):
+    for a, b in ((r"\&", "&"), (r'{\"o}', "ö"), (r'{\"e}', "ë"), (r"{\'e}", "é"), (r"{\'a}", "á"), (r"{\~n}", "ñ"), (r"{\o}", "ø")):
         s = s.replace(a, b)
     return re.sub(r"[{}]", "", s)
 
@@ -273,7 +273,10 @@ def main():
     print(f"{len(order)} references cited; not cited: {unused or 'none'}")
     print(base + ".md\n" + base + ".tex")
     if not args.no_pdf:
-        subprocess.run([sys.executable, os.path.join(HERE, "md_to_pdf.py"), base + ".md"], check=True)
+        # the report's square and portrait figures (pipeline, age curves per cohort, the feature space) use
+        # the text width or most of a page
+        subprocess.run([sys.executable, os.path.join(HERE, "md_to_pdf.py"), base + ".md", "--tall-image-height", "19"],
+                       check=True)
 
 
 if __name__ == "__main__":

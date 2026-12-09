@@ -68,6 +68,17 @@ def _check_mil_supported(config, is_regression_task: bool) -> None:
                          "condition_on_abnormal or age_input")
     if m.head_type not in ("linear", "mlp", "multitask"):
         raise ValueError(f"mil.enabled needs head_type linear, mlp or multitask, got {m.head_type!r}")
+    if config.mil.window_features != "off":
+        if m.head_type != "linear":
+            raise ValueError("mil.window_features needs model.head_type=linear")
+        prefixes = tuple(m.trainable_prefixes or ())
+        if prefixes and not "window_feat.".startswith(prefixes):
+            # freeze_except would leave the feature projection at its random start
+            raise ValueError("mil.window_features with model.trainable_prefixes needs a prefix that covers "
+                             "'window_feat.' (the trained projection of the features)")
+        if config.optimizer.model_ema:
+            # the EMA copy is made before the feature statistics are fitted
+            raise ValueError("mil.window_features is not supported with optimizer.model_ema")
     if config.loss.regression_loss == "soft_label":
         raise ValueError("mil.enabled needs a scalar age loss, not soft_label")
     if config.trainer.enable_deepspeed or config.data.age_bin_sampling:
@@ -518,6 +529,15 @@ def main(config: FinetuneRunConfig, bundle=None):
     if mil_on and model_without_ddp.mil.needs_descriptors:
         from labram.train.train_mil import fit_descriptor_norm
         fit_descriptor_norm(model_without_ddp, loaders.train, device, config.mil.descriptor_fit_batches)
+    if mil_on and getattr(model_without_ddp, "window_feat", None) is not None:
+        # per-recording tables (mil.recording_features) of the cohort and of each external test set
+        from labram.data.test_sets import parse_test_sets
+        from labram.train.train_mil import load_recording_features
+        load_recording_features(model_without_ddp, [config.data.data_path] + [
+            p for _, p in parse_test_sets(config.evaluation.test_sets) if p], config.mil)
+    if mil_on and getattr(model_without_ddp, "window_feat", None) is not None and not config.trainer.eval:
+        from labram.train.train_mil import fit_window_features
+        fit_window_features(model_without_ddp, loaders.train, device, config.mil.feature_fit_batches, ch_names)
 
     if config.trainer.eval:
         # loaders.test may be a single loader or a list; normalize to a list.

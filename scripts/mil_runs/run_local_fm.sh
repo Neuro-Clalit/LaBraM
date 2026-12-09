@@ -9,6 +9,8 @@
 #                                                         # a variant: JOB names its folder and task
 #   ENCODER=reve5 FOLD=1 scripts/mil_runs/run_local_fm.sh # RV5_L1: REVE with its authors' protocol
 #                                                         # (docs Section 7.5, Table 7.9), any fold
+#   ENCODER=reve5f scripts/mil_runs/run_local_fm.sh       # RV5F_LN_L1: RV5_L1 + handcrafted window
+#                                                         # features (docs/window_features.md)
 #   scripts/mil_runs/run_local_fm.sh output.auto_resume=true   # continue after an interruption
 #
 # The run writes to /data/runs/heedb/fm_encoders/heedb_mil_<JOB>_fold<FOLD>_local_cv5/fold_<FOLD>
@@ -46,7 +48,17 @@ case $ENCODER in
          model.encoder.readout=attn model.encoder.probe_epochs=1 model.encoder.position_noise=0.0025
          mixup.alpha=1.0 trainer.batch_size=16 trainer.update_freq=2 mil.window_batch_size=128
          finetune_checkpoint.finetune=./checkpoints/reve-base.safetensors) ;;
-  *) echo "ENCODER: cbramod | reve | reve5" >&2; exit 1 ;;
+  # RV5F_LN_L1 of submit_grid.sh: RV5_L1 + the handcrafted window features of P4F_LN_L1. 100 fit
+  # batches of 16 recordings x 8 windows = the 12,800 fit windows of the P4F jobs.
+  reve5f) JOB=${JOB:-RV5F_LN_L1}
+    ENC=(model.model=reve_base_patch200 optimizer.lr=0.0005 optimizer.layer_decay=1.0
+         model.encoder.lr_scale=0.2 mil.head_lr_scale=2.8 optimizer.clip_grad=2.0
+         model.encoder.readout=attn model.encoder.probe_epochs=1 model.encoder.position_noise=0.0025
+         mixup.alpha=1.0 trainer.batch_size=16 trainer.update_freq=2 mil.window_batch_size=128
+         finetune_checkpoint.finetune=./checkpoints/reve-base.safetensors
+         mil.window_features=handcrafted mil.feature_dim=64 mil.feature_dropout=0.1
+         mil.feature_norm=layernorm mil.feature_fit_batches=100) ;;
+  *) echo "ENCODER: cbramod | reve | reve5 | reve5f" >&2; exit 1 ;;
 esac
 OUT=${OUT:-/data/runs/heedb/fm_encoders/$JOB}
 # BASE, PHASED4, CV and BAG of submit_grid.sh, then the encoder

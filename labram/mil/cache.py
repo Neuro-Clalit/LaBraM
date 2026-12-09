@@ -43,9 +43,10 @@ from einops import rearrange
 DESC_FUNCS = ("quality", "stft", "cwt")
 
 
-def first_windows(dataset, n: int) -> List[int]:
+def first_windows(dataset, n: int, keep=None) -> List[int]:
     """Indices of the first ``n`` windows (by window index) of every recording
-    of a window-selected dataset, in dataset order."""
+    of a window-selected dataset, in dataset order. ``keep``: only these recordings
+    (the list of every window of a 76k-recording training split takes several GB)."""
     from labram.data.window_selection import window_index
     from labram.eval.window_descriptors import TTAWindows
     data = TTAWindows(dataset, n_crops=0, pad=0)
@@ -53,6 +54,8 @@ def first_windows(dataset, n: int) -> List[int]:
     for i in range(len(data)):
         leaf, filename = data._locate(i)
         stem = os.path.basename(filename)[:-4].rsplit(leaf._recording_sep, 1)[0]
+        if keep is not None and stem not in keep:
+            continue
         by_rec[stem].append((window_index(filename, leaf._recording_sep), i))
     keep = [i for rows in by_rec.values() for _, i in sorted(rows)[:n]]
     return sorted(keep)
@@ -247,10 +250,10 @@ def build_cache(runs: Dict[str, str], data_path: str, out_dir: str, splits=("val
     for split in splits:
         dataset = ref.split(split)
         data = TTAWindows(dataset, n_crops=0, pad=0)
-        index = first_windows(dataset, n_train_windows) if split == "train" else list(range(len(data)))
         keep = recordings.get(split) if isinstance(recordings, dict) else recordings
+        keep = None if keep is None else set(keep)
+        index = first_windows(dataset, n_train_windows, keep) if split == "train" else list(range(len(data)))
         if keep is not None:
-            keep = set(keep)
             index = [i for i in index if data.stem(i) in keep]
         if max_windows:
             index = index[:max_windows]

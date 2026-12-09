@@ -23,6 +23,13 @@ A SageMaker run directory is the extracted ``model.tar.gz`` (``finetune/``).
 every window instead (the unfiltered benchmark). A run with session features
 reads them from its ``data.session_features`` inside ``--data-path``, or from
 ``--session-features``.
+
+``--recenter`` (bag runs with ``mil.window_features``): label-free re-centring of
+the handcrafted features on the scored data, nothing retrained. ``cov``: the
+tangent-space references of the band covariances are the Riemannian means of a
+sample of the scored split's windows instead of the training windows'; ``cov+mean``:
+also every feature's mean from that sample; ``recording``: each recording's
+covariances at the references of its own windows.
 """
 import argparse
 import dataclasses
@@ -144,6 +151,45 @@ def _predict_bags(model, dataset, ch_names, device, mil_cfg, batch_size=12, chan
     return torch.cat(preds).numpy(), torch.cat(targets).numpy(), recs
 
 
+RECENTER = ("cov", "cov+mean", "recording")
+
+
+def _recenter_features(model, dataset, ch_names, device, mil_cfg, mode, num_workers=8,
+                       max_recordings=400, per_recording=10, seed=0):
+    """Re-centre the model's handcrafted window features on the scored data
+    (``HandcraftedWindowFeatures.set_recentering``; labels are not read). ``cov`` /
+    ``cov+mean`` estimate the references from up to ``per_recording`` random windows of
+    up to ``max_recordings`` random recordings of ``dataset`` (seeded; the windows the
+    scoring reads). Returns the number of reference windows (0 for ``recording``)."""
+    from labram.data.bags import RecordingBagDataset, collate_bags
+    from labram.train.train_mil import prepare
+    m = getattr(model, "module", model)
+    branch = getattr(m, "window_feat", None)
+    if branch is None:
+        raise ValueError("--recenter needs a run with mil.window_features")
+    if mode == "recording":
+        branch.extract.set_recentering("recording")
+        return 0
+    bags = RecordingBagDataset(dataset, train=False, max_windows=mil_cfg.eval_max_windows)
+    pick = np.sort(np.random.default_rng(seed).permutation(len(bags))[:max_recordings])
+    loader = torch.utils.data.DataLoader(torch.utils.data.Subset(bags, pick.tolist()), batch_size=2,
+                                         shuffle=False, num_workers=num_workers, collate_fn=collate_bags)
+    g = torch.Generator().manual_seed(seed)
+    windows = []
+    with torch.no_grad():
+        for batch in loader:
+            x4, ci, bag, _, _ = prepare(batch, device, ch_names, None, m.mil, train=False)
+            x = branch.windows_uv(x4, ci)
+            rec = bag["mask"].nonzero(as_tuple=True)[0]
+            for b in rec.unique().tolist():
+                rows = (rec == b).nonzero().squeeze(1)
+                rows = rows[torch.randperm(len(rows), generator=g)[:per_recording].to(rows.device)]
+                windows.append(x[rows].cpu())
+    windows = torch.cat(windows)
+    branch.extract.recenter_on(windows, mean=mode == "cov+mean")
+    return len(windows)
+
+
 def _per_recording(pred, true, recs, target_stats, pred_stats=None):
     """Mean prediction per recording, in years. Targets are de-normalized with
     the evaluated data's stats; predictions with the stats the model was trained
@@ -200,7 +246,8 @@ def evaluate_run(run_dir, data_path, checkpoint, splits, device, batch_size, dat
                  train_data_path=None, window_qc=True, session_features=None, return_windows=False,
                  tokenizer_weight="./checkpoints/vqnsp.pth", stage_dir=None, num_workers=8,
                  class_probs=False, pred_stats=None, eval_minutes=None, windows_path=None,
-                 bag_batch_size=None, trim_start_sec=None, trim_end_sec=None, cv_fold=False):
+                 bag_batch_size=None, trim_start_sec=None, trim_end_sec=None, cv_fold=False,
+                 recenter=None):
     """Score one run on ``splits``. With ``return_windows`` each split also
     carries its window-level predictions (``windows``: names, recording ids,
     predicted / true age in years) and the result the run's window settings
@@ -214,7 +261,9 @@ def evaluate_run(run_dir, data_path, checkpoint, splits, device, batch_size, dat
     external recordings, e.g. TDBRAIN's 2-min files, would otherwise lose
     every window to the training 60 s + 60 s). ``cv_fold`` rebuilds the run's
     cross-validation fold from its ``cv_split.json`` (val = the fold's validation
-    recordings, as training scored them; test = the held-out test split)."""
+    recordings, as training scored them; test = the held-out test split).
+    ``recenter`` (one of ``RECENTER``): the handcrafted window features of a bag run
+    re-centred on each scored split (:func:`_recenter_features`)."""
     cfg = load_run_config(os.path.join(run_dir, "run_config.yaml"))
     cfg.data.data_path = data_path
     if stage_dir is not None:                 # e.g. "none": read in place, no NVMe copy
@@ -274,6 +323,9 @@ def evaluate_run(run_dir, data_path, checkpoint, splits, device, batch_size, dat
     model.to(device).eval()
 
     root = getattr(bundle.test, "root", data_path)
+    if getattr(cfg, "mil", None) is not None and cfg.mil.enabled:
+        from labram.train.train_mil import load_recording_features
+        load_recording_features(model, [root], cfg.mil)      # mil.recording_features of this cohort
     labels = load_label_lookup_for(root)
     result = {"epoch": state.get("epoch"), "splits": {},
               "pred_target_stats": pred_stats or bundle.target_stats,
@@ -282,11 +334,18 @@ def evaluate_run(run_dir, data_path, checkpoint, splits, device, batch_size, dat
     keep_logits = class_probs and cfg.model.head_type == "multitask"
     if keep_logits:
         result["class_names"] = list(cfg.model.multitask_head.class_names or [])
+    if recenter and not (getattr(cfg, "mil", None) is not None and cfg.mil.enabled):
+        raise ValueError("--recenter needs a bag run (mil.enabled) with mil.window_features")
     for split in splits:
         logits = [] if keep_logits else None
         if getattr(cfg, "mil", None) is not None and cfg.mil.enabled:
             if return_windows or keep_logits or session:
                 raise ValueError("bag (mil.enabled) runs are scored per recording only")
+            if recenter:
+                n_ref = _recenter_features(model, getattr(bundle, split), bundle.ch_names, device, cfg.mil,
+                                           recenter, num_workers=num_workers)
+                result.setdefault("recenter", {"mode": recenter, "reference_windows": {}})
+                result["recenter"]["reference_windows"][split] = n_ref
             win = {} if windows_path else None
             # whole recordings make large bags: fewer per batch
             bb = bag_batch_size or (2 if not cfg.data.eval_minutes else 12)
@@ -402,6 +461,10 @@ def main():
     ap.add_argument("--bag-encode-chunk", type=int, default=0,
                     help="windows encoded per pass for bag runs (0 = the model's default, 256); "
                          "windows are encoded independently, so the result does not change")
+    ap.add_argument("--recenter", choices=RECENTER, default=None,
+                    help="bag runs with mil.window_features: re-centre the handcrafted features on the scored "
+                         "data, label-free (cov = covariance references of the scored split, cov+mean = also "
+                         "the feature means, recording = each recording's own covariance references)")
     ap.add_argument("--nproc-per-node", type=int, default=1,
                     help="GPUs to predict on (one DDP process each; -1 = all visible GPUs). "
                          "Windows are sharded across processes and gathered on rank 0.")
@@ -435,7 +498,7 @@ def main():
                                      windows_path=(os.path.join(args.save_windows, f"{name}_{{split}}.parquet")
                                                    if args.save_windows else None),
                                      bag_batch_size=args.bag_batch_size, num_workers=args.num_workers,
-                                     cv_fold=args.cv_fold)
+                                     cv_fold=args.cv_fold, recenter=args.recenter)
         if not utils.is_main_process():
             continue
         for split, cohorts in results[name]["splits"].items():

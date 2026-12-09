@@ -28,6 +28,21 @@ class BagForwardMixin:
         return torch.cat([self.forward_features(x[i:i + n], channel_indices=channel_indices)
                           for i in range(0, x.shape[0], n)])
 
+    def join_window_features(self, h, x, channel_indices, frozen=False, stems=None):
+        """``h`` joined with the projected handcrafted features of the windows ``x``
+        (``mil.window_features``; ``self.window_feat`` set by
+        :func:`labram.train.train_mil.attach_mil`), or ``h`` itself without that
+        branch. ``x`` must be the model's raw input (µV / 100, before any
+        model-owned clip, re-reference or normalisation), so every encoder gets
+        the same features. ``frozen``: no gradient for the trained projection
+        (the attention-only epoch); ``stems``: the recording of every window
+        (``mil.recording_features``)."""
+        branch = getattr(self, 'window_feat', None)
+        if branch is None:
+            return h
+        f = branch(x, channel_indices, frozen=frozen, stems=stems)
+        return torch.cat((h, f.to(h.dtype)), dim=-1)
+
     def forward_bag(self, x, channel_indices, bag):
         """Recording-level MIL forward (``mil.*``; needs ``self.mil``, a
         :class:`labram.layers.bag_pool.MILPooling`).
@@ -38,7 +53,10 @@ class BagForwardMixin:
         window minutes; ``present`` ``[N, C]`` + ``ci_all`` to encode each
         window on its present channels (the channel-drop path); ``no_grad_encoder``
         (frozen encoder); ``mix`` ``(perm, lam)`` mixes the pooled embeddings of
-        bags (mixup). Returns ``(head output [B, ...], alpha [B, K], h [N, D])``.
+        bags (mixup); ``stems`` the recording of each bag. Returns ``(head output
+        [B, ...], alpha [B, K], h [N, D])``; with ``mil.window_features`` ``h`` is
+        the encoder's window feature joined with the projected handcrafted
+        features of the window (what the attention, the pool and the head read).
         """
         mask = bag['mask']
         ctx = torch.no_grad() if bag.get('no_grad_encoder') else contextlib.nullcontext()
@@ -60,6 +78,13 @@ class BagForwardMixin:
                     rows.append(idx)
                 order = torch.argsort(torch.cat(rows))
                 h = torch.cat([f.to(parts[0].dtype) for f in parts])[order]
+        if getattr(self, 'window_feat', None) is not None:
+            stems = bag.get('stems')
+            if stems is not None:            # the recording of every window, for mil.recording_features
+                stems = [stems[i] for i in mask.nonzero(as_tuple=True)[0].tolist()]
+            # from the full input: absent channels are zeros there, whatever subset was encoded
+            h = self.join_window_features(h, x, channel_indices, frozen=bool(bag.get('no_grad_encoder')),
+                                          stems=stems)
         b, k = mask.shape
         hb = h.new_zeros(b, k, h.shape[-1])
         hb = hb.index_put((mask.nonzero(as_tuple=True)), h)

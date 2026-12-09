@@ -182,6 +182,56 @@ def regression_target(criterion: nn.Module, target: torch.Tensor) -> torch.Tenso
     return pick(target) if callable(pick) else target
 
 
+class AgeGapCovariancePenalty:
+    """Penalty on the covariance between the target and the prediction error (the age gap).
+
+    A model trained on a squared or Huber error predicts the conditional mean of the target, so its
+    error ``e = prediction - target`` falls with the target: old recordings are predicted too young
+    and young ones too old. The penalty is ``weight * c^2`` with ``c = Cov(target, e)``; with a
+    z-scored target of unit variance ``c`` is the slope of the error on the target.
+
+    One training step's batch is too small to estimate ``c``: its sampling noise is of the size of
+    ``c`` itself, and the square of a batch covariance would mostly penalise the error variance of
+    the batch. ``c`` is therefore a running mean over steps (``momentum``, bias-corrected), and each
+    step contributes the gradient of ``c^2`` at that running value::
+
+        penalty = weight * (c_run^2 + 2 * c_run * (c_batch - stopgrad(c_batch)))
+
+    Its value is ``weight * c_run^2`` and its gradient ``2 * weight * c_run * d c_batch``. With
+    ``weight = 0`` the running covariance is still tracked (a monitor), and the penalty is zero.
+    One running value per process (each DDP rank keeps its own).
+    """
+
+    def __init__(self, weight: float = 0.0, momentum: float = 0.99):
+        if weight < 0 or not 0 <= momentum < 1:
+            raise ValueError("age-gap penalty: weight >= 0 and 0 <= momentum < 1 are required")
+        self.weight, self.momentum = float(weight), float(momentum)
+        self.mean, self.steps = 0.0, 0
+
+    @property
+    def covariance(self) -> float:
+        """The bias-corrected running covariance (0 before the first step)."""
+        return self.mean / (1 - self.momentum ** self.steps) if self.steps else 0.0
+
+    def __call__(self, prediction: torch.Tensor, target: torch.Tensor,
+                 penalise: bool = True) -> Tuple[torch.Tensor, float]:
+        """(penalty, running covariance) of one step. ``prediction`` / ``target``: ``[B]`` in the
+        units of the loss. ``penalise=False`` (or one sample): the step is not counted and the
+        penalty is zero."""
+        prediction, target = prediction.float().reshape(-1), target.detach().float().reshape(-1)
+        zero = prediction.new_zeros(())
+        if not penalise or prediction.numel() < 2:
+            return zero, self.covariance
+        error = prediction - target
+        batch = ((target - target.mean()) * (error - error.mean())).mean()
+        self.mean = self.momentum * self.mean + (1 - self.momentum) * float(batch.detach())
+        self.steps += 1
+        running = self.covariance
+        if self.weight <= 0:
+            return zero, running
+        return self.weight * (running ** 2 + 2 * running * (batch - batch.detach())), running
+
+
 def model_condition(criterion: nn.Module, target: torch.Tensor):
     """The extra model input a criterion takes from the target (the known
     normal/abnormal label for a label-conditioned age head), else ``None``."""

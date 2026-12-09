@@ -1,23 +1,31 @@
-"""P4 (LaBraM) against the fine-tuned CBraMod and REVE models: data and statistics of
-``notebooks/fm_encoder_summary.ipynb`` and ``docs/fm_encoder_summary.md``.
+"""LaBraM (P4 recipe, with and without handcrafted window features) against the fine-tuned CBraMod
+and REVE models: data and statistics of ``notebooks/fm_encoder_summary.ipynb`` and
+``docs/fm_encoder_summary.md``.
 
-The report compares three 5-fold cross-validation ensembles (``MAIN``); each member is the model
+The report compares three 5-fold cross-validation ensembles (``REPORT``); each member is the model
 of one fold of P4's 5-fold subject split at its best validation epoch:
 
-* ``P4ens (LaBraM)``   the mean of the 5 P4_L1 fold models (LaBraM-base, P4 recipe);
-* ``REVEens``          the mean of the 5 RV5_L1 fold models (REVE-base, its authors' protocol;
-                       ``REVE_CV``);
-* ``P4ens + REVEens``  the mean of the two ensembles (each encoder at equal weight).
+* ``P4Fens (LaBraM)``   the mean of the 5 P4F_LN_L1 fold models (LaBraM-base, P4 recipe, with the
+                        handcrafted window features of ``labram/layers/window_features.py`` joined
+                        to every window's class token; ``P4F_CV``);
+* ``REVEens``           the mean of the 5 RV5_L1 fold models (REVE-base, its authors' protocol;
+                        ``REVE_CV``);
+* ``P4Fens + REVEens``  the mean of the two ensembles (each encoder at equal weight).
+
+Until 8 Dec 2026 the report's LaBraM ensemble was ``P4ens (LaBraM)``, the 5 P4_L1 fold models
+without the features (``MAIN`` = P4ens, REVEens, P4ens + REVEens). Those columns are kept: the
+report shows what the features add, and the feature studies (``scripts/feature_pair_compare.py``,
+``feature_bias_compare.py``, ``ensemble_weights.py``) compare against them.
 
 Ensembles exist only on recordings no member trained on: the test split and the external cohorts.
 On the training cohort each fold model is scored on its own validation fold (``cv_validation``):
-every train/val recording once, by the P4 and the REVE model that did not train on it (out of
-fold), and ``P4 + REVE`` = the mean of those two models (the fold-level analogue of
-``P4ens + REVEens``).
-Single fold models: ``P4 (LaBraM)`` = P4_L1 fold 0 (best epoch 15), ``CBraMod`` = CB5_L1 fold 0
-(best epoch 12), ``REVE`` = RV5_L1 fold 0 (best epoch 10) (``SINGLE``); all fold models of both
-encoders are columns ``P4 f<k>`` / ``REVE f<k>`` of ``test_split`` and ``external`` (``cv_single``
-pairs them fold by fold).
+every train/val recording once, by the P4, the P4F and the REVE model that did not train on it
+(out of fold), and ``P4F + REVE`` / ``P4 + REVE`` = the mean of two of those models (the fold-level
+analogue of ``P4Fens + REVEens`` / ``P4ens + REVEens``).
+Single fold models: ``P4F (LaBraM)`` = P4F_LN_L1 fold 0 (best epoch 15), ``P4 (LaBraM)`` = P4_L1
+fold 0 (best epoch 15), ``CBraMod`` = CB5_L1 fold 0 (best epoch 12), ``REVE`` = RV5_L1 fold 0 (best
+epoch 10) (``SINGLE``); all fold models are columns ``P4F f<k>`` / ``P4 f<k>`` / ``REVE f<k>`` of
+``test_split`` and ``external`` (``cv_single`` pairs them fold by fold).
 
 Sets: ``heldout`` = the adult recordings of the training cohort (Temple + Harvard) that no fold-0
 model trained on, i.e. fold 0's validation fold and the test split; ``test`` = the test split
@@ -53,6 +61,11 @@ RUNS = {
 }
 EXT_TAG = {"CBraMod": ("cb5", "CB5_L1_f0"), "REVE": ("rv5", "RV5_L1_f0")}
 FM_RUNS = "/data/runs/heedb/fm_encoders"
+# P4F_LN_L1 fold k (P4 + handcrafted window features, layer-normalised): run folder with
+# train_state.json, analysis/val_bag_weights_epoch<best>.parquet (its validation fold) and
+# eval/{own,<cohort>}.json (test split and external cohorts, scripts/mil_runs/eval_feature_folds.sh)
+P4F_RUNS = "/data/runs/heedb/feature_candidates/runs"
+P4F_CV = {k: f"{P4F_RUNS}/P4F_LN_L1" + (f"_f{k}" if k else "") for k in range(5)}
 # RV5_L1 fold k: run folder, best validation epoch, tag of its external scores (key RV5_L1_f<k>)
 REVE_CV = {
     0: (f"{FM_RUNS}/heedb_mil_RV5_L1_fold0_local_cv5/fold_0", 10, "rv5"),
@@ -69,11 +82,15 @@ NAME = {"lemon": "LEMON", "dortmund": "Dortmund", "tdbrain": "TDBRAIN", "srm": "
 P4, CB, RV = "P4 (LaBraM)", "CBraMod", "REVE"
 P4ENS, REVEENS, BOTH = "P4ens (LaBraM)", "REVEens", "P4ens + REVEens"
 PAIR = "P4 + REVE"                  # out of fold: the mean of the P4 and the REVE model of one fold
-SINGLE = [P4, CB, RV]
-MAIN = [P4ENS, REVEENS, BOTH]
-# reference palette (dataviz skill), validated for all pairs of MAIN (CVD and normal vision); an
+P4F, P4FENS, BOTHF = "P4F (LaBraM)", "P4Fens (LaBraM)", "P4Fens + REVEens"     # P4 + window features
+PAIRF = "P4F + REVE"                # out of fold: the mean of the P4F and the REVE model of one fold
+SINGLE = [P4, CB, RV, P4F]
+MAIN = [P4ENS, REVEENS, BOTH]       # the report's ensembles until 8 Dec 2026 (LaBraM without the features)
+REPORT = [P4FENS, REVEENS, BOTHF]   # the report's ensembles
+# reference palette (dataviz skill), validated for all pairs of REPORT (CVD and normal vision); an
 # encoder keeps its colour as single model and as ensemble; CBraMod appears only in tables
-COLOR = {P4: "#00b894", RV: "#257de0", CB: "#6a4ce2", P4ENS: "#00b894", REVEENS: "#257de0", BOTH: "#f47230"}
+COLOR = {P4: "#00b894", RV: "#257de0", CB: "#6a4ce2", P4ENS: "#00b894", REVEENS: "#257de0", BOTH: "#f47230",
+         P4F: "#00b894", P4FENS: "#00b894", BOTHF: "#f47230", PAIRF: "#f47230"}
 STATUS_COLOR = {"normal": "#008a17", "unlabelled": "#6a4ce2", "abnormal": "#ec4647"}
 GROUP_COLOR = {"reference": "#4d4d4d", "stroke": "#ee7fac", "epilepsy": "#008a17", "dementia": "#6a4ce2"}
 INK, MUTED, GRID = "#191919", "#666666", "#e4e3df"
@@ -115,6 +132,9 @@ def heldout(min_age=18.0):
     parts = []
     for i, split in enumerate(("val", "test")):
         cols = {m: read_predictions(paths[i], split) for m, paths in RUNS.items()}
+        cols[P4F] = _p4f_fold_val(0) if split == "val" else _p4f_fold_test(0)
+        if set(cols[P4F].index) != set(cols[P4].index):
+            raise ValueError(f"fold 0, {split}: P4F and P4 scored different recordings")
         part = pd.DataFrame(cols).dropna()
         parts.append(part.assign(split=split))
     pred = pd.concat(parts)
@@ -146,25 +166,46 @@ def _reve_fold_val(k):
     return bag_predictions(os.path.join(run, "analysis", f"val_bag_weights_epoch{epoch:02d}.parquet"))
 
 
+def _p4f_fold_val(k):
+    d = P4F_CV[k]
+    return bag_predictions(os.path.join(d, "analysis", f"val_bag_weights_epoch{_best_epoch(d):02d}.parquet"))
+
+
+def _p4f_scores(k, name):
+    """Recording -> predicted age of the P4F fold model in ``eval/<name>.json`` (one model per file)."""
+    path = os.path.join(P4F_CV[k], "eval", f"{name}.json")
+    res = json.load(open(path))
+    if len(res) != 1:
+        raise ValueError(f"{path}: expected one model, found {sorted(res)}")
+    (_, model), = res.items()
+    return pd.Series(model["splits"]["test"]["predictions"], dtype=float)
+
+
+def _p4f_fold_test(k):
+    return _p4f_scores(k, "own")
+
+
 def cv_validation(min_age=0.0):
-    """Out-of-fold predictions: every recording of the five validation folds with the P4 and the
-    REVE model of its fold (each selected on that fold), their mean (``PAIR``) and the fold number;
-    cohort columns as ``heldout``. Both models of a fold must have scored the same recordings."""
+    """Out-of-fold predictions: every recording of the five validation folds with the P4, the P4F
+    and the REVE model of its fold (each selected on that fold), the means ``PAIR`` (P4 and REVE)
+    and ``PAIRF`` (P4F and REVE) and the fold number; cohort columns as ``heldout``. The models of
+    a fold must have scored the same recordings."""
     _scripts()
     from pathology_brain_age import load_cohort
     cohort, _ = load_cohort(COHORT, "multitask_targets_v2.npz", min_age)
     parts = []
     for k in FOLDS:
-        p4, rv = _p4_fold_val(k), _reve_fold_val(k)
-        if set(p4.index) != set(rv.index):
-            raise ValueError(f"fold {k}: P4 and REVE scored different validation recordings")
-        parts.append(pd.DataFrame({P4: p4.reindex(rv.index), RV: rv, "fold": k}))
+        p4, rv, p4f = _p4_fold_val(k), _reve_fold_val(k), _p4f_fold_val(k)
+        if set(p4.index) != set(rv.index) or set(p4f.index) != set(rv.index):
+            raise ValueError(f"fold {k}: P4, P4F and REVE scored different validation recordings")
+        parts.append(pd.DataFrame({P4: p4.reindex(rv.index), RV: rv, P4F: p4f.reindex(rv.index), "fold": k}))
     pred = pd.concat(parts)
     if pred.index.has_duplicates:
         raise ValueError("a recording is in two validation folds")
     cohort = cohort.drop(columns=[c for c in ("split",) if c in cohort])
     x = cohort.join(pred, how="inner")
     x[PAIR] = (x[P4] + x[RV]) / 2
+    x[PAIRF] = (x[P4F] + x[RV]) / 2
     return x
 
 
@@ -185,15 +226,18 @@ def _reve_fold_test(k):
     return bag_predictions(os.path.join(run, "analysis", f"test_bag_weights_epoch{epoch:02d}.parquet"))
 
 
-def _add_cv(x, p4_folds, reve_folds):
-    """The fold models as columns ``P4 f<k>`` / ``REVE f<k>`` and the ensembles built from them."""
-    if p4_folds.isna().any().any() or reve_folds.isna().any().any():
+def _add_cv(x, p4_folds, reve_folds, p4f_folds):
+    """The fold models as columns ``P4 f<k>`` / ``REVE f<k>`` / ``P4F f<k>`` and the ensembles built
+    from them."""
+    if p4_folds.isna().any().any() or reve_folds.isna().any().any() or p4f_folds.isna().any().any():
         raise ValueError("a fold model lacks a recording")
     for k in FOLDS:
-        x[f"P4 f{k}"], x[f"REVE f{k}"] = p4_folds[k], reve_folds[k]
+        x[f"P4 f{k}"], x[f"REVE f{k}"], x[f"P4F f{k}"] = p4_folds[k], reve_folds[k], p4f_folds[k]
     x[P4ENS] = p4_folds.mean(axis=1)
     x[REVEENS] = reve_folds.mean(axis=1)
     x[BOTH] = (x[P4ENS] + x[REVEENS]) / 2
+    x[P4FENS] = p4f_folds.mean(axis=1)
+    x[BOTHF] = (x[P4FENS] + x[REVEENS]) / 2
     return x
 
 
@@ -203,7 +247,8 @@ def test_split(min_age=18.0):
     x = x[x["split"] == "test"].copy()
     p4 = pd.DataFrame({0: x[P4], **{k: _p4_fold_test(k).reindex(x.index) for k in FOLDS[1:]}})
     reve = pd.DataFrame({k: _reve_fold_test(k).reindex(x.index) for k in FOLDS})
-    return _add_cv(x, p4, reve), groups
+    p4f = pd.DataFrame({k: _p4f_fold_test(k).reindex(x.index) for k in FOLDS})
+    return _add_cv(x, p4, reve, p4f), groups
 
 
 def _json_predictions(path, prefix):
@@ -234,8 +279,10 @@ def external(min_age=18.0):
         reve = pd.DataFrame({k: _json_predictions(os.path.join(EVAL, f"{cohort}_all_{tag}.json"),
                                                   f"RV5_L1_f{k}")[f"RV5_L1_f{k}"].reindex(f.index)
                              for k, (_, _, tag) in REVE_CV.items()})
-        x = _add_cv(x, p4, reve)
-        if x[SINGLE + MAIN + ["age"]].isna().any().any():
+        p4f = pd.DataFrame({k: _p4f_scores(k, cohort).reindex(f.index) for k in FOLDS})
+        x[P4F] = p4f[0]
+        x = _add_cv(x, p4, reve, p4f)
+        if x[SINGLE + MAIN + REPORT + ["age"]].isna().any().any():
             raise ValueError(f"{cohort}: the models were not scored on the same recordings")
         out.append(x[x["age"] >= min_age])
     return pd.concat(out)
@@ -315,18 +362,20 @@ def rule(harvard, lemon, dortmund):
     return f"fails ({', '.join(worse)})" if worse else "passes"
 
 
-def cv_single(test, ext, cluster="subject"):
-    """One row per fold: REVE fold k against P4 fold k. Validation = the difference of their logged
-    best validation MAEs (each fold's own recordings, no interval); the other columns are paired
-    differences (Δ, lo, hi) with a 95 % people-bootstrap interval, and the decision rule."""
+def cv_single(test, ext, cluster="subject", model="REVE", ref="P4F"):
+    """One row per fold: ``model`` fold k against ``ref`` fold k (``REVE``, ``P4F`` or ``P4``).
+    Validation = the difference of their logged best validation MAEs (each fold's own recordings, no
+    interval); the other columns are paired differences (Δ, lo, hi) with a 95 % people-bootstrap
+    interval, and the decision rule."""
+    run_dir = {"REVE": lambda k: REVE_CV[k][0], "P4F": lambda k: P4F_CV[k],
+               "P4": lambda k: os.path.join(P4_CV, f"fold_{k}", "cv", f"fold_{k}")}
     sets = [("Test, Harvard", test[test["family"] == "harvard"]), ("Test, Temple", test[test["family"] == "temple"])]
     sets += [(NAME[c], ext[ext["cohort"] == c]) for c in ("lemon", "dortmund", "tdbrain")]
     rows = []
-    for k, (run, _, _) in REVE_CV.items():
-        p4_val = logged_val(os.path.join(P4_CV, f"fold_{k}", "cv", f"fold_{k}"))
-        row = {"Fold": k, "Validation": logged_val(run) - p4_val}
+    for k in FOLDS:
+        row = {"Fold": k, "Validation": logged_val(run_dir[model](k)) - logged_val(run_dir[ref](k))}
         for name, s in sets:
-            row[name] = paired_delta(s[f"REVE f{k}"] - s["age"], s[f"P4 f{k}"] - s["age"], s[cluster])
+            row[name] = paired_delta(s[f"{model} f{k}"] - s["age"], s[f"{ref} f{k}"] - s["age"], s[cluster])
         row["Decision rule"] = rule(row["Test, Harvard"], row["LEMON"], row["Dortmund"])
         rows.append(row)
     return pd.DataFrame(rows).set_index("Fold")
@@ -356,19 +405,20 @@ def bias_corrected(x, fit, models, degree=1, source=None):
 
 
 # out of fold, each ensemble is represented by the fold models it averages (``cv_validation``)
-OOF_SOURCE = {P4ENS: P4, REVEENS: RV, BOTH: PAIR}
+OOF_SOURCE = {P4ENS: P4, REVEENS: RV, BOTH: PAIR, P4FENS: P4F, BOTHF: PAIRF}
 
 
-def gemein(x, models, oof, degree=2, status=("normal",)):
+def gemein(x, models, oof, degree=2, status=("normal",), source=None):
     """``x`` with the age-bias correction of Gemein et al. 2024 ("gap quad, normal"; report
     Eqs. (2.6), (2.7)): the quadratic of the gap on the real age, fitted on the out-of-fold
     predictions (``cv_validation``) of the recordings with a ``status`` report, subtracted from each
-    prediction. An ensemble's curve is fitted on its fold models (``OOF_SOURCE``): every recording
-    there is scored by the models of the fold that held it out, as the test split is by the
-    ensemble. ``labram/eval/research_summary.py::bias_corrected_test`` is the same correction for
-    the TUAB experiments."""
+    prediction. An ensemble's curve is fitted on its fold models (``source``, default
+    ``OOF_SOURCE``: ensemble -> column of ``oof``): every recording there is scored by the models of
+    the fold that held it out, as the test split is by the ensemble.
+    ``labram/eval/research_summary.py::bias_corrected_test`` is the same correction for the TUAB
+    experiments."""
     fit = oof if status is None else oof[oof["label"].isin(status)]
-    return bias_corrected(x, fit, models, degree, OOF_SOURCE)
+    return bias_corrected(x, fit, models, degree, source or OOF_SOURCE)
 
 
 def gap_line(x, model, ages=(25, 70)):
@@ -450,20 +500,39 @@ def reference_corrected(x, models, degree=2, folds=5, cluster="subject", seed=0,
     return out
 
 
-def reference_from_oof(x, models, oof, degree=2, by="family"):
+def reference_from_oof(x, models, oof, degree=2, by="family", source=None):
     """quad-ref for the ensembles on the test split (report Eqs. (6.4), (6.5)): per source (column
     ``by``), each prediction minus the polynomial of the gap on the real age fitted on the fit set
     (``reference_fit_set``) of that source's out-of-fold recordings ``oof``, scored by the
-    ensemble's fold models (``OOF_SOURCE``), as ``gemein`` does for quad-norm. The test split is not
-    part of ``oof``, so no cross-fitting is needed. ``by=None`` fits one curve on the fit sets of
-    all sources together (the external cohorts, which belong to neither source)."""
+    ensemble's fold models (``source``, default ``OOF_SOURCE``), as ``gemein`` does for quad-norm.
+    The test split is not part of ``oof``, so no cross-fitting is needed. ``by=None`` fits one curve
+    on the fit sets of all sources together (the external cohorts, which belong to neither source)."""
     out = x.copy()
     fit = oof[reference_fit_set(oof)]
+    source = source or OOF_SOURCE
     if by is None:
-        return bias_corrected(x, fit, models, degree, OOF_SOURCE)
+        return bias_corrected(x, fit, models, degree, source)
     for s, xs in x.groupby(by):
-        out.loc[xs.index, models] = bias_corrected(xs, fit[fit[by] == s], models, degree, OOF_SOURCE)[models]
+        out.loc[xs.index, models] = bias_corrected(xs, fit[fit[by] == s], models, degree, source)[models]
     return out
+
+
+def report_corrections(test, ext, models, oof, source=None):
+    """name -> (test split, external recordings) after each age-bias correction of the technical
+    report's Tables 33 and 34, in its order: ``none``; ``lin-all`` (Eq. (2.5): the line of the gap on
+    the real age, cross-fitted by person inside ``test`` and fitted on ``test`` for the external
+    cohorts); ``quad-norm`` (``gemein``: a quadratic fitted on the out-of-fold normal reports);
+    ``quad-norm-H`` (the same on Harvard's out-of-fold normal reports); ``quad-ref``
+    (``reference_from_oof``: per source on the test split, one pooled curve for the external
+    cohorts). ``source`` maps each of ``models`` to the column of ``oof`` holding its fold models."""
+    harvard = oof[oof["family"] == "harvard"]
+    return {"none": (test, ext),
+            "lin-all": (corrected(test, models), corrected(ext, models, fit=test)),
+            "quad-norm": (gemein(test, models, oof, source=source), gemein(ext, models, oof, source=source)),
+            "quad-norm-H": (gemein(test, models, harvard, source=source),
+                            gemein(ext, models, harvard, source=source)),
+            "quad-ref": (reference_from_oof(test, models, oof, source=source),
+                         reference_from_oof(ext, models, oof, by=None, source=source))}
 
 
 def group_band_gap(x, groups, models, cluster="subject"):
@@ -485,10 +554,11 @@ def group_band_gap(x, groups, models, cluster="subject"):
 def ensemble_json(x, path, models=None):
     """Write the predictions of ``models`` on ``x`` (the test split) in the format of
     ``scripts/eval_age_by_cohort.py`` (``{run: {"splits": {"test": {"predictions": ...}}}}``) for
-    ``scripts/fm_pathology_compare.py``; run names without spaces (``P4ens``, ``REVEens``, ``Both``)."""
-    names = {P4ENS: "P4ens", REVEENS: "REVEens", BOTH: "Both"}
+    ``scripts/fm_pathology_compare.py``; run names without spaces (``P4Fens``, ``REVEens``, ``Both``
+    for the report's three; ``P4ens``, ``BothP4`` for the ensembles without the features)."""
+    names = {P4FENS: "P4Fens", REVEENS: "REVEens", BOTHF: "Both", P4ENS: "P4ens", BOTH: "BothP4"}
     out = {names.get(m, m): {"splits": {"test": {"predictions": x[m].astype(float).to_dict()}}}
-           for m in (models or MAIN)}
+           for m in (models or REPORT)}
     os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
     with open(path, "w") as fh:
         json.dump(out, fh)
