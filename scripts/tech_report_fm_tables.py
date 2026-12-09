@@ -1,30 +1,31 @@
-"""Tables 14, 34-38 and 39 of the technical report: the final models (LaBraM with window features,
-REVE and their mean) per cohort, and the encoder comparison of Section 6.8.
+"""Tables 2, 4, 20, 21, 25, 32 and 33 of the technical report: the final models (LaBraM with window
+features, REVE and their mean) per cohort (Section 2.3), the comparison with published work (Section 2.2)
+and the encoder comparison of Section 5.4.
 
 The encoder comparison of ``docs/fm_encoder_summary.md`` (``labram/eval/fm_compare.py``)
 re-scored in the technical report's protocol: adults only, the first 5 minutes in-domain,
 every window externally, TDBRAIN and Dortmund as sessions (mean of a session's files, the
-units of Table 15). The LaBraM ensemble is P4F, the five P4 fold models with handcrafted
+units of Table 17). The LaBraM ensemble is P4F, the five P4 fold models with handcrafted
 window features (``fm_compare.REPORT``). Writes the intermediate CSVs and ``tables.md`` (the
 Markdown rows that go into ``docs/tech_report/brain_age_tech_report.src.md``) to ``--out``:
 
-* Table 14 -- the P4, P4F, REVE and P4F + REVE ensembles by cohort and subset, MAE (R^2), with
+* Table 4 -- the P4, P4F, REVE and P4F + REVE ensembles by cohort and subset, MAE (R^2), with
   the best published MAE (``main.csv``: MAE with its 95 % interval over people, R^2, mean gap, r;
   ``binned.csv``: mean prediction per 5-year age bin and cohort, the data of the report's
   predicted-against-true-age figure). ``scripts/tech_report_final_figures.py`` draws from both;
-* Table 34 -- the P4F, REVE and P4F + REVE ensembles by cohort and subset, MAE (R^2) and
+* Table 20 -- the P4F, REVE and P4F + REVE ensembles by cohort and subset, MAE (R^2) and
   the paired-bootstrap Delta against the P4F ensemble (``A.csv``; CBraMod against P4F
   fold 0 in ``D.csv``, quoted in the text);
-* Table 35 -- the same by age group, MAE (mean gap) (``B.csv``);
-* Table 36 -- mean absolute corrected gap after quad-norm per ensemble and for the
+* Table 21 -- the same by age group, MAE (mean gap) (``B.csv``);
+* Table 32 -- mean absolute corrected gap after quad-norm per ensemble and for the
   P4F + REVE ensemble after lin-all / quad-norm-H / quad-ref (``C.csv``);
-* Table 37 -- the P4F + REVE ensemble by age group under each correction (``Cband_*.csv``);
-* Table 38 -- selected groups of the out-of-fold pathology tables
+* Table 33 -- the P4F + REVE ensemble by age group under each correction (``Cband_*.csv``);
+* Table 25 -- selected groups of the out-of-fold pathology tables
   ``docs/data/fm_encoders/tables/table_6_{3,4}.md`` (``fm_compare.group_band_gap``);
-* Table 39 -- the best model against the best published MAE per cohort (``PUBLISHED``, ``main.csv``).
+* Table 2 -- the best model against the best published MAE per cohort (``PUBLISHED``, ``main.csv``).
 
 Quoted in the text: what the features add, the P4F ensemble against the P4 ensemble of
-Table 15 and P4F + REVE against P4 + REVE, per set (``F.csv``) and per age group
+Table 17 and P4F + REVE against P4 + REVE, per set (``F.csv``) and per age group
 (``Fband.csv``), and after each correction (``Fcorr.csv``; the age groups of each healthy
 external cohort before and after lin-all in ``Fyoung.csv``).
 
@@ -49,11 +50,11 @@ from labram.eval import fm_compare as fc  # noqa: E402
 
 M = fc.REPORT                                   # P4Fens, REVEens, P4Fens + REVEens
 OLD = [fc.P4ENS, fc.BOTH]                       # the ensembles without the window features
-FINAL = [fc.P4ENS, fc.P4FENS, fc.REVEENS, fc.BOTHF]   # Table 14: the attention ensemble and what was added to it
+FINAL = [fc.P4ENS, fc.P4FENS, fc.REVEENS, fc.BOTHF]   # Table 4: the attention ensemble and what was added to it
 SHORT = {fc.P4ENS: "P4 ens.", fc.P4FENS: "P4F ens.", fc.REVEENS: "REVE ens.", fc.BOTHF: "P4F + REVE ens."}
 OPEN_MIN_N = 10                                 # age bins of the open cohorts (no data use agreement) in binned.csv
 BIN_WIDTH = {"temple": 10.0, "srm": 10.0}       # years; 5 elsewhere (the small test sets need wider bins)
-# Published EEG brain-age results per row of Table 14: (row, study, citation key, protocol, MAE, kind, R^2 or
+# Published EEG brain-age results per row of Table 4: (row, study, citation key, protocol, MAE, kind, R^2 or
 # None when the paper gives none). ``kind``: "within" = trained and tested on the cohort, "zero-shot" = trained
 # elsewhere, "unclear" = protocol not stated for this cohort, "abstract" = conference abstract without a method
 # description (never the reference).
@@ -74,17 +75,15 @@ PUBLISHED = [
     ("Dortmund", "Azami and Zandbagleh", "azami2025dortmund", "trained on Dortmund, conference abstract", 2.24,
      "abstract", 0.91),
     ("CHBP", "Engemann et al.", "engemann2022benchmark", "10-fold cross-validation inside CHBP, i.e. out-of-fold "
-     "predictions of models trained on the other 90 % of CHBP (Table 40)", 6.48, "within", 0.18),
+     "predictions of models trained on the other 90 % of CHBP (Table 3)", 6.48, "within", 0.18),
 ]
-# Shorter protocol text for Table 14's narrow "best published" column (Table 39 gives the full one).
-TABLE14_PROTOCOL = {"LEMON": "trained on LEMON, out of fold", "CHBP": "trained on CHBP, out of fold"}
 SOTA_ROWS = [("Temple, normal report", "Temple, normal report", "in-domain"),
              ("Temple, abnormal report", "Temple, abnormal report", "in-domain"),
              ("Harvard, all", "Harvard", "in-domain"), ("TDBRAIN", "TDBRAIN", "zero-shot"),
              ("LEMON", "LEMON", "zero-shot"), ("Dortmund", "Dortmund", "zero-shot"), ("SRM", "SRM", "zero-shot"),
              ("CHBP", "CHBP", "zero-shot")]
 FEATURE_PAIRS = [(fc.P4FENS, fc.P4ENS), (fc.BOTHF, fc.BOTH)]
-FOUR = ["tdbrain", "lemon", "dortmund", "srm"]  # the external cohorts pooled in Table 25
+FOUR = ["tdbrain", "lemon", "dortmund", "srm"]  # the external cohorts pooled in Tables 18 and 21
 CORRECTIONS = ["none", "lin-all", "quad-norm", "quad-norm-H", "quad-ref"]
 ROWS = [("Temple, in-domain", "all", "Temple, all"), ("", "normal report", "Temple, normal report"),
         ("", "abnormal report", "Temple, abnormal report"),
@@ -116,7 +115,7 @@ def sessions(e: pd.DataFrame, cols, meta) -> pd.DataFrame:
 
 
 def sets(t: pd.DataFrame, e: pd.DataFrame):
-    """The rows of Tables 14, 34 and 36: source x report status, then each external cohort."""
+    """The rows of Tables 4, 20 and 32: source x report status, then each external cohort."""
     s = []
     for fam, name in (("temple", "Temple"), ("harvard", "Harvard")):
         f = t[t.family == fam]
@@ -135,7 +134,7 @@ def sets(t: pd.DataFrame, e: pd.DataFrame):
 
 
 def band_sets(t: pd.DataFrame, e4: pd.DataFrame):
-    """The rows of Tables 35 and 37: age groups of the test split and of the four pooled cohorts."""
+    """The rows of Tables 21 and 33: age groups of the test split and of the four pooled cohorts."""
     out = []
     for name, x in (("Temple + Harvard", t), ("TDBRAIN, LEMON, Dortmund, SRM", e4)):
         for lo, hi, lab in fc.BANDS:
@@ -156,22 +155,22 @@ def compute(out: str) -> None:
             for c in ("tdbrain", "dortmund")}
     e = sessions(ext, M + OLD + [fc.P4F, fc.CB], meta)
     s = sets(test, e)
-    a = fc.compare(s, M, deltas=[fc.REVEENS, fc.BOTHF], ref=fc.P4FENS)        # Table 34
+    a = fc.compare(s, M, deltas=[fc.REVEENS, fc.BOTHF], ref=fc.P4FENS)        # Table 20
     for n, x in s:
         for m in M:
             a.loc[n, f"R2 {m}"] = r2(x, m)
     a.to_csv(os.path.join(out, "A.csv"))
-    summary(s, FINAL).to_csv(os.path.join(out, "main.csv"))                   # Tables 14 and 39
+    summary(s, FINAL).to_csv(os.path.join(out, "main.csv"))                   # Tables 4 and 2
     binned(test, e, FINAL).to_csv(os.path.join(out, "binned.csv"), index=False)
     fc.compare(s, [fc.P4F, fc.CB], deltas=[fc.CB], ref=fc.P4F).to_csv(os.path.join(out, "D.csv"))
     bs = band_sets(test, e[e.cohort.isin(FOUR)])
     features(s, bs).to_csv(os.path.join(out, "F.csv"))                        # what the features add
-    b = fc.compare(bs, M, deltas=[fc.REVEENS, fc.BOTHF], ref=fc.P4FENS)       # Table 35
+    b = fc.compare(bs, M, deltas=[fc.REVEENS, fc.BOTHF], ref=fc.P4FENS)       # Table 21
     for n, x in bs:
         for m in M:
             b.loc[n, f"bias {m}"] = (x[m] - x.age).mean()
     b.to_csv(os.path.join(out, "B.csv"))
-    corr = fc.report_corrections(test, ext, M + OLD, oof)                     # Tables 36, 37
+    corr = fc.report_corrections(test, ext, M + OLD, oof)                     # Tables 32, 33
     rows, feat, young = {}, [], []
     for k, (t, x) in corr.items():
         ek = sessions(x, M + OLD, meta)
@@ -265,7 +264,7 @@ def bold(vals):
 
 
 def best_published() -> dict:
-    """Per row of Table 14: (study, citation key, protocol, MAE) of the lowest published MAE from a
+    """Per row of Table 4: (study, citation key, protocol, MAE) of the lowest published MAE from a
     paper with a method description."""
     best = {}
     for row, study, key, protocol, mae, kind, _ in PUBLISHED:
@@ -281,16 +280,14 @@ def markdown(out: str) -> str:
     c = pd.read_csv(os.path.join(out, "C.csv"), header=[0, 1], index_col=0)
     main = pd.read_csv(os.path.join(out, "main.csv"), index_col=0)
     best = best_published()
-    lines = ["Table 14", "",
-             "| cohort | subset | n | " + " | ".join(SHORT[m] for m in FINAL) + " | best published |",
-             "|---|---|---|---|---|---|---|---|"]
+    lines = ["Table 4", "",
+             "| cohort | subset | n | " + " | ".join(SHORT[m] for m in FINAL) + " |",
+             "|---|---|---|---|---|---|---|"]
     for coh, sub, r in ROWS:
         bv = bold([main.loc[r, f"MAE {m}"] for m in FINAL])
         cells = [f"{bv[i]} ({minus(format(main.loc[r, 'R2 ' + m], '.2f'))})" for i, m in enumerate(FINAL)]
-        pub = (f"{best[r][3]:.2f}, {TABLE14_PROTOCOL.get(r, best[r][2])} [@{best[r][1]}]"
-               if r in best else "")
-        lines.append(f"| {coh} | {sub} | {int(main.loc[r, 'n']):,} | " + " | ".join(cells) + f" | {pub} |")
-    lines += ["", "Table 39", "",
+        lines.append(f"| {coh} | {sub} | {int(main.loc[r, 'n']):,} | " + " | ".join(cells) + " |")
+    lines += ["", "Table 2", "",
               "| cohort | ours is | best published MAE | study and its protocol | ours, MAE [95 % interval] "
               "| ours, $R^2$ | ours minus published |",
               "|---|---|---|---|---|---|---|"]
@@ -304,7 +301,7 @@ def markdown(out: str) -> str:
                          f"{signed(main.loc[r, 'MAE ' + bo] - mae)} |")
         else:
             lines.append(f"| {name} | {setting} | – | none found | {ours} | {fit} | – |")
-    lines += ["", "Table 34", "",
+    lines += ["", "Table 20", "",
              "| cohort | subset | n | P4F ens. | REVE ens. | P4F + REVE ens. | Δ REVE ens. | Δ P4F + REVE ens. |",
              "|---|---|---|---|---|---|---|---|"]
     for coh, sub, r in ROWS:
@@ -312,7 +309,7 @@ def markdown(out: str) -> str:
         cells = [f"{bv[i]} ({minus(format(a.loc[r, 'R2 ' + m], '.2f'))})" for i, m in enumerate(M)]
         lines.append(f"| {coh} | {sub} | {int(a.loc[r, 'n']):,} | " + " | ".join(cells)
                      + f" | {delta(a, rv, r)} | {delta(a, bo, r)} |")
-    lines += ["", "Table 35", "",
+    lines += ["", "Table 21", "",
               "| set | age | n | P4F ens. | REVE ens. | P4F + REVE ens. | Δ REVE ens. | Δ P4F + REVE ens. |",
               "|---|---|---|---|---|---|---|---|"]
     for r in b.index:
@@ -321,7 +318,7 @@ def markdown(out: str) -> str:
         cells = [f"{bv[i]} ({signed(b.loc[r, 'bias ' + m], 1)})" for i, m in enumerate(M)]
         lines.append(f"| {s if age == '18–29' else ''} | {age} | {int(b.loc[r, 'n']):,} | " + " | ".join(cells)
                      + f" | {delta(b, rv, r)} | {delta(b, bo, r)} |")
-    lines += ["", "Table 36", "",
+    lines += ["", "Table 32", "",
               "| cohort | subset | P4F ens., quad-norm | REVE ens., quad-norm | P4F + REVE ens., quad-norm "
               "| P4F + REVE ens., lin-all | P4F + REVE ens., quad-norm-H | P4F + REVE ens., quad-ref |",
               "|---|---|---|---|---|---|---|---|"]
@@ -329,7 +326,7 @@ def markdown(out: str) -> str:
         v = [c.loc[r, ("quad-norm", m)] for m in M] + [c.loc[r, (k, bo)] for k in ("lin-all", "quad-norm-H", "quad-ref")]
         lines.append(f"| {coh} | {sub} | " + " | ".join([f"{x:.2f}" for x in v[:2]] + bold(v[2:])) + " |")
     cb = {k: pd.read_csv(os.path.join(out, f"Cband_{k}.csv"), index_col=0) for k in CORRECTIONS}
-    lines += ["", "Table 37", "",
+    lines += ["", "Table 33", "",
               "| set | age | n | none | lin-all | quad-norm | quad-norm-H | quad-ref |",
               "|---|---|---|---|---|---|---|---|"]
     for r in cb["none"].index:
@@ -338,8 +335,8 @@ def markdown(out: str) -> str:
         cells = [f"{bv[i]} ({signed(cb[k].loc[r, 'bias ' + bo], 1)})" for i, k in enumerate(CORRECTIONS)]
         lines.append(f"| {s if age == '18–29' else ''} | {age} | {int(cb['none'].loc[r, 'n']):,} | "
                      + " | ".join(cells) + " |")
-    # Table 38: n, mean age, all ages with its half-width, age groups as the mean gap only
-    lines += ["", "Table 38", "",
+    # Table 25: n, mean age, all ages with its half-width, age groups as the mean gap only
+    lines += ["", "Table 25", "",
               "| source | group | n | age | all ages | 18–29 | 30–39 | 40–49 | 50–59 | 60–69 | 70+ |",
               "|---|---|---|---|---|---|---|---|---|---|---|"]
     for src, (f, groups) in PATHOLOGY.items():

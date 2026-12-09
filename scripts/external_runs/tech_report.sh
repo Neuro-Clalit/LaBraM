@@ -7,18 +7,18 @@
 # zero-shot cohorts TDBRAIN, LEMON, Dortmund, SRM and CHBP (every window). Left out of the report
 # (onboard-eeg-dataset skill, "Which cohorts may appear in a final report"): MIPDB adults (31, too
 # few), NMT (band-limited release), AHEPA / Iowa / Tel Aviv PD (controls offset; contrasts only, in
-# Section 6.6 from their gap_by_group.csv), HBN (paediatric study).
+# Section 6.5 from their gap_by_group.csv), HBN (paediatric study).
 #
 #   step tables   : cohort table, rejection scores, bias corrections, window confidence -> CSVs in
 #                   docs/data/external_eval/tech_report/, figures next to the report
-#   step protocol : fixed evaluation window and validation-fixed rejection thresholds (Section 10.4)
+#   step protocol : fixed evaluation window and validation-fixed rejection thresholds (Sections 5.5, 6.2)
 #   step models   : the development models per cohort and age group (E2L, L1, W4, P3, P4)
-#   step final    : the final models (P4F = P4 + window features, REVE, P4F + REVE): Tables 14 and 34-39
-#                   (paste tables.md into the source), the feature figures (Figures 10, 11), MAE bars
-#                   with the published results (Figure 15), predicted against true age (Figure 16) and
-#                   the comparison with published work (Figure 28); needs step models (model_table.csv)
-#   step band     : band-limited window models on every cohort (Table 30, Figure 25) and CHBP on the
-#                   published benchmark's folds (Table 40)
+#   step final    : the final models (P4F = P4 + window features, REVE, P4F + REVE): Tables 2, 4, 20, 21,
+#                   25, 32, 33 (paste tables.md into the source), the feature figures (Figures 9, 13), MAE
+#                   bars with the published results (Figure 4), predicted against true age (Figure 5) and
+#                   the comparison with published work (Figure 3); needs step models (model_table.csv)
+#   step band     : band-limited window models on every cohort (Table 37, Figure 25) and CHBP on the
+#                   published benchmark's folds (Table 3)
 #   step build    : LaTeX + Markdown + PDF (scripts/build_tech_report.py)
 set -euo pipefail
 cd "$(dirname "$0")/../.."
@@ -42,29 +42,29 @@ SETS=(--set temple:$C:$OUT/own_5min_models.json:$OUT/windows/own_5min_models:tem
       --set chbp:$E/CHBP/cohorts/chbp_v1:$OUT/chbp_all_models.json:$OUT/windows/chbp_all_models)
 
 if [[ $step == tables || $step == all ]]; then
-  # Tables 16, 18 and 46-52: all / healthy / pathological, without and with the three rejection scores
+  # Tables 23, 26 and 44-50: all / healthy / pathological, without and with the three rejection scores
   $PY scripts/external_cohort_table.py "${SETS[@]}" --val-windows P4ens=$V4 --val-windows P3ens=$V3 \
     --models E2L P3ens P4ens --out $D/external_cohort_table.csv
-  # Table 18, Figure 18
+  # Table 26, Figure 16
   $PY scripts/rejection_scores.py "${SETS[@]}" --val-windows P4ens=$V4 --val-windows P3ens=$V3 \
     --models P4ens --fit-on temple harvard --out $D/rejection_scores.csv --figure $T/fig_rejection_curves.png
-  # Tables 21 and 42-44, Figure 22
+  # Tables 30 and 40-42, Figure 22
   $PY scripts/bias_correction_cohorts.py "${SETS[@]}" --models E2L P3ens P4ens \
     --val E2L=$OUT/own_all_val_E2L.json --val-windows P4ens=$V4 --val-windows P3ens=$V3 \
     --val-meta $C/age_metadata.json --out $D/bias_correction.csv --by-group $D/bias_correction_by_group.csv --fig-dir $T
   rm -f $T/pred_vs_age_models.png                                   # the report shows the final models (step final)
-  # Figures 19 and 20
+  # Figures 17 and 18
   $PY scripts/window_confidence_figures.py "${SETS[@]}" --model P4ens --out $D/window_confidence.csv --fig-dir $T
   rm -f $T/recording_error_vs_confidence.png                        # not used in the report
-  # Section 6.3 (Tables 19 and 20, Figure 21): window trimming by attention weight, thresholds = validation
+  # Section 6.2 (Tables 28 and 29, Figure 21): window trimming by attention weight, thresholds = validation
   # quantiles of the relative weight
   $PY scripts/window_trimming.py "${SETS[@]}" --val-windows $V4 --val-cohort $C --out-dir $D \
     --figure $T/fig_window_trimming.png --example lemon:sub-032490_lemon-rs
   $PY scripts/chbp_variant_bars.py --out $T/fig_chbp_fixes.png      # CHBP corrections (docs/chbp_domain_shift.md)
-  # Figure 1: the preprocessing step by step on one Dortmund recording (CC0); Figures 5-9: the original LaBraM
-  # figure and our pipeline, attention pooling on one LEMON recording, attention on the EEG and over whole
-  # recordings (open licence; scored after the 60 s trims, so slot i is window i + 6 of the file); Figures 12-14:
-  # the cross-validation curves
+  # Figure 6: the preprocessing step by step on one Dortmund recording (CC0); Figures 1 and 2: the original
+  # LaBraM figure and our pipeline; Figure 8: attention pooling on one LEMON recording; Figures 19 and 20:
+  # attention on the EEG and over whole recordings (open licence; scored after the 60 s trims, so slot i is
+  # window i + 6 of the file); Figures 10-12: the cross-validation curves
   $PY scripts/tech_report_figures.py --out-dir $T --windows $OUT/windows/lemon_all_models \
     --preproc-edf $E/DORTMUND/raw/ds005385/sub-001/ses-1/eeg/sub-001_ses-1_task-EyesClosed_acq-pre_eeg.edf \
     --cohort $E/LEMON/cohorts/lemon_v1 --recording sub-032490_lemon-rs --trim-windows 6 \
@@ -78,14 +78,14 @@ if [[ $step == protocol || $step == all ]]; then
   # in-domain every-window predictions exist for E2L only (own_all_w); the ensembles were saved for 5 minutes
   EVERY=(--set temple_every:$C:$OUT/own_all_w.json:$OUT/windows/own_all_w:temple
          --set harvard_every:$C:$OUT/own_all_w.json:$OUT/windows/own_all_w:harvard)
-  # Section 10.4: every cohort on the first 5 minutes and on every window (exact re-pooling of the saved
+  # Sections 5.5 and 6.2 (Tables 22 and 27): every cohort on the first 5 minutes and on every window (exact re-pooling of the saved
   # windows), and rejection with thresholds fixed on validation instead of the cohort's own quantile
   $PY scripts/report_protocol.py "${SETS[@]}" "${EVERY[@]}" --models E2L P3ens P4ens --val-windows P4ens=$V4 \
     --val-windows P3ens=$V3 --out-dir $D
 fi
 
 if [[ $step == models || $step == all ]]; then
-  # Table 15 (+ two-step attention models L1 / W4) and Tables 25 and 26 (age groups, corrections, rejection).
+  # Table 17 (+ two-step attention models L1 / W4) and Tables 18 and 31 (age groups, corrections, rejection).
   # L1 / W4: two-step ABMIL from E2L (docs/mil_stage1_results.md); in-domain first 5 minutes (own_5min_w),
   # external every window; TDBRAIN / Dortmund / SRM scored for this table into *_all_l1w4.json.
   RUNS2=(--run W4=/data/runs/heedb/mil_sagemaker/artifacts/w4/finetune --run L1=/data/runs/heedb/mil_local/L1_abmil_20261109_022309_458)
@@ -102,7 +102,7 @@ if [[ $step == models || $step == all ]]; then
          --set srm:$E/SRM/cohorts/srm_v1:$OUT/srm_all_l1w4.json,$OUT/srm_all_models.json:$OUT/windows/srm_all
          --set chbp:$E/CHBP/cohorts/chbp_v1:$OUT/chbp_all.json,$OUT/chbp_all_models.json:$OUT/windows/chbp_all_models)
   TSETS=(); for s in "${MSETS[@]}"; do [[ $s == --set ]] && TSETS+=(--set) || TSETS+=("$(echo "$s" | awk -F: '{print $1":"$2":"$3 ($5 ? ":"$5 : "")}')"); done
-  # Table 24: every configuration field on which the models differ (run_config.yaml of each run)
+  # Table 52: every configuration field on which the models differ (run_config.yaml of each run)
   $PY scripts/report_config_table.py --run E2L=/data/runs/heedb/e2l/finetune_20261104_215141_883 \
     --run L1=/data/runs/heedb/mil_local/L1_abmil_20261109_022309_458 --run W4=/data/runs/heedb/mil_sagemaker/artifacts/w4/finetune \
     --run P3=$R/P3_L1/fold_0/cv/fold_0 --run P4=$R/P4_L1/fold_0/cv/fold_0 \
@@ -114,12 +114,12 @@ if [[ $step == models || $step == all ]]; then
 fi
 
 if [[ $step == final || $step == all ]]; then
-  # Tables 14, 34-39 and their CSVs (main.csv, binned.csv, ...): the P4, P4F, REVE and P4F + REVE ensembles in the
+  # Tables 2, 4, 20, 21, 25, 32, 33 and their CSVs (main.csv, binned.csv, ...): the P4, P4F, REVE and P4F + REVE ensembles in the
   # report's protocol, from the saved predictions of labram/eval/fm_compare.py (about 1 min)
   $PY scripts/tech_report_fm_tables.py --out $D/fm_encoders
-  # Figures 15, 16 and 28 from those CSVs and the development models' table
+  # Figures 3, 4 and 5 from those CSVs and the development models' table
   $PY scripts/tech_report_final_figures.py --tables $D/fm_encoders --model-table $D/model_table.csv --out-dir $T
-  # Figures 10 and 11: the feature space on one Dortmund window (CC0), the features against age and the weight of
+  # Figures 9 and 13: the feature space on one Dortmund window (CC0), the features against age and the weight of
   # the trained projection per feature block in the five P4F fold models (GPU if there is one)
   F=/data/runs/heedb/feature_candidates/runs
   $PY scripts/tech_report_feature_figures.py --runs $F/P4F_LN_L1 $F/P4F_LN_L1_f1 $F/P4F_LN_L1_f2 $F/P4F_LN_L1_f3 $F/P4F_LN_L1_f4 \
@@ -127,9 +127,9 @@ if [[ $step == final || $step == all ]]; then
 fi
 
 if [[ $step == band || $step == all ]]; then
-  # Section 6.5: the band-limited and augmented window models on every report cohort (Table 30, Figure 25)
+  # Section 6.4: the band-limited and augmented window models on every report cohort (Table 37, Figure 25)
   scripts/external_runs/band_limited_models.sh all
-  # Section 7: CHBP on the ten folds of the published benchmark, zero-shot and calibrated out of fold (Table 40);
+  # Section 2.2: CHBP on the ten folds of the published benchmark, zero-shot and calibrated out of fold (Table 3);
   # the ensembles' CHBP predictions come from labram/eval/fm_compare.py
   $PY -c "import labram.eval.fm_compare as fc; x = fc.external(); \
 fc.ensemble_json(x[x.cohort == 'chbp'], '$OUT/chbp_all_report_ensembles.json', [fc.P4ENS, fc.P4FENS, fc.REVEENS, fc.BOTHF])"

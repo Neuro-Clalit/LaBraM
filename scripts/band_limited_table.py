@@ -1,6 +1,6 @@
 #!/usr/bin/env python
 """Band-limited and device-robust window models against the same model on the raw input, per report cohort
-(technical report, Section 6.5; ``scripts/external_runs/band_limited_models.sh``).
+(technical report, Section 6.4, Table 37 and Figure 25; ``scripts/external_runs/band_limited_models.sh``).
 
 For every set (``NAME:COHORT:EVAL.json[,EVAL.json...][:FAMILY]``, as in ``report_model_table.py``) the
 models are scored on the same units: adults, recordings, or sessions (mean of their files) where the

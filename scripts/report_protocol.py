@@ -1,5 +1,5 @@
 #!/usr/bin/env python
-"""Fixed evaluation protocol for the technical report (Section 10.4 of
+"""Fixed evaluation protocol for the technical report (Sections 5.5 and 6.2 of
 ``docs/tech_report/``): one evaluation window for every cohort, and rejection
 thresholds fixed on validation data instead of each cohort's own quantile.
 

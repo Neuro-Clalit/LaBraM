@@ -138,7 +138,7 @@ def pipeline(path, labram_png="labram.png"):
     arrow(at, 48.8, 46.5, 51.6, 46.5)
     # 4. encoder f_theta (LaBraM architecture, pre-trained weights, fine-tuned)
     box(at, 52.2, 32.6, 46.6, 25.0, "none", "#2f5597", ls=(0, (5, 3)), lw=1.6, r=2.5)
-    at.text(75.5, 58.6, "encoder $f_\\theta$: LaBraM base, initialised from pre-training (Figure 5), fine-tuned\n12 blocks · width 200 · 10 heads · 5.8 M parameters", ha="center", fontsize=10.5, color="#2f5597", linespacing=1.3)
+    at.text(75.5, 58.6, "encoder $f_\\theta$: LaBraM base, initialised from pre-training (Figure 1), fine-tuned\n12 blocks · width 200 · 10 heads · 5.8 M parameters", ha="center", fontsize=10.5, color="#2f5597", linespacing=1.3)
     cols = [("Temporal Encoder", "temporal", "-", "190×200"), ("Temporal & Spatial\nEmbedding", "embed", (0, (3, 2)), "191×200"),
             ("Transformer Block 1", "block", "-", ""), ("Transformer Block 2", "block", "-", ""),
             (None, None, None, None), ("Transformer Block 12", "block", "-", "191×200")]
@@ -263,7 +263,7 @@ def pipeline(path, labram_png="labram.png"):
     ax.text(50.0, -6.4, "Training (17 epochs, one run per fold): window phase (class token and features into the head, per"
             " window) → attention only → joint; Huber loss on the z-scored age, Eq. (11).", ha="center", fontsize=10,
             color=MUTED, style="italic")
-    hand = [(LB["block"], "-", "LaBraM components (as in Figure 5)"), (OURS, "-", "this work"), (("#ffffff", "#2f5597"), (0, (5, 3)), "pre-trained weights, fine-tuned")]
+    hand = [(LB["block"], "-", "LaBraM components (as in Figure 1)"), (OURS, "-", "this work"), (("#ffffff", "#2f5597"), (0, (5, 3)), "pre-trained weights, fine-tuned")]
     for k, ((fc, ec), ls, lbl) in enumerate(hand):
         xx = 10 + k * 31
         ax.add_patch(Rectangle((xx, -11.4), 2.6, 1.8, fc=fc, ec=ec, ls=ls, lw=1.6))
