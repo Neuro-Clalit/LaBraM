@@ -126,6 +126,27 @@ class MathRenderer:
         return path, w_px * 72 / DPI, h_px * 72 / DPI, depth or 0
 
 
+class CaptionedTable(KeepTogether):
+    """A "**Table n.**" caption with its table: moved whole to the next page when it does not
+    fit on this one, like a KeepTogether. A table taller than a whole page has to break
+    anyway, so it starts on this page when the caption, the header and the first ``ROWS``
+    rows fit, instead of leaving the rest of the page empty."""
+
+    ROWS = 3
+
+    def split(self, aW, aH):
+        if getattr(self, "_wrapInfo", None) != (aW, aH):
+            self.wrap(aW, aH)
+        frame = getattr(self, "_frame", None)
+        caption, table = self._content
+        if frame is not None and self._H > frame._height:
+            first = caption.wrap(aW, aH)[1] + caption.getSpaceAfter()
+            first += sum(table._rowHeights[:1 + self.ROWS])
+            if first <= aH:
+                return list(self._content)
+        return super().split(aW, aH)
+
+
 class Converter:
     INLINE_MATH = re.compile(r"(?<![\\$])\$(?!\$)(.+?)(?<!\\)\$")
 
@@ -315,9 +336,7 @@ class Converter:
                         rows.append([c.strip() for c in lines[k].strip().strip("|").split("|")])
                         k += 1
                     table = self.table(rows)
-                    table[0].keepWithNext = 0
-                    para.keepWithNext = 1
-                    story += [para] + table
+                    story += [CaptionedTable([para, table[0]])] + table[1:]
                     i = k
                 else:
                     story.append(para)

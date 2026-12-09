@@ -411,7 +411,7 @@ with its report groups and TDBRAIN with its two groups. Recordings in brackets.
     P4ens, whose MAE is in Table 3.6).
   * The verdict depends on the scoring unit. This report scores every recording (Dortmund: up to
     four runs per session, TDBRAIN: eyes closed and eyes open). Scored per session, as in the
-    technical report (`docs/tech_report/`, Table 33), REVEens is behind P4Fens on TDBRAIN
+    technical report (`docs/tech_report/`, Table 34), REVEens is behind P4Fens on TDBRAIN
     (+0.20 [+0.02, +0.37]) and on Dortmund (+0.21 [+0.00, +0.42]), which fails the rule's
     Dortmund condition by the narrowest margin.
 * **P4Fens + REVEens** (Table 3.1):
@@ -1119,7 +1119,7 @@ MAE in years (Eq. (2.1)) as predicted, after quad-norm (Eq. (2.7)) and after qua
 reference group, recordings without a report and headache / migraine; per source on the test
 split, both sources' fit sets together for the external cohorts). **Published**: the lowest
 MAE on the same cohort from a paper that describes its method, as collected in the technical
-report (`docs/tech_report/`, Section 7, Table 39), with a short reference; Dortmund from
+report (`docs/tech_report/`, Section 7, Table 41), with a short reference; Dortmund from
 Hajhassani 2026 (Results section). **Δ** = ours − published in years (negative: ours
 lower); no interval, the published predictions are not available. Bold: the lowest MAE of the row
 and every MAE within 0.15 years of it.
@@ -1150,7 +1150,9 @@ How the numbers differ:
   without a method description.
 * **Protocol.** Gemein 2024 trains on the TUAB normal recordings and evaluates on its evaluation
   set (Temple test rows); Engemann 2022 (LEMON, CHBP) trains and tests inside the cohort with
-  cross-validation; Hu 2025 (TDBRAIN, ages 5–89) describes 10-fold cross-validation for its main
+  10-fold cross-validation, so each of its predictions is out of fold, from a model trained on
+  the cohort's other 90 % of people, and not an external test (the technical report's Table 40
+  scores ours on the same ten CHBP folds); Hu 2025 (TDBRAIN, ages 5–89) describes 10-fold cross-validation for its main
   cohort and gives only the MAE of its TDBRAIN validation (Khayretdinova 2022: 5.96 with
   cross-validation). Hajhassani 2026 trains on TUEG (Temple) and tests Dortmund zero-shot, one
   prediction per participant (runs averaged), median over 50 seeds. Ours never saw the external

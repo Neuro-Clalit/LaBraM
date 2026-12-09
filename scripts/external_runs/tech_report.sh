@@ -13,10 +13,12 @@
 #                   docs/data/external_eval/tech_report/, figures next to the report
 #   step protocol : fixed evaluation window and validation-fixed rejection thresholds (Section 10.4)
 #   step models   : the development models per cohort and age group (E2L, L1, W4, P3, P4)
-#   step final    : the final models (P4F = P4 + window features, REVE, P4F + REVE): Tables 14 and 33-38
+#   step final    : the final models (P4F = P4 + window features, REVE, P4F + REVE): Tables 14 and 34-39
 #                   (paste tables.md into the source), the feature figures (Figures 10, 11), MAE bars
 #                   with the published results (Figure 15), predicted against true age (Figure 16) and
-#                   the comparison with published work (Figure 27); needs step models (model_table.csv)
+#                   the comparison with published work (Figure 28); needs step models (model_table.csv)
+#   step band     : band-limited window models on every cohort (Table 30, Figure 25) and CHBP on the
+#                   published benchmark's folds (Table 40)
 #   step build    : LaTeX + Markdown + PDF (scripts/build_tech_report.py)
 set -euo pipefail
 cd "$(dirname "$0")/../.."
@@ -40,13 +42,13 @@ SETS=(--set temple:$C:$OUT/own_5min_models.json:$OUT/windows/own_5min_models:tem
       --set chbp:$E/CHBP/cohorts/chbp_v1:$OUT/chbp_all_models.json:$OUT/windows/chbp_all_models)
 
 if [[ $step == tables || $step == all ]]; then
-  # Tables 16, 18 and 44-50: all / healthy / pathological, without and with the three rejection scores
+  # Tables 16, 18 and 46-52: all / healthy / pathological, without and with the three rejection scores
   $PY scripts/external_cohort_table.py "${SETS[@]}" --val-windows P4ens=$V4 --val-windows P3ens=$V3 \
     --models E2L P3ens P4ens --out $D/external_cohort_table.csv
   # Table 18, Figure 18
   $PY scripts/rejection_scores.py "${SETS[@]}" --val-windows P4ens=$V4 --val-windows P3ens=$V3 \
     --models P4ens --fit-on temple harvard --out $D/rejection_scores.csv --figure $T/fig_rejection_curves.png
-  # Tables 21 and 40-42, Figure 22
+  # Tables 21 and 42-44, Figure 22
   $PY scripts/bias_correction_cohorts.py "${SETS[@]}" --models E2L P3ens P4ens \
     --val E2L=$OUT/own_all_val_E2L.json --val-windows P4ens=$V4 --val-windows P3ens=$V3 \
     --val-meta $C/age_metadata.json --out $D/bias_correction.csv --by-group $D/bias_correction_by_group.csv --fig-dir $T
@@ -112,16 +114,37 @@ if [[ $step == models || $step == all ]]; then
 fi
 
 if [[ $step == final || $step == all ]]; then
-  # Tables 14, 33-38 and their CSVs (main.csv, binned.csv, ...): the P4, P4F, REVE and P4F + REVE ensembles in the
+  # Tables 14, 34-39 and their CSVs (main.csv, binned.csv, ...): the P4, P4F, REVE and P4F + REVE ensembles in the
   # report's protocol, from the saved predictions of labram/eval/fm_compare.py (about 1 min)
   $PY scripts/tech_report_fm_tables.py --out $D/fm_encoders
-  # Figures 15, 16 and 27 from those CSVs and the development models' table
+  # Figures 15, 16 and 28 from those CSVs and the development models' table
   $PY scripts/tech_report_final_figures.py --tables $D/fm_encoders --model-table $D/model_table.csv --out-dir $T
   # Figures 10 and 11: the feature space on one Dortmund window (CC0), the features against age and the weight of
   # the trained projection per feature block in the five P4F fold models (GPU if there is one)
   F=/data/runs/heedb/feature_candidates/runs
   $PY scripts/tech_report_feature_figures.py --runs $F/P4F_LN_L1 $F/P4F_LN_L1_f1 $F/P4F_LN_L1_f2 $F/P4F_LN_L1_f3 $F/P4F_LN_L1_f4 \
     --cohort $E/DORTMUND/cohorts/dortmund_v1 --out-dir $T --numbers $D/window_features.csv
+fi
+
+if [[ $step == band || $step == all ]]; then
+  # Section 6.5: the band-limited and augmented window models on every report cohort (Table 30, Figure 25)
+  scripts/external_runs/band_limited_models.sh all
+  # Section 7: CHBP on the ten folds of the published benchmark, zero-shot and calibrated out of fold (Table 40);
+  # the ensembles' CHBP predictions come from labram/eval/fm_compare.py
+  $PY -c "import labram.eval.fm_compare as fc; x = fc.external(); \
+fc.ensemble_json(x[x.cohort == 'chbp'], '$OUT/chbp_all_report_ensembles.json', [fc.P4ENS, fc.P4FENS, fc.REVEENS, fc.BOTHF])"
+  $PY scripts/chbp_sota_table.py --meta $E/CHBP/cohorts/chbp_v1/age_metadata.json \
+    --published-dir docs/data/external_eval/chbp/published_engemann2022 \
+    --pred "P4F + REVE ensemble (best model)|zero-shot|$OUT/chbp_all_report_ensembles.json:Both" \
+    --pred "P4F ensemble|zero-shot|$OUT/chbp_all_report_ensembles.json:P4Fens" \
+    --pred "REVE ensemble|zero-shot|$OUT/chbp_all_report_ensembles.json:REVEens" \
+    --pred "P4 ensemble|zero-shot|$OUT/chbp_all_report_ensembles.json:P4ens" \
+    --pred "E2L|zero-shot|$OUT/chbp_all_e2l_family.json:E2L" \
+    --pred "device-robust E2L|zero-shot|$OUT/chbp_all_e2l_family.json:E2LrobF" \
+    --pred "P4F + REVE ensemble + recalibration|out-of-fold, 2 parameters fitted on the other 9 CHBP folds|$OUT/chbp_all_report_ensembles.json:Both|recal" \
+    --pred "P4 ensemble + recalibration|out-of-fold, 2 parameters|$OUT/chbp_all_report_ensembles.json:P4ens|recal" \
+    --pred "device-robust E2L + recalibration|out-of-fold, 2 parameters|$OUT/chbp_all_e2l_family.json:E2LrobF|recal" \
+    --out $D/chbp_benchmark_folds.csv
 fi
 
 if [[ $step == build || $step == all ]]; then
