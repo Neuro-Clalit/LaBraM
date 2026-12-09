@@ -1,5 +1,5 @@
 #!/usr/bin/env python
-"""Accuracy of any set of models per cohort and subset, no rejection (Table 15 of
+"""Accuracy of any set of models per cohort and subset, no rejection (Table 17 of
 ``docs/tech_report/``). The same units, subsets and metrics as
 ``external_cohort_table.py`` (sessions for TDBRAIN / Dortmund; healthy /
 pathological / unlabelled; MAE with a 95 % subject-bootstrap interval, bias, r,

@@ -1,24 +1,24 @@
-Table 14
+Table 4
 
-| cohort | subset | n | P4 ens. | P4F ens. | REVE ens. | P4F + REVE ens. | best published |
-|---|---|---|---|---|---|---|---|
-| Temple, in-domain | all | 272 | 5.87 (0.81) | 5.85 (0.81) | 6.12 (0.80) | **5.79** (0.81) |  |
-|  | normal report | 149 | 4.53 (0.87) | 4.38 (0.88) | 4.66 (0.86) | **4.35** (0.88) | 6.60, trained on TUAB normal recordings [@gemein2024revisited] |
-|  | abnormal report | 123 | **7.49** (0.67) | 7.64 (0.65) | 7.90 (0.65) | 7.54 (0.67) | 12.85, model trained on TUAB normal recordings [@gemein2024revisited] |
-| Harvard, in-domain | all | 7,338 | 5.94 (0.84) | 5.76 (0.85) | 5.62 (0.85) | **5.55** (0.86) |  |
-|  | normal report | 1,518 | 5.70 (0.84) | 5.56 (0.85) | 5.41 (0.85) | **5.36** (0.86) |  |
-|  | abnormal report | 2,253 | 6.49 (0.80) | 6.34 (0.80) | 6.18 (0.81) | **6.11** (0.82) |  |
-|  | no report | 3,567 | 5.70 (0.85) | 5.48 (0.86) | 5.36 (0.86) | **5.27** (0.87) |  |
-| Temple + Harvard | all | 7,610 | 5.94 (0.84) | 5.77 (0.85) | 5.64 (0.85) | **5.55** (0.86) |  |
-| TDBRAIN, zero-shot (sessions) | all | 1,113 | 4.92 (0.83) | 4.68 (0.85) | 4.88 (0.83) | **4.58** (0.85) | 4.95, protocol for TDBRAIN not stated, ages 5–89 [@hu2025neoba] |
-|  | healthy controls | 179 | 4.96 (0.82) | 4.86 (0.84) | 5.04 (0.82) | **4.71** (0.84) |  |
-|  | patients | 934 | 4.92 (0.83) | 4.65 (0.84) | 4.85 (0.83) | **4.56** (0.85) |  |
-| LEMON, zero-shot | all, healthy | 214 | **4.67** (0.90) | 4.77 (0.91) | 4.95 (0.89) | 4.68 (0.91) | 7.75, trained on LEMON, out of fold [@engemann2022benchmark] |
-| Dortmund, zero-shot (sessions) | all, healthy | 816 | 4.53 (0.85) | 4.42 (0.85) | 4.63 (0.84) | **4.38** (0.86) | 7.69, zero-shot, one prediction per person [@hajhassani2026artifact] |
-| SRM, zero-shot | all, healthy | 152 | 4.84 (0.79) | 4.70 (0.80) | 5.19 (0.74) | **4.52** (0.80) |  |
-| CHBP, zero-shot | all, healthy | 250 | 7.95 (−0.28) | 7.61 (−0.17) | 8.24 (−0.32) | **7.44** (−0.08) | 6.48, trained on CHBP, out of fold [@engemann2022benchmark] |
+| cohort | subset | n | P4 ens. | P4F ens. | REVE ens. | P4F + REVE ens. |
+|---|---|---|---|---|---|---|
+| Temple, in-domain | all | 272 | 5.87 (0.81) | 5.85 (0.81) | 6.12 (0.80) | **5.79** (0.81) |
+|  | normal report | 149 | 4.53 (0.87) | 4.38 (0.88) | 4.66 (0.86) | **4.35** (0.88) |
+|  | abnormal report | 123 | **7.49** (0.67) | 7.64 (0.65) | 7.90 (0.65) | 7.54 (0.67) |
+| Harvard, in-domain | all | 7,338 | 5.94 (0.84) | 5.76 (0.85) | 5.62 (0.85) | **5.55** (0.86) |
+|  | normal report | 1,518 | 5.70 (0.84) | 5.56 (0.85) | 5.41 (0.85) | **5.36** (0.86) |
+|  | abnormal report | 2,253 | 6.49 (0.80) | 6.34 (0.80) | 6.18 (0.81) | **6.11** (0.82) |
+|  | no report | 3,567 | 5.70 (0.85) | 5.48 (0.86) | 5.36 (0.86) | **5.27** (0.87) |
+| Temple + Harvard | all | 7,610 | 5.94 (0.84) | 5.77 (0.85) | 5.64 (0.85) | **5.55** (0.86) |
+| TDBRAIN, zero-shot (sessions) | all | 1,113 | 4.92 (0.83) | 4.68 (0.85) | 4.88 (0.83) | **4.58** (0.85) |
+|  | healthy controls | 179 | 4.96 (0.82) | 4.86 (0.84) | 5.04 (0.82) | **4.71** (0.84) |
+|  | patients | 934 | 4.92 (0.83) | 4.65 (0.84) | 4.85 (0.83) | **4.56** (0.85) |
+| LEMON, zero-shot | all, healthy | 214 | **4.67** (0.90) | 4.77 (0.91) | 4.95 (0.89) | 4.68 (0.91) |
+| Dortmund, zero-shot (sessions) | all, healthy | 816 | 4.53 (0.85) | 4.42 (0.85) | 4.63 (0.84) | **4.38** (0.86) |
+| SRM, zero-shot | all, healthy | 152 | 4.84 (0.79) | 4.70 (0.80) | 5.19 (0.74) | **4.52** (0.80) |
+| CHBP, zero-shot | all, healthy | 250 | 7.95 (−0.28) | 7.61 (−0.17) | 8.24 (−0.32) | **7.44** (−0.08) |
 
-Table 39
+Table 2
 
 | cohort | ours is | best published MAE | study and its protocol | ours, MAE [95 % interval] | ours, $R^2$ | ours minus published |
 |---|---|---|---|---|---|---|
@@ -29,9 +29,9 @@ Table 39
 | LEMON | zero-shot | 7.75 | Engemann et al. [@engemann2022benchmark]: 10-fold cross-validation inside LEMON, i.e. out-of-fold predictions of models trained on the other 90 % of LEMON | 4.68 [4.15, 5.25] | 0.91 | −3.07 |
 | Dortmund | zero-shot | 7.69 | Hajhassani et al. [@hajhassani2026artifact]: zero-shot, one prediction per person | 4.38 [4.10, 4.67] | 0.86 | −3.31 |
 | SRM | zero-shot | – | none found | 4.52 [3.88, 5.19] | 0.80 | – |
-| CHBP | zero-shot | 6.48 | Engemann et al. [@engemann2022benchmark]: 10-fold cross-validation inside CHBP, i.e. out-of-fold predictions of models trained on the other 90 % of CHBP (Table 40) | 7.44 [6.71, 8.23] | −0.08 | +0.96 |
+| CHBP | zero-shot | 6.48 | Engemann et al. [@engemann2022benchmark]: 10-fold cross-validation inside CHBP, i.e. out-of-fold predictions of models trained on the other 90 % of CHBP (Table 3) | 7.44 [6.71, 8.23] | −0.08 | +0.96 |
 
-Table 34
+Table 20
 
 | cohort | subset | n | P4F ens. | REVE ens. | P4F + REVE ens. | Δ REVE ens. | Δ P4F + REVE ens. |
 |---|---|---|---|---|---|---|---|
@@ -51,7 +51,7 @@ Table 34
 | SRM, zero-shot | all, healthy | 152 | 4.70 (0.80) | 5.19 (0.74) | **4.52** (0.80) | +0.49 [−0.18, +1.16] | −0.18 [−0.58, +0.22] |
 | CHBP, zero-shot | all, healthy | 250 | 7.61 (−0.17) | 8.24 (−0.32) | **7.44** (−0.08) | +0.63 [−0.19, +1.43] | −0.17 [−0.59, +0.25] |
 
-Table 35
+Table 21
 
 | set | age | n | P4F ens. | REVE ens. | P4F + REVE ens. | Δ REVE ens. | Δ P4F + REVE ens. |
 |---|---|---|---|---|---|---|---|
@@ -70,7 +70,7 @@ Table 35
 |  | 70+ | 135 | **6.59** (−5.9) | 8.22 (−7.8) | 7.28 (−6.8) | +1.63 [+1.11, +2.18] | +0.69 [+0.41, +0.99] |
 |  | all | 2,295 | 4.60 (−0.3) | 4.82 (−0.3) | **4.51** (−0.3) | +0.22 [+0.09, +0.34] | −0.08 [−0.15, −0.01] |
 
-Table 36
+Table 32
 
 | cohort | subset | P4F ens., quad-norm | REVE ens., quad-norm | P4F + REVE ens., quad-norm | P4F + REVE ens., lin-all | P4F + REVE ens., quad-norm-H | P4F + REVE ens., quad-ref |
 |---|---|---|---|---|---|---|---|
@@ -90,7 +90,7 @@ Table 36
 | SRM, zero-shot | all, healthy | 4.82 | 4.65 | 4.28 | 4.41 | **4.24** | 4.41 |
 | CHBP, zero-shot | all, healthy | 6.97 | 6.72 | 6.14 | **5.94** | 6.31 | 6.28 |
 
-Table 37
+Table 33
 
 | set | age | n | none | lin-all | quad-norm | quad-norm-H | quad-ref |
 |---|---|---|---|---|---|---|---|
@@ -109,7 +109,7 @@ Table 37
 |  | 70+ | 135 | 7.28 (−6.8) | 5.05 (−3.3) | **4.41** (−0.8) | 4.57 (−1.9) | 4.57 (−1.9) |
 |  | all | 2,295 | 4.51 (−0.3) | 4.43 (−1.8) | 4.22 (−1.2) | **4.17** (−1.1) | 4.41 (−2.0) |
 
-Table 38
+Table 25
 
 | source | group | n | age | all ages | 18–29 | 30–39 | 40–49 | 50–59 | 60–69 | 70+ |
 |---|---|---|---|---|---|---|---|---|---|---|

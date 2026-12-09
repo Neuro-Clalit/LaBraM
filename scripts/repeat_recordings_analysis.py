@@ -1,6 +1,6 @@
 #!/usr/bin/env python
 """Patients with more than one recording: how many, how far apart in age, and whether
-the predicted age follows the age difference (technical report Section 3.6). Aggregates
+the predicted age follows the age difference (technical report Section 9.7). Aggregates
 only (TUH and HEEDB are under data use agreements): no per-patient row is written.
 
 * Training cohort ``tuh_heedb_v1`` per corpus (Temple, Harvard; patient = the cross-site
@@ -47,7 +47,7 @@ SETS = [("Temple test", TRAIN, f"{OUT}/own_5min_models.json", "temple"),
         ("Dortmund", f"{E}/DORTMUND/cohorts/dortmund_v1", f"{OUT}/dortmund_all_models.json", None),
         ("SRM", f"{E}/SRM/cohorts/srm_v1", f"{OUT}/srm_all_models.json", None)]
 BANDS = [(1, 2, "1"), (2, 4, "2–3"), (4, 7, "4–6"), (7, 11, "7–10"), (11, 200, "11+")]
-# grid of patients with >= 2 recordings: EEGs per patient x age span (Figure 3(c), (d))
+# grid of patients with >= 2 recordings: EEGs per patient x age span (Figure 27(c), (d))
 N_BINS = [(2, 3, "2"), (3, 4, "3"), (4, 5, "4"), (5, 6, "5"), (6, 10, "6–9"), (10, 1000, "10+")]
 SPAN_BINS = [(0, 1, "0"), (1, 2, "1"), (2, 4, "2–3"), (4, 6, "4–5"), (6, 10, "6–9"), (10, 15, "10–14"), (15, 200, "15+")]
 SMALL_CELL = 5                                               # cells with 1-4 patients are shown as "<5"
@@ -165,7 +165,7 @@ def test_cohorts():
 
 
 def test_figure(path, tab, spans):
-    """Figure 4 of the report: EEGs per person and time between them in the seven test cohorts."""
+    """Figure 28 of the report: EEGs per person and time between them in the seven test cohorts."""
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
@@ -302,7 +302,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--out-dir", required=True)
     ap.add_argument("--figure", required=True)
-    ap.add_argument("--test-figure", default=None, help="EEGs per person in the test cohorts (report Figure 4)")
+    ap.add_argument("--test-figure", default=None, help="EEGs per person in the test cohorts (report Figure 28)")
     args = ap.parse_args()
     summ, spans, counts, grids = training_summary()
     lon, curves = longitudinal()

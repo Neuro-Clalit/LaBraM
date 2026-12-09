@@ -1,5 +1,5 @@
 #!/usr/bin/env python
-"""Window trimming by attention weight (technical report Section 6.3): inside every recording,
+"""Window trimming by attention weight (technical report Section 6.2, Tables 28 and 29, Figure 21): inside every recording,
 drop the 10 s windows the attention pool trusts least, then re-pool the rest.
 
 **Window confidence.** For fold model ``k`` and a recording with ``n`` scored windows, the relative

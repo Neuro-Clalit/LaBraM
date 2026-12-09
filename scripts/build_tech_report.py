@@ -4,7 +4,8 @@
 Source: ``docs/tech_report/brain_age_tech_report.src.md`` -- Markdown with LaTeX
 math, written in a small fixed subset:
 
-* ``# Title``, ``## 1. Section``, ``### 1.1. Subsection``;
+* ``# Title``, ``## 1. Section``, ``### 1.1. Subsection``; ``## Abstract`` (unnumbered, the LaTeX
+  abstract environment) and other headings without a number (``\\section*``);
 * paragraphs, ``- `` bullets, ``**bold**``, `` `code` ``, inline ``$...$``;
 * display math on one line, ``$$ ... \\tag{n} $$`` (mathtext-compatible LaTeX);
 * citations ``[@key]`` / ``[@key1; @key2]``, keys of ``refs.bib``;
@@ -190,8 +191,22 @@ def to_tex(src):
         elif s.startswith("#"):
             close_list()
             level = len(s) - len(s.lstrip("#"))
-            name = re.sub(r"^\d+(\.\d+)*\.\s*", "", s[level:].strip())
-            out.append({2: "\\section", 3: "\\subsection"}.get(level, "\\paragraph") + "{" + tex_inline(name) + "}")
+            head = s[level:].strip()
+            name = re.sub(r"^\d+(\.\d+)*\.\s*", "", head)
+            if name == "Abstract" and level == 2:
+                # the abstract environment ends at the next heading
+                out.append("\\begin{abstract}")
+                i += 1
+                while i < len(lines) and not lines[i].startswith("#"):
+                    t = lines[i].strip()
+                    out.append(tex_inline(t) if t else "")
+                    i += 1
+                out.append("\\end{abstract}")
+                continue
+            cmd = {2: "\\section", 3: "\\subsection"}.get(level, "\\paragraph")
+            if name == head and level in (2, 3):     # an unnumbered heading stays unnumbered in LaTeX
+                cmd += "*"
+            out.append(cmd + "{" + tex_inline(name) + "}")
             i += 1
         elif s.startswith("$$"):
             close_list()

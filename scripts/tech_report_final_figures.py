@@ -3,12 +3,12 @@
 
 Drawn from the tables that ``scripts/tech_report_fm_tables.py`` writes (aggregates only):
 
-* ``fig_final_mae.png`` (Section 6.1): MAE per cohort of the window model E2L, the P4, P4F and
+* ``fig_final_mae.png`` (Section 2.3, Figure 4): MAE per cohort of the window model E2L, the P4, P4F and
   REVE ensembles and the P4F + REVE ensemble, with 95 % intervals over people, next to the best
   published MAE (hatched).
-* ``fig_final_pred_vs_age.png`` (Section 6.1): mean predicted age per age bin and cohort for the
+* ``fig_final_pred_vs_age.png`` (Section 2.3, Figure 5): mean predicted age per age bin and cohort for the
   four ensembles (``binned.csv``; a bin needs 30 units of 10 people, 10 units in the open cohorts).
-* ``fig_sota.png`` (Section 7): the P4F + REVE ensemble against every published result on the
+* ``fig_sota.png`` (Section 2.2, Figure 3): the P4F + REVE ensemble against every published result on the
   same cohorts (``PUBLISHED`` of the table script), MAE and R^2.
 
     python scripts/tech_report_final_figures.py --tables docs/data/external_eval/tech_report/fm_encoders \\

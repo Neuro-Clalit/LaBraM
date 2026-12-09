@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # The band-limited window models of the CHBP study (docs/chbp_domain_shift.md, Section 10) on every report
-# cohort, in the report's protocol, next to E2L trained on the raw input (tech report Section 6.5):
+# cohort, in the report's protocol, next to E2L trained on the raw input (tech report Section 6.4):
 #   E2Lband  = E2L recipe, model input band-limited to 1-45 Hz (labram_plus.band_hz), amplitude kept
 #   E2Laug   = E2L recipe, raw input, training-only random gain and band-edge (low- / high-pass) augmentation
 #   E2LrobF  = E2L recipe, 1-45 Hz + every window scaled to a fixed amplitude (device-robust; already scored)
@@ -8,7 +8,7 @@
 # is scored with elsewhere (none for the 2-4 minute recordings of TDBRAIN, Dortmund and SRM).
 #   step score : predictions -> /data/runs/heedb/external_eval/<cohort>_*_bandaug.json (GPU, about 30 min)
 #   step table : the per-cohort table and paired differences against E2L, and its figure
-#                (scripts/band_limited_table.py; tech report Section 6.5)
+#                (scripts/band_limited_table.py; tech report Section 6.4)
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 export PYTHONPATH=$PWD${PYTHONPATH:+:$PYTHONPATH}
