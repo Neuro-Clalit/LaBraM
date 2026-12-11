@@ -36,7 +36,8 @@ from einops import rearrange
 import labram.utils as utils
 from labram.layers.bag_pool import MILPooling, attention_entropy_gap
 from labram.losses.outputs import LossBreakdown
-from labram.losses.regression import AgeGapCovariancePenalty, regression_output, regression_target
+from labram.losses.regression import (
+    AgeGapCovariancePenalty, MultiTaskAgeCriterion, model_condition, regression_output, regression_target)
 from labram.models.codebook_aux import get_codebook_aux
 from labram.optim_factory import apply_lr_wd_schedule, optimizer_update
 from labram.train.augment import augment_batch
@@ -355,6 +356,8 @@ def train_one_epoch_bags(model, criterion, data_loader, optimizer, device, epoch
             perm = torch.randperm(y.shape[0], device=device)
             bag["mix"] = (perm, lam)
             y = lam * y + (1 - lam) * y[perm]
+        # a cascade head's known status labels: the (mixed) class columns of the target
+        bag["condition"] = model_condition(criterion, y.reshape(len(y), -1))
         if codebook_aux is not None and not frozen:
             codebook_aux.start()
         with torch.amp.autocast(device.type, enabled=device.type == "cuda"):
@@ -373,12 +376,16 @@ def train_one_epoch_bags(model, criterion, data_loader, optimizer, device, epoch
             if window_loss and not frozen:
                 # per-window age loss: the head on each window's embedding vs. its recording's target
                 b_idx = bag["mask"].nonzero(as_tuple=True)[0]
-                win_loss, _ = _bag_loss(criterion, m.head(h.to(m.head_dtype())), y_window[b_idx])
+                yw = y_window[b_idx]
+                win_loss, _ = _bag_loss(criterion, m.apply_head(h.to(m.head_dtype()),
+                                                                model_condition(criterion, yw.reshape(len(yw), -1))),
+                                        yw)
                 loss = loss + mil_cfg.window_loss_weight * win_loss
             ret_loss = None
             if retention:
                 with torch.no_grad():
-                    _, _, h_ref = ref(x4, ci, bag={**bag, "mix": None, "no_grad_encoder": True})
+                    _, _, h_ref = ref(x4, ci, bag={**bag, "mix": None, "condition": None,
+                                                   "no_grad_encoder": True})
                 ret_loss = F.mse_loss(h.float(), h_ref.float())
                 loss = loss + mil_cfg.retention_weight * ret_loss
         # codebook_aux: terms of this step's window encodings (trained-encoder epochs).
@@ -443,13 +450,20 @@ def evaluate_bags(data_loader, model, device, header='Test:', ch_names=None, met
     m = getattr(model, "module", model)
     dropper = ChannelDropper.from_config(channel_drop_cfg, ch_names)
     preds, trues, groups, losses = [], [], [], []
+    multitask = isinstance(criterion, MultiTaskAgeCriterion)
     win = {"recording": [], "slot": [], "minute": [], "alpha": [], "window_pred": []}
     metric_logger = utils.MetricLogger(delimiter="  ")
     for batch in metric_logger.log_every(data_loader, 50, header):
         x4, ci, bag, y, stems = prepare(batch, device, ch_names, dropper, m.mil)
+        # known status labels: read by a cascade head only under intervene('label')
+        y2 = y.reshape(len(y), -1)
+        bag["condition"] = model_condition(criterion, y2) if criterion is not None else None
         with torch.amp.autocast(device.type, enabled=device.type == "cuda"):
             out, alpha, h = model(x4, ci, bag=bag)
-            wout = m.head(h.to(m.head_dtype()))
+            cond_w = bag["condition"]
+            if cond_w is not None:
+                cond_w = cond_w[bag["mask"].nonzero(as_tuple=True)[0]]
+            wout = m.apply_head(h.to(m.head_dtype()), cond_w)
         if criterion is not None:
             loss, _ = _bag_loss(criterion, out.float(), y)
             losses.append(float(loss))
@@ -457,6 +471,10 @@ def evaluate_bags(data_loader, model, device, header='Test:', ch_names=None, met
                      if criterion is not None else out.float()[:, 0].cpu())
         trues.append(regression_target(criterion, y.reshape(len(y), -1))[:, 0].cpu()
                      if criterion is not None else y.reshape(len(y), -1)[:, 0].cpu())
+        if multitask:
+            # the class columns ride along with the age (one gather keeps them aligned)
+            preds[-1] = torch.cat((preds[-1][:, None], torch.sigmoid(out.float()[:, 1:]).cpu()), 1)
+            trues[-1] = torch.cat((trues[-1][:, None], y2[:, 1:].float().cpu()), 1)
         groups += list(stems)
         mask = bag["mask"]
         b_idx, k_idx = mask.nonzero(as_tuple=True)
@@ -475,6 +493,10 @@ def evaluate_bags(data_loader, model, device, header='Test:', ch_names=None, met
             parts = [None] * utils.get_world_size()
             torch.distributed.all_gather_object(parts, win)
             win = {k: sum((p[k] for p in parts), []) for k in win}
+    class_prob = class_true = None
+    if multitask:
+        pred, class_prob = pred[:, 0], pred[:, 1:]
+        true, class_true = true[:, 0], true[:, 1:]
     pred = utils.denormalize(pred, target_stats)
     true = utils.denormalize(true, target_stats)
     wdf = pd.DataFrame(win).drop_duplicates(["recording", "slot"])
@@ -504,6 +526,13 @@ def evaluate_bags(data_loader, model, device, header='Test:', ch_names=None, met
     ret["attn_max"] = float(g.max().mean())
     if losses:
         ret["loss"] = float(np.mean(losses))
+    if multitask:
+        # status (+ diagnosis groups) per recording, from the bag-level class outputs
+        if class_prob.shape[1] == 1 and np.isfinite(class_true).all():
+            ret.update(tf._abnormal_metrics(class_prob, class_true, list(groups), "mean"))
+        else:
+            ret.update(tf._multitask_class_metrics(class_prob, class_true, list(groups), "mean",
+                                                   criterion.class_names))
     ret["samples_processed"] = len(wdf)
     if (out_dir and mil_cfg is not None and mil_cfg.save_weights and utils.is_main_process()
             and head in ("val", "test")):

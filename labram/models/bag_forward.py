@@ -13,6 +13,8 @@ import contextlib
 
 import torch
 
+from labram.layers.mlp_head import CascadeMultiTaskHead
+
 
 class BagForwardMixin:
     # Windows encoded per pass when no gradient is needed (evaluation, frozen
@@ -53,7 +55,8 @@ class BagForwardMixin:
         window minutes; ``present`` ``[N, C]`` + ``ci_all`` to encode each
         window on its present channels (the channel-drop path); ``no_grad_encoder``
         (frozen encoder); ``mix`` ``(perm, lam)`` mixes the pooled embeddings of
-        bags (mixup); ``stems`` the recording of each bag. Returns ``(head output
+        bags (mixup); ``stems`` the recording of each bag; ``condition`` ``[B, C]``
+        the known status labels for a cascade head (:meth:`apply_head`). Returns ``(head output
         [B, ...], alpha [B, K], h [N, D])``; with ``mil.window_features`` ``h`` is
         the encoder's window feature joined with the projected handcrafted
         features of the window (what the attention, the pool and the head read).
@@ -93,7 +96,16 @@ class BagForwardMixin:
         if mix is not None:
             perm, lam = mix
             z = lam * z + (1 - lam) * z[perm]
-        return self.head(z.to(self.head_dtype())), alpha, h
+        return self.apply_head(z.to(self.head_dtype()), bag.get('condition')), alpha, h
+
+    def apply_head(self, z, condition=None):
+        """The head on the feature ``z``. A cascade head (``multitask_head.cascade``)
+        also takes ``condition``, the known status labels of the samples (the
+        target's class columns, NaN = unknown), for teacher forcing and
+        ``intervene('label')``; every other head ignores it."""
+        if condition is not None and isinstance(self.head, CascadeMultiTaskHead):
+            return self.head(z, status=condition)
+        return self.head(z)
 
     def head_dtype(self):
         return next(self.head.parameters()).dtype

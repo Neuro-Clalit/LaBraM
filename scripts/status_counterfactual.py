@@ -1,0 +1,320 @@
+#!/usr/bin/env python
+"""Status simulation for a cascade multi-task bag run (``model.multitask_head.cascade``).
+
+The cascade head predicts the report status (and, with ``data.multitask_targets``,
+the diagnosis groups) and feeds the probabilities into the age head
+(``labram/layers/mlp_head.py::CascadeMultiTaskHead``). This script holds each
+recording's pooled feature fixed and re-runs the head with the status input
+replaced, so the only thing that changes between scenarios is what the age
+head is told about the status:
+
+* ``factual``   the predicted probabilities (the model as trained and scored)
+* ``label``     the known labels (the predicted probability where unknown)
+* ``normal``    every class 0 ("this recording is normal, no diagnosis")
+* ``abnormal``  status 1, diagnosis groups as predicted
+* ``<group>``   status 1, that diagnosis group 1, every other group 0
+
+Per recording it writes the age prediction of every scenario (years), the
+predicted probabilities and the known labels to
+``<out>/<split>_status_simulation.parquet``; per group of recordings (report
+status, diagnosis group, source dataset, age band) it writes the mean change in
+predicted age against ``factual`` with a 95 % bootstrap interval over subjects
+to ``<out>/<split>_status_shift.csv``. Cells under ``--min-n`` recordings or
+``--min-subjects`` subjects are suppressed (the Harvard data-use agreement).
+
+The shift is a property of the model: how much the age head relies on its
+status input for this recording. It is not an estimate of what the patient's
+EEG would look like without the pathology (the feature still carries it).
+
+    python scripts/status_counterfactual.py --run /data/runs/.../fold_0 --cv-fold \\
+        --data-path /data/datasets/HEEDB/v4.1/cohorts/tuh_heedb_v1 --splits val test --out /data/runs/.../status_sim \\
+        --reference-run /data/runs/heedb/mil_phased_cv/P4_L1/fold_0/cv/fold_0     # age MAE against P4
+    # the tables again from saved parquets, no model:
+    python scripts/status_counterfactual.py --report-only --out /data/runs/.../status_sim --splits val test
+"""
+import argparse
+import json
+import os
+
+import numpy as np
+import pandas as pd
+import torch
+
+AGE_BANDS = [(18, 30), (30, 40), (40, 50), (50, 60), (60, 70), (70, 200)]
+BASE = ("factual", "label", "normal", "abnormal")
+
+
+def short(name: str) -> str:
+    return str(name).split("/")[-1]
+
+
+def scenarios(names):
+    """``{scenario: status vector [C] or 'label' or None}`` for the class outputs
+    ``names`` (status first). NaN = keep the predicted probability of that class."""
+    c = max(1, len(names))
+    abnormal = torch.full((c,), float("nan"))
+    abnormal[0] = 1.0
+    out = {"factual": None, "label": "label", "normal": torch.zeros(c), "abnormal": abnormal}
+    for k in range(1, c):
+        v = torch.zeros(c)
+        v[0] = v[k] = 1.0
+        out[short(names[k])] = v
+    return out
+
+
+@torch.no_grad()
+def simulate(model, dataset, ch_names, device, mil_cfg, names, target_stats, batch_size=12,
+             channel_drop=None, num_workers=8) -> pd.DataFrame:
+    """One row per recording of ``dataset``: ``pred_<scenario>`` (years), ``prob_<class>``,
+    ``true_<class>`` and ``age``. The encoder and the attention pool run once per
+    recording; every scenario re-runs only the head on the pooled feature."""
+    import labram.utils as utils
+    from labram.data.bags import RecordingBagDataset, collate_bags
+    from labram.layers import CascadeMultiTaskHead
+    from labram.train.channel_drop import ChannelDropper
+    from labram.train.train_mil import prepare
+    m = getattr(model, "module", model)
+    head = m.head
+    if not isinstance(head, CascadeMultiTaskHead):
+        raise ValueError("the status simulation needs a run with model.multitask_head.cascade=true")
+    names = list(names) or ["status_abnormal"]
+    plan = scenarios(names)
+    bags = RecordingBagDataset(dataset, train=False, max_windows=mil_cfg.eval_max_windows)
+    loader = torch.utils.data.DataLoader(bags, batch_size=batch_size, shuffle=False,
+                                         num_workers=num_workers, collate_fn=collate_bags)
+    dropper = ChannelDropper.from_config(channel_drop, ch_names)
+    pooled = {}
+    hook = head.register_forward_pre_hook(lambda _m, args: pooled.__setitem__("z", args[0]))
+    rows = {"recording": [], "age": []}
+    cols = {f"pred_{s}": [] for s in plan}
+    cols.update({f"prob_{short(n)}": [] for n in names})
+    cols.update({f"true_{short(n)}": [] for n in names})
+    model.eval()
+    try:
+        for batch in loader:
+            x4, ci, bag, y, stems = prepare(batch, device, ch_names, dropper, m.mil, train=False)
+            y = y.reshape(len(y), -1)
+            labels = y[:, 1:]
+            with torch.amp.autocast(device.type, enabled=device.type == "cuda"):
+                out, _, _ = model(x4, ci, bag=bag)
+                z = pooled["z"]                              # the pooled feature the head read
+                for name, value in plan.items():
+                    if value is None:
+                        o = out
+                    else:
+                        with head.intervene(value):
+                            o = head(z, status=labels)
+                    cols[f"pred_{name}"].append(o.float()[:, 0].cpu())
+            prob = torch.sigmoid(out.float()[:, 1:]).cpu()
+            for k, n in enumerate(names):
+                cols[f"prob_{short(n)}"].append(prob[:, k])
+                cols[f"true_{short(n)}"].append(labels[:, k].float().cpu())
+            rows["recording"] += [str(s) for s in stems]
+            rows["age"].append(y[:, 0].float().cpu())
+    finally:
+        hook.remove()
+    df = pd.DataFrame({"recording": rows["recording"],
+                       "age": utils.denormalize(torch.cat(rows["age"]).numpy(), target_stats)})
+    for k, v in cols.items():
+        v = torch.cat(v).numpy()
+        df[k] = utils.denormalize(v, target_stats) if k.startswith("pred_") else v
+    return df
+
+
+def _boot(values: np.ndarray, subjects: np.ndarray, n_boot: int, seed: int = 0):
+    """Mean and the 95 % interval of the mean, resampling subjects."""
+    _, inv = np.unique(subjects, return_inverse=True)
+    n = inv.max() + 1
+    s, c = np.bincount(inv, values, n), np.bincount(inv, minlength=n).astype(float)
+    rng = np.random.default_rng(seed)
+    pick = rng.integers(0, n, size=(n_boot, n))
+    means = s[pick].sum(1) / c[pick].sum(1)
+    return float(values.mean()), float(np.quantile(means, 0.025)), float(np.quantile(means, 0.975))
+
+
+def summarise(df: pd.DataFrame, min_n: int = 10, min_subjects: int = 10, n_boot: int = 1000) -> pd.DataFrame:
+    """The shift table of one split. ``df``: the frame of :func:`simulate` with
+    ``subject`` and ``family`` columns. One row per (family, kind, group); per
+    scenario ``shift_<s>`` = mean(pred_<s> - pred_factual) with ``_lo`` / ``_hi``
+    and ``mae_<s>``; ``gap_factual`` = mean(pred_factual - age)."""
+    classes = [c[len("true_"):] for c in df.columns if c.startswith("true_")]
+    scen = [c[len("pred_"):] for c in df.columns if c.startswith("pred_") and c != "pred_factual"]
+    status = df[f"true_{classes[0]}"]
+    sets = [("all", "all", np.ones(len(df), bool)), ("status", "normal", (status == 0).to_numpy()),
+            ("status", "abnormal", (status == 1).to_numpy()), ("status", "unknown", status.isna().to_numpy())]
+    for lo, hi in AGE_BANDS:
+        band = ((df["age"] >= lo) & (df["age"] < hi)).to_numpy()
+        label = f"{lo}-{hi - 1}" if hi < 200 else f"{lo}+"
+        sets += [("normal_age", label, band & (status == 0).to_numpy()),
+                 ("abnormal_age", label, band & (status == 1).to_numpy())]
+    for g in classes[1:]:
+        sets.append(("pathology", g, (df[f"true_{g}"] == 1).to_numpy()))
+    rows = []
+    for family in ["all"] + sorted(df["family"].dropna().unique()):
+        fam = np.ones(len(df), bool) if family == "all" else (df["family"] == family).to_numpy()
+        for kind, group, mask in sets:
+            x = df[mask & fam]
+            if not len(x):
+                continue
+            row = {"family": family, "kind": kind, "group": group}
+            if len(x) < min_n or x["subject"].nunique() < min_subjects:
+                rows.append({**row, "suppressed": True})          # small cell: not reported
+                continue
+            sub = x["subject"].to_numpy()
+            row.update(n=len(x), n_subjects=x["subject"].nunique(), age_mean=float(x["age"].mean()),
+                       prob_status=float(x[f"prob_{classes[0]}"].mean()),
+                       mae_factual=float((x["pred_factual"] - x["age"]).abs().mean()))
+            row["gap_factual"], row["gap_factual_lo"], row["gap_factual_hi"] = _boot(
+                (x["pred_factual"] - x["age"]).to_numpy(), sub, n_boot)
+            for s in scen:
+                if kind == "pathology" and s not in BASE and s != group:
+                    continue                                      # a group's own scenario only
+                d = (x[f"pred_{s}"] - x["pred_factual"]).to_numpy()
+                row[f"shift_{s}"], row[f"shift_{s}_lo"], row[f"shift_{s}_hi"] = _boot(d, sub, n_boot)
+                row[f"mae_{s}"] = float((x[f"pred_{s}"] - x["age"]).abs().mean())
+            rows.append(row)
+    return pd.DataFrame(rows)
+
+
+def reference_predictions(run_dir: str, split: str) -> pd.Series:
+    """Recording predictions (years) of a linear-head bag run (e.g. the P4 fold model) on
+    ``split``, from the bag-weight parquets it wrote, at its best validation epoch."""
+    import glob
+    import re
+
+    def load(path):
+        d = pd.read_parquet(path)
+        return d.assign(w=d.alpha * d.window_pred).groupby("recording").agg(pred=("w", "sum"), age=("age", "first"))
+    val = sorted(glob.glob(os.path.join(run_dir, "analysis", "val_bag_weights_epoch*.parquet")))
+    if not val:
+        raise FileNotFoundError(f"no analysis/val_bag_weights_epoch*.parquet under {run_dir}")
+    mae = {path: float((load(path).pred - load(path).age).abs().mean()) for path in val}
+    epoch = re.search(r"epoch(\d+)", os.path.basename(min(mae, key=mae.get))).group(1)
+    return load(os.path.join(run_dir, "analysis", f"{split}_bag_weights_epoch{epoch}.parquet"))["pred"]
+
+
+def paired_mae(df: pd.DataFrame, ref: pd.Series, n_boot: int = 1000) -> dict:
+    """MAE of ``pred_factual`` against the reference model on the recordings both scored,
+    with a 95 % subject-bootstrap interval of the difference."""
+    j = df.set_index("recording").join(ref.rename("ref"), how="inner")
+    ea, eb = (j["ref"] - j["age"]).abs().to_numpy(), (j["pred_factual"] - j["age"]).abs().to_numpy()
+    diff, lo, hi = _boot(eb - ea, j["subject"].to_numpy(), n_boot)
+    return {"n": len(j), "mae_reference": float(ea.mean()), "mae": float(eb.mean()), "diff": diff, "lo": lo, "hi": hi}
+
+
+def add_groups(df: pd.DataFrame, root: str) -> pd.DataFrame:
+    """``subject`` and ``family`` (harvard / temple) of every recording, from the
+    cohort's ``cohort.parquet`` when it has one."""
+    from labram.eval.window_confidence import subject_of
+    df = df.copy()
+    df["subject"] = [subject_of(s) for s in df["recording"]]
+    df["family"] = "all"
+    path = os.path.join(str(root), "cohort.parquet")
+    if os.path.exists(path):
+        c = pd.read_parquet(path).set_index("stem")
+        if "subject" in c:
+            df["subject"] = df["recording"].map(c["subject"].astype(str)).fillna(df["subject"])
+        if "corpus" in c:
+            df["family"] = np.where(df["recording"].map(c["corpus"]) == "heedb", "harvard", "temple")
+    return df
+
+
+def load_run(run_dir, data_path, checkpoint, splits, cv_fold, stage_dir=None, eval_minutes=None,
+             targets=None):
+    """(model on CPU, config, bundle with the class targets attached) of a trained run."""
+    import labram.models.registry  # noqa: F401
+    from labram.data import get_dataset_bundle
+    from labram.data.staging import stage_bundle
+    from labram.data.window_selection import (
+        WindowSelection, apply_window_selection, enable_abnormal_target, enable_multitask_targets)
+    from labram.eval.loading import load_run_config
+    from labram.runs.run_finetune import get_model
+    cfg = load_run_config(os.path.join(run_dir, "run_config.yaml"))
+    cfg.data.data_path = data_path
+    if stage_dir is not None:
+        cfg.data.stage_dir = stage_dir
+    if eval_minutes is not None:
+        cfg.data.eval_minutes = eval_minutes
+    if targets:
+        cfg.data.multitask_targets = targets
+    bundle = get_dataset_bundle(cfg.data.dataset, data_path, data_format=cfg.data.data_format)
+    if cv_fold:
+        from labram.data.cross_validation import apply_cv_split, materialize_fold
+        split = json.load(open(os.path.join(run_dir, "cv_split.json")))
+        bundle = materialize_fold(apply_cv_split(bundle, split), int(cfg.cross_validation.fold), bundle)
+    bundle = apply_window_selection(bundle, WindowSelection.from_data_config(cfg.data))
+    if cfg.data.drop_channels:
+        from labram.data.channel_selection import drop_channels
+        drop_channels(bundle, cfg.data.drop_channels)
+    for split in splits:                       # class targets before staging (it re-roots the loaders)
+        if cfg.data.multitask_targets:
+            cfg.model.multitask_head.class_names = enable_multitask_targets(
+                getattr(bundle, split), cfg.data.multitask_targets)
+        else:
+            enable_abnormal_target(getattr(bundle, split))
+    stage_bundle(bundle, cfg.data.stage_dir, reserve_gb=cfg.data.stage_reserve_gb,
+                 splits=tuple(s for s in ("val", "test", "train") if s in splits))
+    cfg.model.nb_classes, cfg.model.task = bundle.nb_classes, bundle.task
+    model = get_model(cfg)
+    state = torch.load(os.path.join(run_dir, checkpoint), map_location="cpu", weights_only=False)
+    key = "model_ema" if (cfg.evaluation.use_ema and "model_ema" in state) else "model"
+    model.load_state_dict(state[key])
+    return model.eval(), cfg, bundle
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("--run", help="run folder (run_config.yaml + checkpoint; a CV fold folder with --cv-fold)")
+    ap.add_argument("--data-path", help="the cohort the run was trained on")
+    ap.add_argument("--checkpoint", default="checkpoint-best.pth")
+    ap.add_argument("--splits", nargs="+", default=["val", "test"])
+    ap.add_argument("--cv-fold", action="store_true", help="rebuild the run's fold from its cv_split.json")
+    ap.add_argument("--targets", default=None, help="override data.multitask_targets")
+    ap.add_argument("--out", required=True)
+    ap.add_argument("--bag-batch-size", type=int, default=12)
+    ap.add_argument("--num-workers", type=int, default=8)
+    ap.add_argument("--stage-dir", default=None)
+    ap.add_argument("--eval-minutes", type=float, default=None)
+    ap.add_argument("--pred-stats", nargs=2, type=float, default=None, metavar=("MEAN", "STD"),
+                    help="the run's target mean / std (default: the rebuilt split's)")
+    ap.add_argument("--min-n", type=int, default=10)
+    ap.add_argument("--min-subjects", type=int, default=10)
+    ap.add_argument("--n-boot", type=int, default=1000)
+    ap.add_argument("--report-only", action="store_true", help="tables from the saved parquets")
+    ap.add_argument("--reference-run", default=None,
+                    help="a linear-head bag run scored on the same splits (the P4 fold model): "
+                         "paired age MAE of this run against it")
+    args = ap.parse_args()
+    os.makedirs(args.out, exist_ok=True)
+    if not args.report_only:
+        if not (args.run and args.data_path):
+            ap.error("--run and --data-path are needed unless --report-only")
+        device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+        model, cfg, bundle = load_run(args.run, args.data_path, args.checkpoint, args.splits, args.cv_fold,
+                                      args.stage_dir, args.eval_minutes, args.targets)
+        model.to(device)
+        stats = tuple(args.pred_stats) if args.pred_stats else bundle.target_stats
+        for split in args.splits:
+            df = simulate(model, getattr(bundle, split), bundle.ch_names, device, cfg.mil,
+                          cfg.model.multitask_head.class_names, stats, batch_size=args.bag_batch_size,
+                          channel_drop=getattr(cfg, "channel_drop", None), num_workers=args.num_workers)
+            df = add_groups(df, getattr(getattr(bundle, split), "root", args.data_path))
+            df.to_parquet(os.path.join(args.out, f"{split}_status_simulation.parquet"))
+    for split in args.splits:
+        df = pd.read_parquet(os.path.join(args.out, f"{split}_status_simulation.parquet"))
+        table = summarise(df, args.min_n, args.min_subjects, args.n_boot)
+        table.to_csv(os.path.join(args.out, f"{split}_status_shift.csv"), index=False)
+        show = [c for c in ("family", "kind", "group", "n", "age_mean", "prob_status", "mae_factual", "gap_factual",
+                            "shift_normal", "shift_normal_lo", "shift_normal_hi", "shift_abnormal", "shift_label")
+                if c in table]
+        print(f"\n== {split}: change in predicted age against the factual prediction (years)")
+        print(table[table.get("suppressed") != True][show].round(2).to_string(index=False))  # noqa: E712
+        if args.reference_run:
+            r = paired_mae(df, reference_predictions(args.reference_run, split), args.n_boot)
+            json.dump(r, open(os.path.join(args.out, f"{split}_vs_reference.json"), "w"), indent=1)
+            print(f"{split}: age MAE {r['mae_reference']:.3f} (reference) -> {r['mae']:.3f} (this run), "
+                  f"diff {r['diff']:+.3f} [{r['lo']:+.3f}, {r['hi']:+.3f}], n {r['n']}")
+
+
+if __name__ == "__main__":
+    main()

@@ -10,7 +10,8 @@ import torch
 import torch.nn as nn
 from timm.layers import trunc_normal_
 
-from labram.layers import Block, CLSAttentionHead, MLPHead, MultiTaskHead, PatchEmbed, TemporalConv
+from labram.layers import (
+    Block, CLSAttentionHead, MLPHead, MultiTaskHead, PatchEmbed, TemporalConv, build_multitask_head)
 from labram.models.bag_forward import BagForwardMixin
 from labram.configs.model_config import (
     AttentionHeadConfig, MLPHeadConfig, MultiTaskHeadConfig, TransformerArchConfig)
@@ -344,9 +345,7 @@ class NeuralTransformer(BagForwardMixin, NeuralTransformerBase):
             c = self._multitask_head_cfg
             if isinstance(c, dict):
                 c = MultiTaskHeadConfig(**c)
-            return MultiTaskHead(self.num_features, num_classes, shared_dims=c.shared_dims,
-                                 age_dims=c.age_dims, abnormal_dims=c.abnormal_dims, drop=c.drop,
-                                 class_outputs=max(1, len(getattr(c, "class_names", []) or [])))
+            return build_multitask_head(self.num_features, num_classes, c)
         return nn.Linear(self.num_features, num_classes)
 
     def _head_output_layers(self):
@@ -437,7 +436,8 @@ class NeuralTransformer(BagForwardMixin, NeuralTransformerBase):
             x = torch.cat((x, self.session_head_embed(c)), dim=-1)
         if self.abnormal_embed is not None:
             x = torch.cat((x, self.embed_abnormal(condition)), dim=-1)
-        x = self.head(x)
+        # a cascade multi-task head reads the known status labels (condition)
+        x = self.apply_head(x, condition)
         return (x, feature) if return_features else x
 
     def embed_abnormal(self, abnormal):

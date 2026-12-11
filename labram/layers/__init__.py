@@ -10,7 +10,7 @@ from labram.layers.drop_path import DropPath
 from labram.layers.feature_embedders import CodeBookBagEmbedder, FeatureEmbedder
 from labram.layers.lora import LoRALinear, inject_lora, mark_only_lora_trainable
 from labram.layers.mlp import Mlp
-from labram.layers.mlp_head import MLPHead, MultiTaskHead
+from labram.layers.mlp_head import CascadeMultiTaskHead, MLPHead, MultiTaskHead, build_multitask_head
 from labram.layers.patch_embed import PatchEmbed, TemporalConv
 from labram.layers.transformer_block import Block
 
@@ -29,6 +29,8 @@ __all__ = [
     'Mlp',
     'MLPHead',
     'MultiTaskHead',
+    'CascadeMultiTaskHead',
+    'build_multitask_head',
     'inject_lora',
     'mark_only_lora_trainable',
     'PatchEmbed',

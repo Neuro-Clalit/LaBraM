@@ -511,7 +511,8 @@ def main(config: FinetuneRunConfig, bundle=None):
                                               config.model.multitask_head.class_names,
                                               config.loss.pathology_reduction,
                                               config.loss.age_weight,
-                                              config.model.age_input != "off")
+                                              config.model.age_input != "off",
+                                              config.model.multitask_head.cascade)
         elif config.model.condition_on_abnormal:
             criterion = AbnormalConditionedAgeCriterion(criterion)
         elif config.model.session_features != "off":
