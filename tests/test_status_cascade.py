@@ -257,3 +257,44 @@ def test_paired_mae_against_a_reference_run(tmp_path):
     df = pd.DataFrame({"recording": recs, "subject": recs, "age": age, "pred_factual": age - 1.0})
     r = sc.paired_mae(df, ref, n_boot=100)
     assert r["n"] == 12 and abs(r["mae_reference"] - 2.0) < 1e-9 and abs(r["diff"] + 1.0) < 1e-9
+
+
+# ------------------------------------------- with the handcrafted window features (P4F)
+def test_widened_head_keeps_its_weights_and_reads_the_new_columns():
+    head = _head()                                           # reads z (32) and, in the status term, [z, e]
+    wide = head.widened(8).eval()
+    assert wide.in_features == 40 and wide.age_fc.in_features == 40
+    assert wide.age[0].in_features == 40 + 16                # [z, features, status embedding]
+    x, f = torch.randn(5, 32), torch.randn(5, 8)
+    with torch.no_grad():                                    # zero feature columns: the old head's output
+        for layer in (wide.age_fc, wide.abnormal[0], wide.age[0]):
+            layer.weight[:, 32:40] = 0
+    assert torch.allclose(wide(torch.cat((x, f), -1)), head.eval()(x), atol=1e-6)
+    fresh = head.widened(8)
+    assert float(fresh.age_fc.weight[:, 32:].abs().sum()) > 0
+    assert fresh.teacher_forcing == head.teacher_forcing and fresh.detach_status == head.detach_status
+
+
+def test_cascade_trains_on_class_token_plus_window_features_and_is_simulated(tmp_path):
+    import status_counterfactual as sc
+    summary, run_dir, root = _run(tmp_path, **{
+        "data.drop_channels": ["A1", "A2", "T1", "T2"], "mil.window_features": "handcrafted",
+        "mil.feature_dim": 8, "mil.feature_norm": "layernorm", "mil.feature_fit_batches": 3,
+        "mil.window_minutes_per_epoch": 0.5, "mil.window_batch_size": 6})
+    assert np.isfinite(summary["best_val_stats"]["mae"])
+    model, cfg, bundle = sc.load_run(run_dir, str(root), "checkpoint-best.pth", ["val"], cv_fold=False,
+                                     stage_dir="none")
+    assert isinstance(model.head, CascadeMultiTaskHead)
+    assert model.head.in_features == model.num_features + 8 == model.mil.pool.dim
+    assert bool(model.window_feat.extract.fitted)
+    df = sc.simulate(model, bundle.val, bundle.ch_names, torch.device("cpu"), cfg.mil,
+                     cfg.model.multitask_head.class_names, bundle.target_stats, batch_size=2, num_workers=0)
+    assert len(df) == 1 and np.isfinite(df[["pred_factual", "pred_normal", "pred_abnormal", "pred_a"]].to_numpy()).all()
+
+
+def test_window_features_still_reject_other_heads(tmp_path):
+    from labram.runs import run_finetune
+    from test_mil_e2e import _cfg
+    cfg, _ = _cfg(tmp_path, **{"mil.window_features": "handcrafted", "model.head_type": "mlp"})
+    with pytest.raises(ValueError, match="cascade"):
+        run_finetune.main(cfg)

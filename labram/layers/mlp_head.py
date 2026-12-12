@@ -107,6 +107,11 @@ class CascadeMultiTaskHead(MultiTaskHead):
                  teacher_forcing: float = 0.0):
         super().__init__(in_features, num_outputs, shared_dims=shared_dims, age_dims=(),
                          abnormal_dims=abnormal_dims, drop=drop, class_outputs=class_outputs)
+        self.in_features, self.num_outputs = int(in_features), int(num_outputs)
+        self._options = dict(shared_dims=list(shared_dims), age_dims=list(age_dims),
+                             abnormal_dims=list(abnormal_dims), drop=drop, class_outputs=class_outputs,
+                             status_embed_dim=status_embed_dim, detach_status=detach_status,
+                             teacher_forcing=teacher_forcing)
         width = self.age_fc.in_features                       # the shared trunk's output width
         self.status_embed = nn.Linear(class_outputs, status_embed_dim)
         self.age, age_width = _mlp(width + status_embed_dim, age_dims, drop)
@@ -136,6 +141,27 @@ class CascadeMultiTaskHead(MultiTaskHead):
             yield self
         finally:
             self._intervention = previous
+
+    def widened(self, extra: int, std: Optional[float] = None) -> "CascadeMultiTaskHead":
+        """A copy of this head for a feature with ``extra`` more values appended
+        (``mil.window_features``: [class token, handcrafted features]). Every
+        weight keeps its value; the new input columns of the layers that read
+        the feature are drawn at the standard deviation of that layer's existing
+        weights (``std`` overrides it), as the linear head's are."""
+        new = type(self)(self.in_features + extra, self.num_outputs, **self._options)
+        old_state, n = self.state_dict(), self.in_features
+        with torch.no_grad():
+            for name, w in new.state_dict().items():
+                o = old_state[name]
+                if o.shape == w.shape:
+                    w.copy_(o)
+                    continue
+                if o.dim() != 2 or w.shape[1] != o.shape[1] + extra:
+                    raise RuntimeError(f"cannot widen {name}: {tuple(o.shape)} -> {tuple(w.shape)}")
+                w[:, :n] = o[:, :n]
+                w[:, n:n + extra].normal_(std=float(o.std()) if std is None else std)
+                w[:, n + extra:] = o[:, n:]              # e.g. the status embedding after the feature
+        return new
 
     def status_input(self, prob: torch.Tensor, status: Optional[torch.Tensor]) -> torch.Tensor:
         """The status vector the age head reads: the predicted probability

@@ -83,9 +83,11 @@ def attach_mil(model: torch.nn.Module, mil_cfg) -> torch.nn.Module:
     (``model.window_feat``) and a head that reads [class token, features]."""
     if getattr(mil_cfg, "window_features", "off") != "off":
         from labram.layers.window_features import WindowFeatureBranch
+        from labram.layers.mlp_head import CascadeMultiTaskHead
         old = model.head
-        if not isinstance(old, torch.nn.Linear):
-            raise ValueError("mil.window_features needs the linear head (model.head_type=linear)")
+        if not isinstance(old, (torch.nn.Linear, CascadeMultiTaskHead)):
+            raise ValueError("mil.window_features needs the linear head (model.head_type=linear) or the "
+                             "cascade multi-task head (model.multitask_head.cascade)")
         n_rec = 0
         if getattr(mil_cfg, "recording_features", ""):
             from labram.features.slow_dynamics import BANDS, KINDS
@@ -95,11 +97,14 @@ def attach_mil(model: torch.nn.Module, mil_cfg) -> torch.nn.Module:
                                                 recording_features=n_rec,
                                                 norm=getattr(mil_cfg, "feature_norm", "none"),
                                                 families=getattr(mil_cfg, "feature_families", []) or [])
-        head = torch.nn.Linear(old.in_features + model.window_feat.out_dim, old.out_features)
-        with torch.no_grad():                    # class-token part as built; feature part at the same scale
-            head.weight[:, :old.in_features] = old.weight
-            head.weight[:, old.in_features:].normal_(std=float(old.weight.std()))
-            head.bias.copy_(old.bias)
+        if isinstance(old, CascadeMultiTaskHead):
+            head = old.widened(model.window_feat.out_dim)       # every layer that reads the feature
+        else:
+            head = torch.nn.Linear(old.in_features + model.window_feat.out_dim, old.out_features)
+            with torch.no_grad():                # class-token part as built; feature part at the same scale
+                head.weight[:, :old.in_features] = old.weight
+                head.weight[:, old.in_features:].normal_(std=float(old.weight.std()))
+                head.bias.copy_(old.bias)
         model.head = head
     dim = model.head.in_features if hasattr(model.head, "in_features") else model.num_features
     kw = dict(score_input=mil_cfg.score_input, dropout=mil_cfg.dropout,

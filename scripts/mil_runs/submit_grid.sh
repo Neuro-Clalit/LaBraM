@@ -103,14 +103,15 @@ PHASED4=(optimizer.lr=0.00028 optimizer.warmup_epochs=3 trainer.epochs=17
   mil.freeze_encoder_epochs=1 mil.freeze_head=true mil.window_loss_weight=0.5 mil.bag_repeats=2
   evaluation.train_eval_every=4 sagemaker.max_run_sec=259200 sagemaker.max_wait_min=5760
   sagemaker.checkpoint_s3_uri=s3://sagemaker-us-east-1-574441342949/labram/checkpoints)
-# P4 with two heads in a cascade (labram/layers/mlp_head.py::CascadeMultiTaskHead, docs/status_cascade.md):
-# a status + 17-diagnosis-group head on the pooled feature, whose probabilities are an input of the
-# age head; the age head is P4's linear layer plus a status term (64 hidden units, zero at the start).
-# Targets as E2P (multitask_targets_v2.npz, unknown labels skipped, class-balanced pathology loss);
-# the epoch is still selected on the age MAE. Scored with scripts/status_counterfactual.py.
-#   P4C:  the age head always reads the predicted probabilities
-#   P4CT: in training, half the recordings feed their known labels instead (teacher forcing)
-#   ONLY="P4C_L1 P4CT_L1" FOLD=0 SPOT=false scripts/mil_runs/submit_grid.sh
+# Two heads in a cascade on P4 + window features (labram/layers/mlp_head.py::CascadeMultiTaskHead,
+# docs/status_cascade.md): P4F_LN_L1 with a status + 17-diagnosis-group head on the pooled
+# [class token, features] vector, whose probabilities are an input of the age head; the age head is
+# P4F's linear layer plus a status term (64 hidden units, zero at the start). Targets as E2P
+# (multitask_targets_v2.npz, unknown labels skipped, class-balanced pathology loss); the epoch is
+# still selected on the age MAE. Scored with scripts/status_counterfactual.py.
+#   P4FC_LN:  the age head always reads the predicted probabilities
+#   P4FCT_LN: in training, half the recordings feed their known labels instead (teacher forcing)
+#   ONLY="P4FC_LN_L1 P4FCT_LN_L1" FOLD=0 SPOT=false scripts/mil_runs/submit_grid.sh
 CASC=(model.head_type=multitask data.multitask_targets=multitask_targets_v2.npz
   model.multitask_head.cascade=true 'model.multitask_head.shared_dims=[]' 'model.multitask_head.age_dims=[64]'
   'model.multitask_head.abnormal_dims=[128]' model.multitask_head.status_embed_dim=16
@@ -211,6 +212,8 @@ declare -A JOBS=(
   [P4F_CPLX_L1]="$P4ARGS mil.feature_extra=[\"complexity\"]"
   [P4F_ALL_L1]="$P4ARGS mil.feature_extra=[\"green\",\"microstates\",\"aec\",\"complexity\"] mil.recording_features=slow_dynamics_v1.npz"
   [P4F_LN_L1]="$P4ARGS mil.feature_norm=layernorm"
+  [P4FC_LN_L1]="$P4ARGS mil.feature_norm=layernorm ${CASC[*]}"
+  [P4FCT_LN_L1]="$P4ARGS mil.feature_norm=layernorm ${CASC[*]} model.multitask_head.teacher_forcing=0.5"
   # The recommended combination after the fold-0 candidate round: the handcrafted families the
   # trained model relies on (1 Hz bins, band covariances, connectivity), learned filter-bank
   # covariances and the layer-normalised feature part; RECC adds the complexity block.
@@ -247,8 +250,6 @@ declare -A JOBS=(
   [P3_L1]="${PHASED3[*]} ${CV[*]} ${BAG[*]} mil.pool=gated mil.gated=false mil.score_input=h"
   [P4_L1]="${PHASED4[*]} ${CV[*]} ${BAG[*]} mil.pool=gated mil.gated=false mil.score_input=h"
   [P4R_L1]="${PHASED4[*]} ${CV[*]} ${BAG[*]} mil.pool=gated mil.gated=false mil.score_input=h ${AUX[*]} codebook_aux.amplitude_weight=1.0"
-  [P4C_L1]="${PHASED4[*]} ${CV[*]} ${BAG[*]} mil.pool=gated mil.gated=false mil.score_input=h ${CASC[*]}"
-  [P4CT_L1]="${PHASED4[*]} ${CV[*]} ${BAG[*]} mil.pool=gated mil.gated=false mil.score_input=h ${CASC[*]} model.multitask_head.teacher_forcing=0.5"
   [P4RB_L1]="${PHASED4[*]} ${CV[*]} ${BAG[*]} mil.pool=gated mil.gated=false mil.score_input=h ${AUX[*]} codebook_aux.amplitude_weight=1.0 codebook_aux.freq_band_hz=[1.0,45.0] sagemaker.max_run_sec=86400"
   [P4RB0_L1]="${PHASED4[*]} ${CV[*]} ${BAG[*]} mil.pool=gated mil.gated=false mil.score_input=h ${AUX[*]} codebook_aux.amplitude_weight=1.0 codebook_aux.freq_band_hz=[0.0,45.0] sagemaker.max_run_sec=86400"
   [P4Q_L1]="${PHASED4[*]} ${CV[*]} ${BAG[*]} mil.pool=gated mil.gated=false mil.score_input=h ${AUX[*]} codebook_aux.embedding_weight=10.0"

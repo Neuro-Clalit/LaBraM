@@ -69,8 +69,9 @@ def _check_mil_supported(config, is_regression_task: bool) -> None:
     if m.head_type not in ("linear", "mlp", "multitask"):
         raise ValueError(f"mil.enabled needs head_type linear, mlp or multitask, got {m.head_type!r}")
     if config.mil.window_features != "off":
-        if m.head_type != "linear":
-            raise ValueError("mil.window_features needs model.head_type=linear")
+        if m.head_type != "linear" and not (m.head_type == "multitask" and m.multitask_head.cascade):
+            raise ValueError("mil.window_features needs model.head_type=linear or the cascade "
+                             "multi-task head (model.multitask_head.cascade=true)")
         prefixes = tuple(m.trainable_prefixes or ())
         if prefixes and not "window_feat.".startswith(prefixes):
             # freeze_except would leave the feature projection at its random start
