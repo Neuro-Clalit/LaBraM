@@ -241,6 +241,27 @@ def test_summary_reports_shifts_per_group_and_suppresses_small_cells():
         small.loc[("all", "status", "abnormal"), "n"])
 
 
+def test_class_metrics_score_the_status_head_per_split_and_dataset():
+    import pandas as pd
+    import status_counterfactual as sc
+    rng = np.random.default_rng(0)
+    n = 80
+    y = np.r_[np.zeros(30), np.ones(30), np.full(20, np.nan)]            # 20 recordings without a status
+    stroke = np.r_[np.ones(12), np.zeros(68)]
+    df = pd.DataFrame({"recording": [f"sub-{i}" for i in range(40)] + [f"aaaa{i}_s001_t000" for i in range(40)],
+                       "true_status_abnormal": y, "prob_status_abnormal": np.where(y == 1, 0.9, 0.1),
+                       "true_stroke": stroke, "prob_stroke": rng.uniform(0, 1, n)})
+    t = sc.class_metrics({"test": df}).set_index(["split", "dataset", "target"])
+    row = t.loc[("test", "all", "status_abnormal")]
+    assert row["known"] == 60 and row["positives"] == 30 and row["roc_auc"] == 1.0   # unknown labels left out
+    assert t.loc[("test", "HEEDB", "status_abnormal"), "known"] == 40                 # "sub-" stems are Harvard's
+    assert ("test", "TUH", "status_abnormal") not in t.index                          # one label value only
+    assert ("test", "TUH", "stroke") not in t.index and 0 <= t.loc[("test", "all", "stroke"), "roc_auc"] <= 1
+    ref = t.reset_index().assign(run="E2P", roc_auc=0.8)
+    j = sc.against_class_reference(t.reset_index(), ref).set_index(["split", "dataset", "target"])
+    assert abs(j.loc[("test", "all", "status_abnormal"), "roc_auc_diff"] - 0.2) < 1e-9
+
+
 def test_paired_mae_against_a_reference_run(tmp_path):
     import pandas as pd
     import status_counterfactual as sc

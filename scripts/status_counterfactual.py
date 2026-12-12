@@ -21,6 +21,10 @@ status, diagnosis group, source dataset, age band) it writes the mean change in
 predicted age against ``factual`` with a 95 % bootstrap interval over subjects
 to ``<out>/<split>_status_shift.csv``. Cells under ``--min-n`` recordings or
 ``--min-subjects`` subjects are suppressed (the Harvard data-use agreement).
+``<out>/class_metrics.csv`` holds the status head's ROC-AUC / PR-AUC per split,
+source dataset and class, in the columns of ``docs/data/e2p_per_class.csv``
+(``scripts/multitask_per_class_table.py``); ``--class-reference`` prints that
+table's values next to them.
 
 The shift is a property of the model: how much the age head relies on its
 status input for this recording. It is not an estimate of what the patient's
@@ -67,7 +71,8 @@ def simulate(model, dataset, ch_names, device, mil_cfg, names, target_stats, bat
              channel_drop=None, num_workers=8) -> pd.DataFrame:
     """One row per recording of ``dataset``: ``pred_<scenario>`` (years), ``prob_<class>``,
     ``true_<class>`` and ``age``. The encoder and the attention pool run once per
-    recording; every scenario re-runs only the head on the pooled feature."""
+    recording; every scenario, ``factual`` included, runs only the head on the pooled
+    feature, in float32."""
     import labram.utils as utils
     from labram.data.bags import RecordingBagDataset, collate_bags
     from labram.layers import CascadeMultiTaskHead
@@ -96,15 +101,18 @@ def simulate(model, dataset, ch_names, device, mil_cfg, names, target_stats, bat
             y = y.reshape(len(y), -1)
             labels = y[:, 1:]
             with torch.amp.autocast(device.type, enabled=device.type == "cuda"):
-                out, _, _ = model(x4, ci, bag=bag)
-                z = pooled["z"]                              # the pooled feature the head read
-                for name, value in plan.items():
-                    if value is None:
-                        o = out
-                    else:
-                        with head.intervene(value):
-                            o = head(z, status=labels)
-                    cols[f"pred_{name}"].append(o.float()[:, 0].cpu())
+                model(x4, ci, bag=bag)
+            # The head again on the pooled feature it read, in float32 for every scenario: under
+            # autocast its output is half precision, whose step (about 0.02 years) is of the size
+            # of a small shift. `factual` then differs from the scored output by that rounding only.
+            z = pooled["z"].float()
+            for name, value in plan.items():
+                if value is None:
+                    out = o = head(z)
+                else:
+                    with head.intervene(value):
+                        o = head(z, status=labels)
+                cols[f"pred_{name}"].append(o.float()[:, 0].cpu())
             prob = torch.sigmoid(out.float()[:, 1:]).cpu()
             for k, n in enumerate(names):
                 cols[f"prob_{short(n)}"].append(prob[:, k])
@@ -202,6 +210,37 @@ def paired_mae(df: pd.DataFrame, ref: pd.Series, n_boot: int = 1000) -> dict:
     return {"n": len(j), "mae_reference": float(ea.mean()), "mae": float(eb.mean()), "diff": diff, "lo": lo, "hi": hi}
 
 
+def class_metrics(frames: dict, run: str = "run") -> pd.DataFrame:
+    """The status head scored as a classifier: per split x dataset (``all`` / ``TUH`` /
+    ``HEEDB``) x class the known labels, positives, ROC-AUC, PR-AUC and threshold metrics
+    of ``scripts/multitask_per_class_table.py`` (the columns of
+    ``docs/data/e2p_per_class.csv``), from the recording-level probabilities and labels of
+    the simulation frames ``{split: frame}``. Unknown labels are left out; a class with one
+    label value in a cell, or a HEEDB cell under 10 positives, has no row."""
+    import sys
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    from multitask_per_class_table import per_class
+    parts = []
+    for split, df in frames.items():
+        for c in [c[len("true_"):] for c in df.columns if c.startswith("true_")]:
+            parts.append(pd.DataFrame({"run": run, "split": split, "recording": df["recording"].to_numpy(),
+                                       "target": c, "p": df[f"prob_{c}"].to_numpy(),
+                                       "y": df[f"true_{c}"].to_numpy()}))
+    return per_class(pd.concat(parts, ignore_index=True))
+
+
+def against_class_reference(table: pd.DataFrame, reference: pd.DataFrame, run: str = None) -> pd.DataFrame:
+    """``table`` (:func:`class_metrics`) joined with a reference table of the same columns
+    (``run`` = its first run unless given) on split, dataset and class: ROC-AUC and PR-AUC of
+    both and the difference in ROC-AUC. Only cells both tables have."""
+    ref = reference[reference["run"] == (run or reference["run"].iloc[0])]
+    keys = ["split", "dataset", "target"]
+    j = table[keys + ["known", "positives", "roc_auc", "pr_auc"]].merge(
+        ref[keys + ["roc_auc", "pr_auc"]], on=keys, suffixes=("", "_ref"))
+    j["roc_auc_diff"] = j["roc_auc"] - j["roc_auc_ref"]
+    return j
+
+
 def add_groups(df: pd.DataFrame, root: str) -> pd.DataFrame:
     """``subject`` and ``family`` (harvard / temple) of every recording, from the
     cohort's ``cohort.parquet`` when it has one."""
@@ -281,6 +320,9 @@ def main():
     ap.add_argument("--min-subjects", type=int, default=10)
     ap.add_argument("--n-boot", type=int, default=1000)
     ap.add_argument("--report-only", action="store_true", help="tables from the saved parquets")
+    ap.add_argument("--class-reference", default=None,
+                    help="a per-class table of another run (docs/data/e2p_per_class.csv): its ROC-AUC "
+                         "next to this run's status head")
     ap.add_argument("--reference-run", default=None,
                     help="a linear-head bag run scored on the same splits (the P4 fold model): "
                          "paired age MAE of this run against it")
@@ -300,8 +342,9 @@ def main():
                           channel_drop=getattr(cfg, "channel_drop", None), num_workers=args.num_workers)
             df = add_groups(df, getattr(getattr(bundle, split), "root", args.data_path))
             df.to_parquet(os.path.join(args.out, f"{split}_status_simulation.parquet"))
+    frames = {}
     for split in args.splits:
-        df = pd.read_parquet(os.path.join(args.out, f"{split}_status_simulation.parquet"))
+        df = frames[split] = pd.read_parquet(os.path.join(args.out, f"{split}_status_simulation.parquet"))
         table = summarise(df, args.min_n, args.min_subjects, args.n_boot)
         table.to_csv(os.path.join(args.out, f"{split}_status_shift.csv"), index=False)
         show = [c for c in ("family", "kind", "group", "n", "age_mean", "prob_status", "mae_factual", "gap_factual",
@@ -314,6 +357,17 @@ def main():
             json.dump(r, open(os.path.join(args.out, f"{split}_vs_reference.json"), "w"), indent=1)
             print(f"{split}: age MAE {r['mae_reference']:.3f} (reference) -> {r['mae']:.3f} (this run), "
                   f"diff {r['diff']:+.3f} [{r['lo']:+.3f}, {r['hi']:+.3f}], n {r['n']}")
+    classes = class_metrics(frames)
+    classes.round(4).to_csv(os.path.join(args.out, "class_metrics.csv"), index=False)
+    status = classes[classes["target"] == classes["target"].iloc[0]] if len(classes) else classes
+    print("\n== status head: report status per split and source dataset")
+    print(status[["split", "dataset", "known", "positives", "roc_auc", "pr_auc"]].round(3).to_string(index=False))
+    if args.class_reference and len(classes):
+        j = against_class_reference(classes, pd.read_csv(args.class_reference))
+        j.round(4).to_csv(os.path.join(args.out, "class_metrics_vs_reference.csv"), index=False)
+        print(f"\n== ROC-AUC per class against {args.class_reference} (test split, all sources)")
+        print(j[(j["split"] == "test") & (j["dataset"] == "all")].drop(columns=["split", "dataset"])
+              .round(3).to_string(index=False))
 
 
 if __name__ == "__main__":
