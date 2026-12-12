@@ -7,6 +7,7 @@ import pathlib
 import sys
 
 import numpy as np
+import pandas as pd
 import pytest
 import torch
 from torch import nn
@@ -157,9 +158,10 @@ def test_config_validation():
 STEMS = ["aaa_s001_t000", "bbb_s001_t000", "ccc_s001_t000", "ddd_s001_t000", "eee_s001_t000"]
 
 
-def _run(tmp_path, **over):
+def _run(tmp_path, _targets=None, **over):
     """P4's schedule (window epochs, one pool-only epoch, joint epochs with the
-    per-window loss) with the cascade head and partly unknown class targets."""
+    per-window loss) with the cascade head and partly unknown class targets.
+    ``_targets`` = (file name, targets, names) of another target file to write."""
     from labram.runs import run_finetune
     from test_mil_e2e import _cfg
     base = {"mil.pool": "gated", "mil.gated": False, "mil.score_input": "h", "trainer.epochs": 3,
@@ -178,6 +180,9 @@ def _run(tmp_path, **over):
     np.savez(root / "multitask_targets_v1.npz", stems=np.array(STEMS),
              targets=np.array([[1, 0, 1], [0, NAN, NAN], [NAN, 1, 0], [1, 0, 0], [0, 0, 0]], dtype=np.float32),
              names=np.array(["status_abnormal", "pathology/a", "pathology/b"]))
+    if _targets is not None:
+        np.savez(root / _targets[0], stems=np.array(STEMS), targets=np.array(_targets[1], dtype=np.float32),
+                 names=np.array(_targets[2]))
     summary = run_finetune.main(cfg)
     run_dir = [d for d in glob.glob(str(out) + "*") if os.path.exists(os.path.join(d, "run_config.yaml"))][0]
     return summary, run_dir, root
@@ -319,3 +324,221 @@ def test_window_features_still_reject_other_heads(tmp_path):
     cfg, _ = _cfg(tmp_path, **{"mil.window_features": "handcrafted", "model.head_type": "mlp"})
     with pytest.raises(ValueError, match="cascade"):
         run_finetune.main(cfg)
+
+
+# ------------------------------------------------- healthy-anchored brain age
+GATE = "reference/outside"
+
+
+def _anchored(**kw):
+    """Classes: status, one diagnosis group, the gate (index 2)."""
+    head = _head(classes=3, anchor_index=2, **kw)
+    with torch.no_grad():
+        head.status_fc.bias.fill_(0.7)                       # a correction that is never zero
+    return head
+
+
+def _grads(head, x, status):
+    """Gradient of sum(age) with respect to the linear age layer and to the correction's output layer."""
+    head.zero_grad()
+    head(x, status=status)[:, 0].sum().backward()
+    return head.age_fc.weight.grad.clone(), head.status_fc.weight.grad.clone()
+
+
+def test_builder_finds_the_gate_class_and_rejects_targets_without_it():
+    names = ["status_abnormal", "pathology/a", GATE]
+    cfg = MultiTaskHeadConfig(shared_dims=[], age_dims=[16], abnormal_dims=[8], cascade=True, anchor=True,
+                              class_names=names)
+    head = build_multitask_head(32, 1, cfg)
+    assert isinstance(head, CascadeMultiTaskHead) and head.anchor_index == 2
+    assert head.widened(4).anchor_index == 2
+    with pytest.raises(ValueError, match="reference/outside"):
+        build_multitask_head(32, 1, MultiTaskHeadConfig(cascade=True, anchor=True, class_names=names[:2]))
+    with pytest.raises(ValueError, match="cascade"):
+        build_multitask_head(32, 1, MultiTaskHeadConfig(anchor=True, class_names=names))
+    with pytest.raises(ValueError, match="cascade"):
+        FinetuneModelConfig(head_type="multitask", task="regression",
+                            multitask_head=MultiTaskHeadConfig(anchor=True)).validate()
+    assert build_multitask_head(32, 1, MultiTaskHeadConfig(cascade=True, class_names=names)).anchor_index is None
+
+
+def test_anchor_output_is_brain_age_plus_gated_correction():
+    head, x = _anchored().train(), torch.randn(6, 32)
+    b = head.age_fc(x)
+    status = torch.tensor([[0, 0, 0], [1, 1, 1], [1, 0, 1], [0, 0, 0], [1, 1, 0.25], [1, 0, 1]], dtype=torch.float32)
+    out = head(x, status=status)
+    assert torch.allclose(out[[0, 3], 0], b[[0, 3], 0], atol=1e-6)          # reference: the linear head alone
+    d = out[[1, 2, 5], 0] - b[[1, 2, 5], 0]                                 # outside: + the full correction
+    assert float(d.abs().min()) > 1e-3
+    head.teacher_forcing = 1.0                                              # the labels as the status input
+    full = head(x, status=status)
+    d_full = full[1, 0] - b[1, 0]
+    status_q = status.clone()
+    status_q[1, 2] = 0.25                                                   # a mixup blend of the gate
+    assert torch.allclose(head(x, status=status_q)[1, 0] - b[1, 0], 0.25 * d_full, atol=1e-6)
+    # the gate is not an input of the correction: only its factor changes
+    assert torch.allclose(full[4, 0] - b[4, 0], 0.25 * (head(x, status=status.index_fill(0, torch.tensor([4]), 1.0))[4, 0] - b[4, 0]), atol=1e-6)
+
+
+def test_anchor_routes_the_age_loss_by_the_gate():
+    head, x = _anchored(teacher_forcing=1.0).train(), torch.randn(4, 32)
+    inside = torch.tensor([[0.0, 0.0, 0.0]] * 4)
+    outside = torch.tensor([[1.0, 1.0, 1.0]] * 4)
+    g_age, g_corr = _grads(head, x, inside)
+    assert torch.allclose(g_age, x.sum(0, keepdim=True), atol=1e-5)         # full gradient into the linear head
+    assert float(g_corr.abs().sum()) == 0                                   # the correction is not trained
+    g_age, g_corr = _grads(head, x, outside)
+    assert float(g_age.abs().sum()) == 0                                    # patients do not train the linear head
+    assert float(g_corr.abs().sum()) > 0
+    half = outside.clone()
+    half[:, 2] = 0.25
+    g_age, _ = _grads(head, x, half)
+    assert torch.allclose(g_age, 0.75 * x.sum(0, keepdim=True), atol=1e-5)  # weight 1 - g
+    # and the feature: through b only with weight 1 - g
+    xr = x.clone().requires_grad_(True)
+    plain = _anchored(teacher_forcing=1.0).train()
+    with torch.no_grad():
+        plain.status_fc.weight.zero_()                                      # no path through the correction
+    plain(xr, status=outside)[:, 0].sum().backward()
+    assert float(xr.grad.abs().sum()) == 0
+
+
+def test_anchor_draws_the_gate_of_unknown_recordings_from_the_predicted_probability():
+    head, x = _anchored().train(), torch.randn(4000, 32) * 0.01
+    with torch.no_grad():
+        head.abnormal_fc.bias[2] = -1.0986                                  # P(outside) = 0.25
+        head.abnormal_fc.weight.zero_()
+    unknown = torch.full((4000, 3), NAN)
+    out = head(x, status=unknown)
+    b = head.age_fc(x)
+    used = (out[:, 0] - b[:, 0]).abs() > 1e-4                               # the recordings drawn as outside
+    assert 0.21 < float(used.float().mean()) < 0.29
+    assert torch.allclose(out[~used, 0], b[~used, 0], atol=1e-6)
+    assert 0.21 < float((head(x)[:, 0] - b[:, 0]).abs().gt(1e-4).float().mean()) < 0.29   # no labels passed
+    # evaluation: the predicted probability itself, labels ignored
+    head.eval()
+    known = torch.ones(4000, 3)
+    e = head(x, status=known)
+    with head.intervene(torch.tensor([NAN, NAN, 1.0])):
+        full = head(x, status=known)
+    assert torch.allclose(e[:, 0] - b[:, 0], 0.25 * (full[:, 0] - b[:, 0]), atol=1e-4)
+
+
+def test_anchor_interventions_return_the_brain_age_or_the_full_correction():
+    head, x = _anchored().eval(), torch.randn(5, 32)
+    b = head.age_fc(x)
+    with head.intervene(0.0):
+        normal = head(x)
+    assert torch.allclose(normal[:, 0], b[:, 0], atol=1e-6)                 # "normal, no diagnosis" = b
+    labels = torch.tensor([[0, 0, 0], [1, 1, 1], [NAN, NAN, NAN], [1, 0, 1], [0, 0, 0]], dtype=torch.float32)
+    with head.intervene("label"):
+        lab = head(x, status=labels)
+    assert torch.allclose(lab[[0, 4], 0], b[[0, 4], 0], atol=1e-6)
+    assert float((lab[[1, 3], 0] - b[[1, 3], 0]).abs().min()) > 1e-3
+    assert torch.allclose(lab[2, 0], head(x)[2, 0], atol=1e-6)              # unknown: as predicted
+    assert torch.allclose(normal[:, 1:], head(x)[:, 1:])                    # the logits never change
+
+
+def test_reference_class_of_the_target_file(tmp_path):
+    from dataset_maker.make_multitask_targets import add_reference_class, reference_class
+    t = np.array([[0, 0, 0], [0, NAN, NAN], [0, 1, 0], [1, 0, 0], [NAN, 0, 0], [NAN, NAN, NAN], [NAN, 0, 1]],
+                 dtype=np.float32)
+    g = reference_class(t)
+    assert np.array_equal(g[[0, 1, 2, 3, 6]], [0, 0, 1, 1, 1]) and np.isnan(g[[4, 5]]).all()
+    assert reference_class(t, neutral=[1])[2] == 0                          # a group that keeps the reference
+    np.savez(tmp_path / "v2.npz", stems=np.array([f"s{i}" for i in range(7)]), targets=t,
+             names=np.array(["status_abnormal", "pathology/a", "pathology/b"]))
+    out, targets = add_reference_class(str(tmp_path), "v2.npz", "v3.npz")
+    z = np.load(out)
+    assert list(z["names"]) == ["status_abnormal", "pathology/a", "pathology/b", GATE]
+    assert np.array_equal(z["targets"][:, :3], t, equal_nan=True) and np.array_equal(z["targets"][:, 3], g, equal_nan=True)
+    with pytest.raises(ValueError, match="already"):
+        add_reference_class(str(tmp_path), "v3.npz", "v4.npz")
+
+
+def test_gate_class_is_scored_outside_the_pathology_macro():
+    from labram.train.train_finetune import _multitask_class_metrics
+    rng = np.random.default_rng(0)
+    true = (rng.random((40, 3)) > 0.5).astype(float)
+    prob = np.clip(true * 0.6 + rng.random((40, 3)) * 0.4, 0, 1)
+    with_gate = _multitask_class_metrics(prob, true, None, "mean", ["status_abnormal", "pathology/a", GATE])
+    plain = _multitask_class_metrics(prob[:, :2], true[:, :2], None, "mean", ["status_abnormal", "pathology/a"])
+    assert "reference_outside_roc_auc" in with_gate and "pathology_outside_roc_auc" not in with_gate
+    assert with_gate["pathology_macro_roc_auc"] == plain["pathology_macro_roc_auc"]
+    assert with_gate["pathology_n_groups"] == 1
+
+
+def test_scenarios_and_gap_table_with_the_gate_class():
+    import status_counterfactual as sc
+    plan = sc.scenarios(["status_abnormal", "pathology/a", GATE])
+    assert set(plan) == {"factual", "label", "normal", "abnormal", "a"}     # no scenario of the gate itself
+    assert plan["normal"].tolist() == [0, 0, 0] and plan["a"].tolist() == [1, 1, 1]
+    assert plan["abnormal"][0] == 1 and plan["abnormal"][2] == 1 and torch.isnan(plan["abnormal"][1])
+    assert sc.scenarios(["status_abnormal", "pathology/a"])["a"].tolist() == [1, 1]
+    # 60 reference recordings with gap 0 and 60 with diagnosis a and gap +4, in two age bands
+    n = 120
+    age = np.tile([35.0, 65.0], n // 2)
+    has = np.repeat([0.0, 1.0], n // 2)
+    df = pd.DataFrame({"recording": [f"r{i}" for i in range(n)], "subject": [f"s{i}" for i in range(n)],
+                       "family": "temple", "age": age, "true_status_abnormal": has, "true_a": has,
+                       "true_outside": has, "prob_status_abnormal": 0.5,
+                       "pred_normal": age + 4 * has + np.where(age > 50, -3.0, 2.0),   # an age bias in every group
+                       "pred_factual": age})
+    assert np.array_equal(sc.reference_mask(df), 1 - has)
+    gap = sc.brain_age_gap(df, n_boot=200).set_index(["family", "kind", "group"])
+    row = gap.loc[("all", "pathology", "a")]
+    assert abs(row["gap_normal"] - 3.5) < 1e-6                              # +4 and the mean age bias -0.5
+    assert abs(row["adj_normal"] - 4.0) < 1e-6 and row["adj_normal_lo"] <= 4.0 <= row["adj_normal_hi"]
+    assert abs(row["adj_factual"]) < 1e-6 and row["covered"] == 1.0
+    assert abs(gap.loc[("all", "reference", "inside"), "adj_normal"]) < 1e-6
+    assert abs(gap.loc[("all", "reference_age", "60-69"), "gap_normal"] + 3.0) < 1e-6
+    assert abs(gap.loc[("all", "pathology_age", "a 30-39"), "adj_normal"] - 4.0) < 1e-6
+    shift = sc.summarise(df.assign(pred_label=df.pred_factual, pred_abnormal=df.pred_factual, pred_a=df.pred_factual),
+                         n_boot=50)
+    assert {"inside", "outside"} <= set(shift[shift.kind == "reference"].group)
+    assert "outside" not in set(shift[shift.kind == "pathology"].group)
+
+
+def test_p4_schedule_trains_the_anchored_head_and_normal_is_its_linear_age_layer(tmp_path):
+    import status_counterfactual as sc
+    names = ["status_abnormal", "pathology/a", "pathology/b", GATE]
+    targets = [[1, 0, 1, 1], [0, NAN, NAN, 0], [NAN, 1, 0, 1], [1, 0, 0, 1], [NAN, 0, 0, NAN]]
+    summary, run_dir, root = _run(tmp_path, _targets=("multitask_targets_v3.npz", targets, names),
+                                  **{"model.multitask_head.anchor": True,
+                                     "data.multitask_targets": "multitask_targets_v3.npz"})
+    assert np.isfinite(summary["best_val_stats"]["mae"])
+    ckpt = [f for f in ("checkpoint-best.pth", "checkpoint.pth") if os.path.exists(os.path.join(run_dir, f))]
+    ckpt = ckpt[0] if ckpt else os.path.basename(sorted(glob.glob(os.path.join(run_dir, "checkpoint*.pth")))[-1])
+    model, cfg, bundle = sc.load_run(run_dir, str(root), ckpt, ["val"], cv_fold=False, stage_dir="none")
+    assert model.head.anchor_index == 3 and cfg.model.multitask_head.class_names == names
+    with torch.no_grad():
+        model.head.status_fc.bias.fill_(0.5)                  # a correction that is not zero
+    df = sc.simulate(model, bundle.val, bundle.ch_names, torch.device("cpu"), cfg.mil,
+                     cfg.model.multitask_head.class_names, bundle.target_stats, batch_size=2, num_workers=0)
+    assert "pred_outside" not in df and "prob_outside" in df and "true_outside" in df
+    # pred_normal is the linear age layer on the pooled feature: the brain age on the healthy scale
+    from labram.data.bags import RecordingBagDataset, collate_bags
+    from labram.train.train_mil import prepare
+    seen = {}
+    hook = model.head.register_forward_pre_hook(lambda _m, a: seen.__setitem__("z", a[0]))
+    batch = collate_bags([RecordingBagDataset(bundle.val, train=False)[0]])
+    x4, ci, bag, y, _ = prepare(batch, torch.device("cpu"), bundle.ch_names, None, model.mil)
+    with torch.no_grad():
+        out, _, _ = model(x4, ci, bag=bag)
+        b = model.head.age_fc(seen["z"].float())
+    hook.remove()
+    mean, std = bundle.target_stats
+    assert abs(float(b[0, 0]) * std + mean - float(df["pred_normal"][0])) < 1e-3
+    assert abs(float(out[0, 0]) * std + mean - float(df["pred_factual"][0])) < 1e-3
+    # factual = b + P(outside) x correction; abnormal = b + the correction with status 1
+    p = float(df["prob_outside"][0])
+    assert 0.0 < p < 1.0
+    assert abs(float(df["pred_abnormal"][0]) - float(df["pred_normal"][0])) > 1e-3
+    assert abs(float(df["pred_factual"][0]) - float(df["pred_normal"][0])) \
+        < abs(float(df["pred_abnormal"][0]) - float(df["pred_normal"][0])) + 0.5 * std
+
+
+def test_age_bands_ignore_float32_rounding_of_the_denormalised_age():
+    import status_counterfactual as sc
+    age = np.array([49.999996, 50.0, 29.999998, 17.9, 70.000004])
+    assert sc._bands(age).tolist() == [3, 3, 1, -1, 5]

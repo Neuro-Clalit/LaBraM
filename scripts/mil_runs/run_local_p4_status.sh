@@ -14,6 +14,9 @@
 #   JOB=<SageMaker job name> NAME=P4FCT_LN_L1 REF=... scripts/mil_runs/run_local_p4_status.sh
 #     # a finished submit_grid.sh job (ONLY="P4FC_LN_L1 P4FCT_LN_L1"): fetch its fold folder from the
 #     # job's checkpoint S3 folder into $OUT/cv/fold_$FOLD, then the simulation only (AWS_PROFILE=mfa)
+#   NAME=P4FA_LN_L1 TARGETS=multitask_targets_v3.npz REF=... scripts/mil_runs/run_local_p4_status.sh \
+#     model.multitask_head.teacher_forcing=0.5 model.multitask_head.anchor=true
+#     # healthy-anchored brain age (docs/healthy_anchored_brain_age.md); with JOB=<job> the same fetch
 #
 # About as long as P4F on one A10G. Started from a Claude Code session, it must be its own
 # systemd unit (header of run_local_fm.sh):
@@ -26,14 +29,15 @@ cd "$(dirname "$0")/../.."
 export OMP_NUM_THREADS=1 PYTHONPATH=.
 NAME=${NAME:-P4FC_LN_L1}; FOLD=${FOLD:-0}
 # DATA: the local view of the compact cohort (header of run_local_p4_features.sh). It also needs the
-# class targets:  ln -s <local tuh_heedb_v1>/multitask_targets_v2.npz $DATA/
+# class targets:  ln -s <local tuh_heedb_v1>/$TARGETS $DATA/
 DATA=${DATA:-/data/runs/heedb/mil_features/cohort_view_compact}
+TARGETS=${TARGETS:-multitask_targets_v2.npz}                              # v3 = v2 + the class reference/outside
 BASE=${BASE:-/data/runs/heedb/mil_phased_cv/P4_L1/fold_$FOLD/cv}          # the P4 fold model whose recipe and split are used
 REF=${REF:-}                                                              # the P4F_LN_L1 folder of this fold (analysis/*_bag_weights_*)
 OUT=${OUT:-/data/runs/heedb/status_cascade/$NAME}
 PY=${PY:-/data/code/LaBraM/.venv/bin/python}
 RUN=$OUT/cv/fold_$FOLD
-[[ -f $DATA/multitask_targets_v2.npz ]] || { echo "no $DATA/multitask_targets_v2.npz (see the header)" >&2; exit 1; }
+[[ -f $DATA/$TARGETS ]] || { echo "no $DATA/$TARGETS (see the header)" >&2; exit 1; }
 if [[ -n "${JOB:-}" ]]; then
   # A SageMaker job of submit_grid.sh: its checkpoint folder holds cv/fold_<k>/ as a local run writes it.
   status=$(aws sagemaker describe-training-job --training-job-name "$JOB" --query TrainingJobStatus --output text)
@@ -52,7 +56,7 @@ if [[ -z "${SIM_ONLY:-}" ]]; then
     output.output_dir=$RUN output.log_dir=$RUN/log output.auto_resume=true \
     'evaluation.test_sets=["temple"]' \
     mil.window_features=handcrafted mil.feature_dim=64 mil.feature_dropout=0.1 mil.feature_norm=layernorm \
-    model.head_type=multitask data.multitask_targets=multitask_targets_v2.npz \
+    model.head_type=multitask data.multitask_targets=$TARGETS \
     model.multitask_head.cascade=true 'model.multitask_head.shared_dims=[]' 'model.multitask_head.age_dims=[64]' \
     'model.multitask_head.abnormal_dims=[128]' model.multitask_head.status_embed_dim=16 \
     loss.abnormal_weight=0.5 loss.pathology_weight=0.5 loss.pathology_reduction=present \

@@ -14,6 +14,11 @@ head is told about the status:
 * ``abnormal``  status 1, diagnosis groups as predicted
 * ``<group>``   status 1, that diagnosis group 1, every other group 0
 
+A healthy-anchored head (``model.multitask_head.anchor``,
+``docs/healthy_anchored_brain_age.md``) has the gate class ``reference/outside``
+among its outputs: ``normal`` sets it to 0, so ``pred_normal`` is the brain age on
+the healthy scale, and ``abnormal`` / ``<group>`` set it to 1.
+
 Per recording it writes the age prediction of every scenario (years), the
 predicted probabilities and the known labels to
 ``<out>/<split>_status_simulation.parquet``; per group of recordings (report
@@ -21,6 +26,11 @@ status, diagnosis group, source dataset, age band) it writes the mean change in
 predicted age against ``factual`` with a 95 % bootstrap interval over subjects
 to ``<out>/<split>_status_shift.csv``. Cells under ``--min-n`` recordings or
 ``--min-subjects`` subjects are suppressed (the Harvard data-use agreement).
+``<out>/<split>_brain_age_gap.csv`` holds, per group, the gap between the age
+predicted under ``normal`` and the calendar age, as it is and against the
+healthy reference recordings (normal report, no diagnosis) of the same age band
+(:func:`brain_age_gap`), next to the same two numbers for ``factual`` and for
+the ``--reference-run``.
 ``<out>/class_metrics.csv`` holds the status head's ROC-AUC / PR-AUC per split,
 source dataset and class, in the columns of ``docs/data/e2p_per_class.csv``
 (``scripts/multitask_per_class_table.py``); ``--class-reference`` prints that
@@ -46,23 +56,35 @@ import torch
 
 AGE_BANDS = [(18, 30), (30, 40), (40, 50), (50, 60), (60, 70), (70, 200)]
 BASE = ("factual", "label", "normal", "abnormal")
+GATE = "reference/outside"                 # labram.layers.mlp_head.ANCHOR_CLASS
 
 
 def short(name: str) -> str:
     return str(name).split("/")[-1]
 
 
+def band_label(lo: int, hi: int) -> str:
+    return f"{lo}-{hi - 1}" if hi < 200 else f"{lo}+"
+
+
 def scenarios(names):
     """``{scenario: status vector [C] or 'label' or None}`` for the class outputs
     ``names`` (status first). NaN = keep the predicted probability of that class."""
     c = max(1, len(names))
+    gate = list(names).index(GATE) if GATE in names else None     # the anchored head's gate class
     abnormal = torch.full((c,), float("nan"))
     abnormal[0] = 1.0
     out = {"factual": None, "label": "label", "normal": torch.zeros(c), "abnormal": abnormal}
     for k in range(1, c):
+        if k == gate:
+            continue
         v = torch.zeros(c)
         v[0] = v[k] = 1.0
         out[short(names[k])] = v
+    if gate is not None:                   # outside the healthy reference in every non-normal scenario
+        for name, v in out.items():
+            if isinstance(v, torch.Tensor) and name != "normal":
+                v[gate] = 1.0
     return out
 
 
@@ -150,13 +172,17 @@ def summarise(df: pd.DataFrame, min_n: int = 10, min_subjects: int = 10, n_boot:
     status = df[f"true_{classes[0]}"]
     sets = [("all", "all", np.ones(len(df), bool)), ("status", "normal", (status == 0).to_numpy()),
             ("status", "abnormal", (status == 1).to_numpy()), ("status", "unknown", status.isna().to_numpy())]
-    for lo, hi in AGE_BANDS:
-        band = ((df["age"] >= lo) & (df["age"] < hi)).to_numpy()
-        label = f"{lo}-{hi - 1}" if hi < 200 else f"{lo}+"
+    bands = _bands(df["age"].to_numpy())
+    for k, (lo, hi) in enumerate(AGE_BANDS):
+        band, label = bands == k, band_label(lo, hi)
         sets += [("normal_age", label, band & (status == 0).to_numpy()),
                  ("abnormal_age", label, band & (status == 1).to_numpy())]
+    inside = reference_mask(df)
+    sets += [("reference", "inside", inside == 1), ("reference", "outside", inside == 0),
+             ("reference", "unknown", np.isnan(inside))]
     for g in classes[1:]:
-        sets.append(("pathology", g, (df[f"true_{g}"] == 1).to_numpy()))
+        if g != short(GATE):
+            sets.append(("pathology", g, (df[f"true_{g}"] == 1).to_numpy()))
     rows = []
     for family in ["all"] + sorted(df["family"].dropna().unique()):
         fam = np.ones(len(df), bool) if family == "all" else (df["family"] == family).to_numpy()
@@ -180,6 +206,112 @@ def summarise(df: pd.DataFrame, min_n: int = 10, min_subjects: int = 10, n_boot:
                 d = (x[f"pred_{s}"] - x["pred_factual"]).to_numpy()
                 row[f"shift_{s}"], row[f"shift_{s}_lo"], row[f"shift_{s}_hi"] = _boot(d, sub, n_boot)
                 row[f"mae_{s}"] = float((x[f"pred_{s}"] - x["age"]).abs().mean())
+            rows.append(row)
+    return pd.DataFrame(rows)
+
+
+def reference_mask(df: pd.DataFrame) -> np.ndarray:
+    """Per recording 1 = healthy reference (normal report and no positive diagnosis group),
+    0 = outside it (abnormal report or a positive group), NaN = unknown (no report, no
+    positive group): the rule of ``dataset_maker/make_multitask_targets.py::reference_class``
+    on the ``true_<class>`` columns, so it is the same for runs with and without the gate
+    class."""
+    classes = [c for c in df.columns if c.startswith("true_") and c != f"true_{short(GATE)}"]
+    t = df[classes].to_numpy(dtype=float)
+    positive = (np.nan_to_num(t, nan=0.0) > 0).any(axis=1)
+    return np.where(positive, 0.0, np.where(t[:, 0] == 0, 1.0, np.nan))
+
+
+def _bands(age: np.ndarray) -> np.ndarray:
+    """Index into ``AGE_BANDS`` per recording (-1 = outside every band). The age is rounded
+    to 0.001 y first: it is the de-normalised float32 target, so an age of exactly 50 can
+    read 49.999996."""
+    age = np.round(np.asarray(age, dtype=float), 3)
+    out = np.full(len(age), -1)
+    for k, (lo, hi) in enumerate(AGE_BANDS):
+        out[(age >= lo) & (age < hi)] = k
+    return out
+
+
+def brain_age_gap(df: pd.DataFrame, min_n: int = 10, min_subjects: int = 10, n_boot: int = 1000,
+                  seed: int = 0) -> pd.DataFrame:
+    """Brain-age gap per group of one split, for each prediction column present among
+    ``pred_normal`` (the status input set to "normal, no diagnosis": the healthy-scale brain
+    age of an anchored head), ``pred_factual`` and ``pred_reference`` (another run).
+
+    Per (family, kind, group) and prediction ``m``: ``mae_m``; ``gap_m`` = mean(pred - age);
+    ``adj_m`` = mean over the group's recordings of (pred - age) minus the mean gap of the
+    healthy reference recordings (:func:`reference_mask`) of the same family selection and
+    10-year age band, with ``adj_m_lo`` / ``adj_m_hi`` from resampling subjects (group and
+    reference together). Age bands with fewer than ``min_n`` reference recordings are left
+    out of ``adj``; ``covered`` is the share of the group's recordings in the bands used.
+    Kinds: ``reference`` (inside / outside / unknown), ``reference_age`` (the reference per
+    age band; its ``adj`` is 0 by construction), ``pathology`` (recordings with the diagnosis
+    group), ``pathology_age`` (a group per age band). Small cells are suppressed."""
+    models = [m for m in ("normal", "factual", "reference") if f"pred_{m}" in df]
+    classes = [c[len("true_"):] for c in df.columns if c.startswith("true_")]
+    inside = reference_mask(df)
+    band = _bands(df["age"].to_numpy())
+    sets = [("reference", "inside", inside == 1), ("reference", "outside", inside == 0),
+            ("reference", "unknown", np.isnan(inside))]
+    sets += [("reference_age", band_label(*AGE_BANDS[k]), (inside == 1) & (band == k))
+             for k in range(len(AGE_BANDS))]
+    for g in classes[1:]:
+        if g == short(GATE):
+            continue
+        has = (df[f"true_{g}"] == 1).to_numpy()
+        sets.append(("pathology", g, has))
+        sets += [("pathology_age", f"{g} {band_label(*AGE_BANDS[k])}", has & (band == k))
+                 for k in range(len(AGE_BANDS))]
+    rng = np.random.default_rng(seed)
+    rows = []
+    for family in ["all"] + sorted(df["family"].dropna().unique()):
+        fam = np.ones(len(df), bool) if family == "all" else (df["family"] == family).to_numpy()
+        _, sub = np.unique(df["subject"].to_numpy()[fam], return_inverse=True)
+        n_sub, nb = sub.max() + 1 if len(sub) else 0, len(AGE_BANDS)
+        if not n_sub:
+            continue
+        pick = rng.integers(0, n_sub, size=(n_boot, n_sub))
+        mult = np.zeros((n_boot, n_sub), np.float32)                 # how often each subject is drawn
+        np.add.at(mult, (np.arange(n_boot)[:, None], pick), 1.0)
+        b, ref = band[fam], (inside[fam] == 1) & (band[fam] >= 0)
+        gaps = {m: (df[f"pred_{m}"] - df["age"]).to_numpy()[fam] for m in models}
+        use = np.bincount(b[ref], minlength=nb) >= min_n                # bands with a reference mean
+
+        def per_subject(mask, values):                                  # [n_sub, bands] sums
+            out = np.zeros((n_sub, nb))
+            np.add.at(out, (sub[mask], b[mask]), values[mask])
+            return out
+        ones = np.ones(fam.sum())
+        ref_cnt = per_subject(ref, ones)
+        ref_sum = {m: per_subject(ref & np.isfinite(gaps[m]), np.nan_to_num(gaps[m])) for m in models}
+        for kind, group, mask in sets:
+            x = df[mask & fam]
+            if not len(x):
+                continue
+            row = {"family": family, "kind": kind, "group": group}
+            if len(x) < min_n or x["subject"].nunique() < min_subjects:
+                rows.append({**row, "suppressed": True})
+                continue
+            g = mask[fam] & (b >= 0) & use[np.clip(b, 0, nb - 1)]
+            row.update(n=len(x), n_subjects=x["subject"].nunique(), age_mean=float(x["age"].mean()),
+                       covered=float(g.sum() / len(x)))
+            grp_cnt = per_subject(g, ones)
+            for m in models:
+                e = (x[f"pred_{m}"] - x["age"]).to_numpy()
+                row[f"mae_{m}"], row[f"gap_{m}"] = float(np.nanmean(np.abs(e))), float(np.nanmean(e))
+                if not g.any():
+                    continue
+                grp_sum = per_subject(g, np.nan_to_num(gaps[m]))
+
+                def adjusted(w):                                        # w: [..., n_sub] subject weights
+                    mean_ref = (w @ ref_sum[m]) / np.maximum(w @ ref_cnt, 1e-9)
+                    cnt = w @ grp_cnt
+                    return ((w @ grp_sum) - cnt * mean_ref)[..., use].sum(-1) / np.maximum(cnt[..., use].sum(-1), 1e-9)
+                boot = adjusted(mult.astype(np.float64))
+                row[f"adj_{m}"] = float(adjusted(np.ones(n_sub)))
+                row[f"adj_{m}_lo"], row[f"adj_{m}_hi"] = (float(np.quantile(boot, 0.025)),
+                                                           float(np.quantile(boot, 0.975)))
             rows.append(row)
     return pd.DataFrame(rows)
 
@@ -353,10 +485,21 @@ def main():
         print(f"\n== {split}: change in predicted age against the factual prediction (years)")
         print(table[table.get("suppressed") != True][show].round(2).to_string(index=False))  # noqa: E712
         if args.reference_run:
-            r = paired_mae(df, reference_predictions(args.reference_run, split), args.n_boot)
+            ref = reference_predictions(args.reference_run, split)
+            r = paired_mae(df, ref, args.n_boot)
             json.dump(r, open(os.path.join(args.out, f"{split}_vs_reference.json"), "w"), indent=1)
             print(f"{split}: age MAE {r['mae_reference']:.3f} (reference) -> {r['mae']:.3f} (this run), "
                   f"diff {r['diff']:+.3f} [{r['lo']:+.3f}, {r['hi']:+.3f}], n {r['n']}")
+            df = df.join(ref.rename("pred_reference"), on="recording")
+        gap = brain_age_gap(df, args.min_n, args.min_subjects, args.n_boot)
+        gap.to_csv(os.path.join(args.out, f"{split}_brain_age_gap.csv"), index=False)
+        show = [c for c in ("family", "kind", "group", "n", "age_mean", "covered", "mae_normal", "gap_normal",
+                            "adj_normal", "adj_normal_lo", "adj_normal_hi", "adj_factual", "adj_reference")
+                if c in gap]
+        keep = (gap.get("suppressed") != True) & gap["kind"].isin(["reference", "pathology"])  # noqa: E712
+        print(f"\n== {split}: gap of the age predicted under 'normal' (years); adj = against the healthy "
+              f"reference of the same age band")
+        print(gap[keep][show].round(2).to_string(index=False))
     classes = class_metrics(frames)
     classes.round(4).to_csv(os.path.join(args.out, "class_metrics.csv"), index=False)
     status = classes[classes["target"] == classes["target"].iloc[0]] if len(classes) else classes

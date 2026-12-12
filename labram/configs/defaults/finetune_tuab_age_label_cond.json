@@ -167,7 +167,9 @@
             "cascade": false,
             "status_embed_dim": 16,
             "detach_status": true,
-            "teacher_forcing": 0.0
+            "teacher_forcing": 0.0,
+            "anchor": false,
+            "anchor_class": "reference/outside"
         },
         "age_input": "off",
         "condition_on_abnormal": true,

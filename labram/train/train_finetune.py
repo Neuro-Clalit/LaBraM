@@ -738,7 +738,10 @@ def _multitask_class_metrics(prob, true, groups, agg_mode, names) -> Dict[str, f
     probability of its windows when the windows carry case ids, else per
     window), ``pathology_<group>_{roc_auc,pr_auc}`` over the recordings whose
     label is known, when both classes occur; ``pathology_macro_*`` is their mean
-    and ``pathology_n_groups`` how many groups were scored."""
+    and ``pathology_n_groups`` how many groups were scored. A class named
+    ``<prefix>/<name>`` with another prefix (``reference/outside``, the gate of
+    the healthy-anchored head) is reported as ``<prefix>_<name>_*`` and stays
+    out of the macro mean."""
     from sklearn.metrics import average_precision_score, roc_auc_score
     out: Dict[str, float] = {}
     groups = list(groups) if groups is not None else []
@@ -748,7 +751,8 @@ def _multitask_class_metrics(prob, true, groups, agg_mode, names) -> Dict[str, f
         out.update(_abnormal_metrics(prob[known, :1], true[known, :1], g, agg_mode))
     aucs, aps = [], []
     for k in range(1, prob.shape[1]):
-        name = (names[k] if names and k < len(names) else f"class_{k}").split("/")[-1]
+        prefix, _, name = (names[k] if names and k < len(names) else f"class_{k}").rpartition("/")
+        prefix = prefix or "pathology"
         m = np.isfinite(true[:, k])
         if not m.any():
             continue
@@ -761,10 +765,11 @@ def _multitask_class_metrics(prob, true, groups, agg_mode, names) -> Dict[str, f
         if len(np.unique(t)) < 2:
             continue
         auc, ap = float(roc_auc_score(t, p)), float(average_precision_score(t, p))
-        out[f"pathology_{name}_roc_auc"], out[f"pathology_{name}_pr_auc"] = auc, ap
-        out[f"pathology_{name}_n_pos"] = int(t.sum())
-        aucs.append(auc)
-        aps.append(ap)
+        out[f"{prefix}_{name}_roc_auc"], out[f"{prefix}_{name}_pr_auc"] = auc, ap
+        out[f"{prefix}_{name}_n_pos"] = int(t.sum())
+        if prefix == "pathology":
+            aucs.append(auc)
+            aps.append(ap)
     if aucs:
         out["pathology_macro_roc_auc"] = float(np.mean(aucs))
         out["pathology_macro_pr_auc"] = float(np.mean(aps))

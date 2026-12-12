@@ -10,6 +10,11 @@ import torch
 import torch.nn as nn
 
 
+# The gate class of the healthy-anchored head (``model.multitask_head.anchor``):
+# 1 = outside the healthy reference, 0 = inside, NaN = unknown.
+ANCHOR_CLASS = "reference/outside"
+
+
 def _mlp(in_features: int, dims: Sequence[int], drop: float):
     layers, width = [], in_features
     for hidden in dims:
@@ -98,20 +103,43 @@ class CascadeMultiTaskHead(MultiTaskHead):
     ``value``): ``"label"`` = the known labels passed as ``status`` (predicted
     where unknown), a float or a ``[C]`` tensor = that value for every sample.
     NaN entries of a tensor keep the predicted probability of that class.
+
+    ``anchor_index`` (``model.multitask_head.anchor``, healthy-anchored brain
+    age): class ``anchor_index`` of the status head is the gate ``g`` = "outside
+    the healthy reference" (1 = abnormal report or a diagnosis, 0 = normal report
+    and no diagnosis), and the two terms of the age output get separate roles::
+
+        b   = age_fc(h)                                   # brain age on the healthy scale
+        d   = status_fc(age([h, status_embed(s)]))        # correction to the calendar age
+        age = b + g * d
+
+    The age loss reaches ``b`` (and, through it, ``h``) with weight ``1 - g``
+    only, so recordings outside the reference cannot pull ``b`` towards their
+    calendar age; they train ``d`` on top of the value of ``b``. ``g`` carries no
+    gradient. In training mode ``g`` is the known label of the gate class (a
+    mixup blend as it is) and, where it is unknown, 1 with the predicted
+    probability of the class (a Bernoulli draw, so the loss is in expectation
+    ``(1 - p) |b - y| + p |sg(b) + d - y|``). In evaluation mode ``g`` is the
+    predicted probability, or the gate entry of an intervention:
+    ``intervene(0.0)`` ("normal, no diagnosis") returns ``b``. The gate entry of
+    ``s`` is not an input of ``d``.
     """
 
     def __init__(self, in_features: int, num_outputs: int,
                  shared_dims: Sequence[int] = (), age_dims: Sequence[int] = (64,),
                  abnormal_dims: Sequence[int] = (64,), drop: float = 0.0, class_outputs: int = 1,
                  status_embed_dim: int = 16, detach_status: bool = True,
-                 teacher_forcing: float = 0.0):
+                 teacher_forcing: float = 0.0, anchor_index: Optional[int] = None):
         super().__init__(in_features, num_outputs, shared_dims=shared_dims, age_dims=(),
                          abnormal_dims=abnormal_dims, drop=drop, class_outputs=class_outputs)
         self.in_features, self.num_outputs = int(in_features), int(num_outputs)
+        if anchor_index is not None and not 0 <= int(anchor_index) < class_outputs:
+            raise ValueError(f"anchor_index {anchor_index} is not one of the {class_outputs} class outputs")
+        self.anchor_index = None if anchor_index is None else int(anchor_index)
         self._options = dict(shared_dims=list(shared_dims), age_dims=list(age_dims),
                              abnormal_dims=list(abnormal_dims), drop=drop, class_outputs=class_outputs,
                              status_embed_dim=status_embed_dim, detach_status=detach_status,
-                             teacher_forcing=teacher_forcing)
+                             teacher_forcing=teacher_forcing, anchor_index=self.anchor_index)
         width = self.age_fc.in_features                       # the shared trunk's output width
         self.status_embed = nn.Linear(class_outputs, status_embed_dim)
         self.age, age_width = _mlp(width + status_embed_dim, age_dims, drop)
@@ -185,13 +213,36 @@ class CascadeMultiTaskHead(MultiTaskHead):
             use = use & draw.unsqueeze(-1)
         return torch.where(use, torch.nan_to_num(label), s)
 
+    def gate(self, prob: torch.Tensor, s: torch.Tensor, status: Optional[torch.Tensor]) -> torch.Tensor:
+        """The anchor gate ``g`` ``[..., 1]`` in [0, 1], without gradient (see the
+        class docstring): ``prob`` = the predicted probabilities, ``s`` = the
+        status vector of :meth:`status_input`, ``status`` = the known labels."""
+        k = self.anchor_index
+        if not self.training or self._intervention is not None:
+            return s[..., k:k + 1].detach()                    # predicted, or as the intervention sets it
+        g = torch.bernoulli(prob[..., k:k + 1].detach().float())
+        if status is not None:
+            label = status.reshape(prob.shape)[..., k:k + 1].float()
+            g = torch.where(torch.isfinite(label), torch.nan_to_num(label).clamp(0, 1), g)
+        return g
+
     def forward(self, x: torch.Tensor, status: Optional[torch.Tensor] = None) -> torch.Tensor:
         h = self.shared(x)
         logits = self.abnormal_fc(self.abnormal(h))
-        s = self.status_input(torch.sigmoid(logits), status)
-        e = self.status_embed(s.to(h.dtype))
-        age = self.age_fc(h) + self.status_fc(self.age(torch.cat((h, e), dim=-1)))
-        return torch.cat((age, logits), dim=-1)
+        prob = torch.sigmoid(logits)
+        s = self.status_input(prob, status)
+        b = self.age_fc(h)
+        if self.anchor_index is None:
+            e = self.status_embed(s.to(h.dtype))
+            age = b + self.status_fc(self.age(torch.cat((h, e), dim=-1)))
+            return torch.cat((age, logits), dim=-1)
+        g = self.gate(prob, s, status).to(b.dtype)
+        keep = torch.ones(s.shape[-1], device=s.device, dtype=s.dtype)
+        keep[self.anchor_index] = 0                            # the gate is not an input of the correction
+        e = self.status_embed((s * keep).to(h.dtype))
+        d = self.status_fc(self.age(torch.cat((h, e), dim=-1)))
+        b = b.detach() + (1 - g) * (b - b.detach())            # value b, gradient scaled by 1 - g
+        return torch.cat((b + g * d, logits), dim=-1)
 
 
 def build_multitask_head(in_features: int, num_outputs: int, cfg) -> MultiTaskHead:
@@ -203,7 +254,18 @@ def build_multitask_head(in_features: int, num_outputs: int, cfg) -> MultiTaskHe
               abnormal_dims=get("abnormal_dims", [64]), drop=get("drop", 0.0),
               class_outputs=max(1, len(get("class_names", None) or [])))
     if get("cascade", False):
+        anchor_index = None
+        if get("anchor", False):
+            names, gate = list(get("class_names", None) or []), get("anchor_class", ANCHOR_CLASS)
+            if gate not in names:
+                raise ValueError(f"model.multitask_head.anchor needs the class {gate!r} among the targets "
+                                 f"(data.multitask_targets; dataset_maker/make_multitask_targets.py "
+                                 f"--reference-class), got {names}")
+            anchor_index = names.index(gate)
         return CascadeMultiTaskHead(in_features, num_outputs, status_embed_dim=get("status_embed_dim", 16),
                                     detach_status=get("detach_status", True),
-                                    teacher_forcing=get("teacher_forcing", 0.0), **kw)
+                                    teacher_forcing=get("teacher_forcing", 0.0),
+                                    anchor_index=anchor_index, **kw)
+    if get("anchor", False):
+        raise ValueError("model.multitask_head.anchor needs model.multitask_head.cascade=true")
     return MultiTaskHead(in_features, num_outputs, **kw)
