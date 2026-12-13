@@ -321,7 +321,8 @@ calendar-age MAE on test (6.376 years) equals the one the training loop logged. 
 from 1,000 bootstrap resamples of people. `scripts/haba_report.py` writes the tables into
 `docs/data/healthy_anchored/`: `gap_<split>.csv` (Tables 6.1, 6.3, 6.5), `gap_diff_<split>.csv` (Table 6.2),
 `reference_scale.csv` (Table 6.4), `paired_mae.csv` (Table 6.6), `epochs.csv` (Table 6.7) and `class_auc.csv`
-(Table 6.8). The cascade run `P4FCT_LN_L1` was re-tabled with the same gap table (`--report-only` into
+(Table 6.8); `scripts/haba_figures.py` draws Figures 6.1 and 6.2 from them
+(`docs/figures/healthy_anchored/`). The cascade run `P4FCT_LN_L1` was re-tabled with the same gap table (`--report-only` into
 `<fold folder>/status_sim_gap/`), so the three models are compared on the same recordings. One fold and one
 run per model: differences below the rerun noise of 0.18 years per age group are not read (Section 4.1).
 
@@ -338,18 +339,20 @@ in years, where the bar is the mean of $A - C$ over the reference recordings of 
 the interval of either gap, because the noise of the small Harvard reference (334 test recordings) is
 common to both predictions.
 
-The result has three parts.
+The result has three parts (Figure 6.1).
 
 1. **Dementia.** On test the healthy-scale age $B$ gives dementia an adjusted gap of +1.92 years
    [+0.30, +3.62] within Harvard (Table 6.1). The plain model gives the same recordings +1.16
-   [−0.27, +2.50], and the difference of Eq. (6.1) is +0.76 [−0.38, +1.94], which includes 0 (Table 6.2). On
+   [−0.27, +2.50], and the difference of Eq. (6.1) is +0.76 [−0.38, +1.94], which includes 0 (Table 6.2,
+   Figure 6.1(b)). On
    the validation fold, with twice as many dementia recordings, the gap of $B$ is +1.21 [−0.28, +2.58]
    against +1.67 [+0.33, +2.97] for the plain model: the difference is −0.45 [−1.39, +0.53], and $B$ is
    0.72 years [0.04, 1.42] below the run's own calendar-age prediction (Tables 6.2, 6.3). The two sets do
    not agree in sign, so no gain for dementia is shown.
 2. **No specificity.** On test every group outside the reference rises by about the same amount under
    $B$: epilepsy +0.77, headache +0.68, sleep disorders +0.80, all recordings outside the reference +0.78
-   [+0.20, +1.40], and recordings with no report and no diagnosis +0.90 [+0.34, +1.51] (Table 6.2). The
+   [+0.20, +1.40], and recordings with no report and no diagnosis +0.90 [+0.34, +1.51] (Table 6.2,
+   Figure 6.1(b)). The
    contrast groups were expected not to move. On the validation fold none of these differences excludes 0.
    What $B$ changes is the level of everyone outside the reference, not the place of dementia among them.
 3. **Stroke.** The gap of $B$ is +2.93 [+1.49, +4.24] on test and +2.25 [+1.05, +3.39] on validation,
@@ -364,6 +367,16 @@ The raw gap of $B$, before the adjustment of Eq. (4.1), is negative for both gro
 and −2.0 for stroke on test (Table 6.1). $B$ alone does not show an older brain in dementia. The positive
 numbers come from the comparison with healthy recordings of the same age, and that comparison gives a
 positive gap for the plain model as well.
+
+#### Figure 6.1. Adjusted gap under the healthy status and its change against the plain model
+
+Harvard recordings, eight of the groups of Tables 6.1 to 6.3; points are means in years, bars the 95 %
+intervals over people. (a) $G^{\mathrm{adj}}$ of Eq. (4.1) on the test split for the plain model and for the
+healthy-scale age $B$, against the 334 Harvard reference recordings of the same age band. (b) The paired
+difference of Eq. (6.1), $B$ minus the plain model, on the test split (filled) and the validation fold
+(open).
+
+![Figure 6.1](figures/healthy_anchored/fig_6_1_gap.png)
 
 #### Table 6.1. Adjusted gap within Harvard, test split
 
@@ -428,7 +441,7 @@ recordings of the test split its MAE is 6.53 years against 5.15, a difference of
 the 2,544 of the validation fold +0.90 [+0.65, +1.19] (Table 6.4). Section 4.1 named this as the condition
 for a usable scale, and it is not met.
 
-The reason is visible per age band (Table 6.5). $B$ compresses the age range more than the plain model:
+The reason is visible per age band (Table 6.5, Figure 6.2(a)). $B$ compresses the age range more than the plain model:
 healthy people of 70 and over are predicted 9.0 years too young on test and 9.7 on validation, against 4.9
 and 7.6. The linear layer behind $B$ sees only the reference recordings, 10,710 of 76,434 in training, of
 which 1,510 are 70 or older (Table 2.3). For a group with a mean age of 72 this decides the raw gap.
@@ -467,13 +480,23 @@ of Eq. (4.1) for $B$, and the same mean for the other two predictions.
 | val | 60–69 | 385 | −3.35 | −3.35 | −4.26 |
 | val | 70+ | 317 | −7.56 | −8.75 | −9.66 |
 
+#### Figure 6.2. The healthy scale per age band, and the calendar-age error per epoch
+
+(a) Mean of prediction minus age in years over the reference recordings of the test split per 10-year age
+band (475 recordings, 55 to 119 per band; the test rows of Table 6.5), for the plain model, the anchored
+run's calendar-age prediction $\hat a$ and its healthy-scale age $B$. (b) Recording MAE in years on the
+validation fold after each epoch, as logged, for the plain model, the cascade run and the anchored run
+(Table 6.7; the plain model's log has no entry for epoch 3).
+
+![Figure 6.2](figures/healthy_anchored/fig_6_2_scale.png)
+
 ### 6.3 Calendar-age accuracy
 
 The calendar-age prediction of the anchored run is 0.51 years worse than the plain model on test
 [+0.42, +0.60] and 0.51 worse than the cascade run [+0.43, +0.59], in every subset (Table 6.6). The run
 fits the training recordings worse too: 4.90 years on the fixed training sample at the last epoch, against
-4.07 for the cascade run and 3.58 for the plain model (Table 6.7). So this is under-fitting, not
-memorising. With the anchor, recordings outside the reference train the calendar age only through the
+4.07 for the cascade run and 3.58 for the plain model (Table 6.7, Figure 6.2(b)). So this is under-fitting,
+not memorising. With the anchor, recordings outside the reference train the calendar age only through the
 correction branch, whose last layer starts at zero, and the run is behind from the first epoch on. The
 last epoch improves the validation MAE by 0.006 years at the end of the cosine schedule. A longer schedule
 might close part of the difference; that was not tested.
