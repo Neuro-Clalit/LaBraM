@@ -183,7 +183,7 @@ runs it is compared with; each differs from the next in one respect.
 | run | head | targets | what it adds |
 |---|---|---|---|
 | `P4F_LN_L1` | linear | none | the reference: P4 + window features, test MAE 5.867 y on fold 0 |
-| `P4FCT_LN_L1` | cascade, teacher forcing 0.5 | `multitask_targets_v2.npz` | status + 17 groups feed the age head (running) |
+| `P4FCT_LN_L1` | cascade, teacher forcing 0.5 | `multitask_targets_v2.npz` | status + 17 groups feed the age head (finished 13 Dec: test MAE 5.87 years, `docs/status_cascade.md` Section 6) |
 | `P4FA_LN_L1` | the same + `anchor=true` | `multitask_targets_v3.npz` | the gate class and the gradient routing of Eq. (2.7) |
 
 The composed configuration of `P4FA_LN_L1` differs from that of `P4FCT_LN_L1` in two fields,
