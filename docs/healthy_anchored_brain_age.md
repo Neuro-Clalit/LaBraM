@@ -1,8 +1,12 @@
 # Healthy-anchored brain age (HABA)
 
-Branch `healthy-anchored-age`, 12 Dec 2026. The fold-0 run `P4FA_LN_L1` was submitted on 12 Dec 2026
-(Table 3.2) and has not finished, so this page has no results: it gives the method, the experiment, the
-evaluation that will be run on it and the checks done before the run.
+Branch `healthy-anchored-age`, 13 Dec 2026. The fold-0 run `P4FA_LN_L1` finished on 13 Dec (Table 3.2).
+Result (Section 6): the method as run does not do what was asked. The healthy-scale age $B$ gives dementia
+an adjusted gap of +1.9 years on test, but that is not larger than what the plain model `P4F_LN_L1` gives for
+the same recordings (difference +0.8 years [−0.4, +1.9]), on the validation fold it is smaller, and the
+contrast groups rise by the same amount. $B$ is 1.4 years less accurate than the plain model on healthy
+recordings, and the calendar-age prediction is 0.5 years worse. The run is not continued on other folds.
+Sections 1 to 5 give the method, the experiment, the planned evaluation and the checks before the run.
 
 ## 1. Aim
 
@@ -208,8 +212,10 @@ JOB=<job> NAME=P4FA_LN_L1 TARGETS=multitask_targets_v3.npz \
 |---|---|---|---|---|
 | `P4FA_LN_L1` fold 0 | SageMaker, `ml.g5.8xlarge`, on demand, 24 workers | `labram-mil-p4fa-ln-l1-f0-fold-0-2026-12-12-22-05-09-804` | 12 Dec 22:05 | `10868e5` |
 
-`ml.g5.8xlarge` because the account allows one `ml.g5.4xlarge` training instance and `P4FCT_LN_L1` holds it;
-the GPU is the same A10G. Expected length about 17 h, as the P4F folds.
+`ml.g5.8xlarge` because the account allows one `ml.g5.4xlarge` training instance and `P4FCT_LN_L1` held it;
+the GPU is the same A10G. The training ended on 13 Dec 12:34 UTC after 14.3 h and the job on 13 Dec 15:25:
+it stayed in the state "Uploading" for 2.8 h, as the `P4FCT_LN_L1` job did, and 17.3 h were billed. The fold
+folder was fetched to `/data/runs/heedb/status_cascade/P4FA_LN_L1/cv/fold_0` and scored there (Section 4).
 
 ## 4. Evaluation
 
@@ -244,6 +250,10 @@ In `<fold folder>/status_sim/`.
 | `<split>_status_shift.csv` | change in predicted age of each scenario against `factual`, per group |
 | `<split>_vs_reference.json` | paired MAE of $\hat a$ against `P4F_LN_L1` |
 | `class_metrics.csv` | ROC-AUC and PR-AUC of every class, the gate class included |
+
+`scripts/haba_report.py --run NAME=<fold folder> --compare NAME=<fold folder>[:<simulation folder>] ...
+--reference NAME=<folder> --out <dir>` joins these files of the anchored run, the cascade runs and the
+reference run into the tables of Section 6 (`docs/data/healthy_anchored/`).
 
 ### 4.1 What will be read from it
 
@@ -302,3 +312,265 @@ In `<fold folder>/status_sim/`.
 * The SageMaker dry run, and the configuration difference of Table 3.1.
 * The submitted job in its first minutes: target normalisation 53.54 / 19.26 y and 9,554 steps per window
   epoch as the cascade runs, 0.37 s per step.
+
+## 6. Results of the fold-0 run (13 Dec 2026)
+
+The run is scored at its epoch with the lowest validation MAE, the last one (16), on the validation fold
+(19,071 recordings) and the held-out test split (7,612 recordings of 6,135 people). The simulation's
+calendar-age MAE on test (6.376 years) equals the one the training loop logged. Intervals are 95 % intervals
+from 1,000 bootstrap resamples of people. `scripts/haba_report.py` writes the tables into
+`docs/data/healthy_anchored/`: `gap_<split>.csv` (Tables 6.1, 6.3, 6.5), `gap_diff_<split>.csv` (Table 6.2),
+`reference_scale.csv` (Table 6.4), `paired_mae.csv` (Table 6.6), `epochs.csv` (Table 6.7) and `class_auc.csv`
+(Table 6.8). The cascade run `P4FCT_LN_L1` was re-tabled with the same gap table (`--report-only` into
+`<fold folder>/status_sim_gap/`), so the three models are compared on the same recordings. One fold and one
+run per model: differences below the rerun noise of 0.18 years per age group are not read (Section 4.1).
+
+### 6.1 The main question: the gap under the healthy status
+
+The comparison of two predictions on the same recordings uses the difference of their adjusted gaps. Eq.
+(4.1) is linear in the prediction, so for predictions $A$ and $C$ and a group $\mathcal{S}$
+
+$$\Delta G^{\mathrm{adj}}_{A,C}(\mathcal{S}) = G^{\mathrm{adj}}_A(\mathcal{S}) - G^{\mathrm{adj}}_C(\mathcal{S})
+= \frac{1}{|\mathcal{S}'|} \sum_{i \in \mathcal{S}'} \Big( (A_i - C_i) - \overline{(A - C)}^{\,\mathrm{ref}}_{k(i)} \Big), \tag{6.1}$$
+
+in years, where the bar is the mean of $A - C$ over the reference recordings of age band $k$
+(`gap_differences`). Its interval resamples people, group and reference together. It is much narrower than
+the interval of either gap, because the noise of the small Harvard reference (334 test recordings) is
+common to both predictions.
+
+The result has three parts.
+
+1. **Dementia.** On test the healthy-scale age $B$ gives dementia an adjusted gap of +1.92 years
+   [+0.30, +3.62] within Harvard (Table 6.1). The plain model gives the same recordings +1.16
+   [−0.27, +2.50], and the difference of Eq. (6.1) is +0.76 [−0.38, +1.94], which includes 0 (Table 6.2). On
+   the validation fold, with twice as many dementia recordings, the gap of $B$ is +1.21 [−0.28, +2.58]
+   against +1.67 [+0.33, +2.97] for the plain model: the difference is −0.45 [−1.39, +0.53], and $B$ is
+   0.72 years [0.04, 1.42] below the run's own calendar-age prediction (Tables 6.2, 6.3). The two sets do
+   not agree in sign, so no gain for dementia is shown.
+2. **No specificity.** On test every group outside the reference rises by about the same amount under
+   $B$: epilepsy +0.77, headache +0.68, sleep disorders +0.80, all recordings outside the reference +0.78
+   [+0.20, +1.40], and recordings with no report and no diagnosis +0.90 [+0.34, +1.51] (Table 6.2). The
+   contrast groups were expected not to move. On the validation fold none of these differences excludes 0.
+   What $B$ changes is the level of everyone outside the reference, not the place of dementia among them.
+3. **Stroke.** The gap of $B$ is +2.93 [+1.49, +4.24] on test and +2.25 [+1.05, +3.39] on validation,
+   above the plain model by +1.33 [+0.41, +2.23] and +0.60 [−0.10, +1.34]. Most of this is not the
+   healthy scale: the run's calendar-age prediction $\hat a$ already has +2.33 and +2.39, which is above
+   the plain model by +0.73 [+0.13, +1.36] and +0.74 [+0.20, +1.32], and the difference between $B$ and
+   $\hat a$ includes 0 on both sets. The `normal` scenario of the cascade run, which has no anchor, is
+   above the plain model by +0.64 [+0.08, +1.21] on test and +0.36 [−0.09, +0.77] on validation. So the
+   larger stroke gap comes with the diagnosis head, with or without the anchor.
+
+The raw gap of $B$, before the adjustment of Eq. (4.1), is negative for both groups: −4.8 years for dementia
+and −2.0 for stroke on test (Table 6.1). $B$ alone does not show an older brain in dementia. The positive
+numbers come from the comparison with healthy recordings of the same age, and that comparison gives a
+positive gap for the plain model as well.
+
+#### Table 6.1. Adjusted gap within Harvard, test split
+
+Recordings of the Harvard test split with the diagnosis, and the two groups outside the reference. `raw gap
+of B` = mean of $B$ minus age, Eq. (2.12). The other columns are $G^{\mathrm{adj}}$ of Eq. (4.1) in years
+with its interval, against the 334 Harvard reference recordings of the same age band: for the plain model,
+for the anchored run's calendar-age prediction $\hat a$ (Eq. (2.10)) and healthy-scale age $B$ (Eq. (2.11)),
+and for the `normal` scenario of the cascade run. All age bands have a reference (`covered` = 1).
+
+| group | n | mean age | raw gap of $B$ | `P4F_LN_L1` | $\hat a$ | $B$ | `P4FCT_LN_L1` `normal` |
+|---|---:|---:|---:|---|---|---|---|
+| dementia | 517 | 72.3 | −4.78 | +1.16 [−0.27, +2.50] | +1.55 [+0.10, +2.95] | +1.92 [+0.30, +3.62] | +1.54 [+0.00, +2.92] |
+| stroke | 737 | 65.2 | −2.04 | +1.59 [+0.46, +2.68] | +2.33 [+1.06, +3.41] | +2.93 [+1.49, +4.24] | +2.23 [+1.04, +3.36] |
+| epilepsy | 2,355 | 49.8 | +0.19 | +0.93 [+0.02, +1.76] | +1.44 [+0.51, +2.34] | +1.70 [+0.68, +2.69] | +1.23 [+0.31, +2.09] |
+| headache disorders | 1,781 | 53.9 | −0.68 | +1.00 [+0.07, +1.93] | +1.47 [+0.48, +2.43] | +1.68 [+0.64, +2.76] | +1.30 [+0.42, +2.18] |
+| sleep disorders | 1,405 | 58.0 | −1.38 | +1.18 [+0.20, +2.15] | +1.62 [+0.65, +2.60] | +1.98 [+0.92, +3.10] | +1.44 [+0.44, +2.37] |
+| depression | 1,348 | 55.6 | −0.47 | +1.45 [+0.47, +2.34] | +1.90 [+0.85, +2.87] | +2.27 [+1.16, +3.34] | +1.72 [+0.76, +2.66] |
+| clinical seizure | 2,364 | 49.8 | +0.20 | +0.96 [+0.06, +1.79] | +1.47 [+0.54, +2.37] | +1.72 [+0.69, +2.71] | +1.24 [+0.33, +2.09] |
+| electrographic seizure | 495 | 53.9 | +0.29 | +1.70 [+0.50, +2.91] | +2.36 [+1.15, +3.53] | +2.71 [+1.43, +4.02] | +1.82 [+0.60, +2.98] |
+| movement and cerebellar disorders | 1,023 | 59.0 | −1.22 | +1.44 [+0.39, +2.50] | +2.26 [+1.16, +3.40] | +2.32 [+1.19, +3.51] | +1.83 [+0.75, +2.88] |
+| intracranial and spinal tumours | 414 | 57.1 | −0.57 | +1.39 [+0.02, +2.51] | +2.04 [+0.62, +3.31] | +2.47 [+0.94, +3.81] | +1.92 [+0.57, +3.06] |
+| other | 350 | 55.0 | −1.11 | +0.59 [−0.71, +1.83] | +1.10 [−0.35, +2.39] | +1.74 [+0.30, +3.06] | +1.11 [−0.19, +2.26] |
+| multiple sclerosis | 99 | 55.9 | +0.75 | +3.30 [+1.11, +5.47] | +3.50 [+1.31, +5.54] | +3.56 [+0.86, +5.93] | +3.37 [+1.17, +5.26] |
+| all outside the reference | 4,876 | 54.5 | −0.86 | +0.92 [+0.03, +1.73] | +1.37 [+0.46, +2.21] | +1.70 [+0.71, +2.65] | +1.13 [+0.26, +1.96] |
+| no report, no diagnosis | 2,128 | 54.2 | −1.13 | +0.43 [−0.49, +1.28] | +0.91 [−0.02, +1.74] | +1.32 [+0.30, +2.30] | +0.61 [−0.31, +1.47] |
+
+#### Table 6.2. Change of the adjusted gap between two predictions, Harvard
+
+Eq. (6.1) in years with its interval: the healthy-scale age $B$ against the plain model, and against the
+run's own calendar-age prediction $\hat a$, on the test split and the validation fold.
+
+| group | n test | $B$ − `P4F_LN_L1`, test | $B$ − $\hat a$, test | n val | $B$ − `P4F_LN_L1`, val | $B$ − $\hat a$, val |
+|---|---:|---|---|---:|---|---|
+| dementia | 517 | +0.76 [−0.38, +1.94] | +0.37 [−0.60, +1.31] | 978 | −0.45 [−1.39, +0.53] | −0.72 [−1.42, −0.04] |
+| stroke | 737 | +1.33 [+0.41, +2.23] | +0.60 [−0.11, +1.37] | 1,359 | +0.60 [−0.10, +1.34] | −0.14 [−0.67, +0.40] |
+| epilepsy | 2,355 | +0.77 [+0.23, +1.36] | +0.27 [−0.20, +0.74] | 4,093 | +0.33 [−0.13, +0.81] | −0.02 [−0.35, +0.35] |
+| headache disorders | 1,781 | +0.68 [+0.08, +1.37] | +0.21 [−0.29, +0.69] | 3,162 | +0.24 [−0.30, +0.76] | −0.01 [−0.38, +0.37] |
+| sleep disorders | 1,405 | +0.80 [+0.11, +1.56] | +0.36 [−0.17, +0.93] | 2,671 | +0.23 [−0.33, +0.79] | −0.03 [−0.42, +0.41] |
+| depression | 1,348 | +0.82 [+0.16, +1.52] | +0.37 [−0.15, +0.94] | 2,304 | +0.43 [−0.08, +0.97] | +0.19 [−0.19, +0.63] |
+| all outside the reference | 4,876 | +0.78 [+0.20, +1.40] | +0.33 [−0.13, +0.83] | 8,515 | +0.32 [−0.17, +0.80] | +0.05 [−0.28, +0.41] |
+| no report, no diagnosis | 2,128 | +0.90 [+0.34, +1.51] | +0.41 [−0.07, +0.90] | 3,879 | +0.35 [−0.17, +0.86] | +0.22 [−0.13, +0.62] |
+
+#### Table 6.3. Adjusted gap within Harvard, validation fold
+
+As Table 6.1, on the validation fold (569 Harvard reference recordings).
+
+| group | n | mean age | raw gap of $B$ | `P4F_LN_L1` | $\hat a$ | $B$ | `P4FCT_LN_L1` `normal` |
+|---|---:|---:|---:|---|---|---|---|
+| dementia | 978 | 72.4 | −5.57 | +1.67 [+0.33, +2.97] | +1.93 [+0.53, +3.22] | +1.21 [−0.28, +2.58] | +1.73 [+0.33, +3.05] |
+| stroke | 1,359 | 64.8 | −2.32 | +1.66 [+0.62, +2.68] | +2.39 [+1.26, +3.46] | +2.25 [+1.05, +3.39] | +2.02 [+0.92, +3.05] |
+| epilepsy | 4,093 | 50.2 | −0.38 | +0.23 [−0.46, +0.86] | +0.58 [−0.15, +1.26] | +0.56 [−0.27, +1.31] | +0.51 [−0.20, +1.15] |
+| headache disorders | 3,162 | 54.0 | −1.06 | +0.40 [−0.35, +1.07] | +0.65 [−0.13, +1.39] | +0.64 [−0.18, +1.41] | +0.60 [−0.12, +1.28] |
+| sleep disorders | 2,671 | 57.7 | −1.89 | +0.45 [−0.33, +1.21] | +0.71 [−0.17, +1.58] | +0.68 [−0.25, +1.53] | +0.63 [−0.18, +1.39] |
+| depression | 2,304 | 55.7 | −0.81 | +0.90 [+0.13, +1.63] | +1.15 [+0.32, +1.98] | +1.34 [+0.42, +2.20] | +1.09 [+0.28, +1.84] |
+| all outside the reference | 8,515 | 54.4 | −1.27 | +0.42 [−0.30, +1.09] | +0.68 [−0.05, +1.38] | +0.73 [−0.07, +1.48] | +0.59 [−0.12, +1.24] |
+| no report, no diagnosis | 3,879 | 53.9 | −0.98 | +0.66 [−0.10, +1.37] | +0.80 [+0.00, +1.57] | +1.01 [+0.16, +1.79] | +0.73 [−0.05, +1.44] |
+
+### 6.2 The healthy scale on healthy recordings
+
+$B$ is a worse age estimate than the plain model on the recordings it was fitted for. On the 475 reference
+recordings of the test split its MAE is 6.53 years against 5.15, a difference of +1.38 [+1.01, +1.76]; on
+the 2,544 of the validation fold +0.90 [+0.65, +1.19] (Table 6.4). Section 4.1 named this as the condition
+for a usable scale, and it is not met.
+
+The reason is visible per age band (Table 6.5). $B$ compresses the age range more than the plain model:
+healthy people of 70 and over are predicted 9.0 years too young on test and 9.7 on validation, against 4.9
+and 7.6. The linear layer behind $B$ sees only the reference recordings, 10,710 of 76,434 in training, of
+which 1,510 are 70 or older (Table 2.3). For a group with a mean age of 72 this decides the raw gap.
+
+#### Table 6.4. Age MAE on the reference recordings
+
+MAE in years on the healthy reference recordings of each split and source, and the paired difference of the
+absolute errors to the plain model with its interval.
+
+| split | source | n | `P4F_LN_L1` | `P4FCT_LN_L1` | $\hat a$ | $B$ | $\hat a$ − `P4F_LN_L1` | $B$ − `P4F_LN_L1` |
+|---|---|---:|---:|---:|---:|---:|---|---|
+| test | all | 475 | 5.15 | 5.15 | 5.75 | 6.53 | +0.59 [+0.31, +0.87] | +1.38 [+1.01, +1.76] |
+| test | Harvard | 334 | 5.41 | 5.50 | 6.04 | 6.94 | +0.63 [+0.29, +1.00] | +1.53 [+1.03, +2.05] |
+| test | Temple | 141 | 4.54 | 4.30 | 5.05 | 5.57 | +0.52 [+0.03, +1.02] | +1.04 [+0.48, +1.60] |
+| val | all | 2,544 | 6.22 | 6.14 | 6.71 | 7.12 | +0.50 [+0.27, +0.71] | +0.90 [+0.65, +1.19] |
+| val | Harvard | 569 | 5.44 | 5.46 | 6.04 | 6.85 | +0.60 [+0.32, +0.89] | +1.42 [+1.00, +1.83] |
+| val | Temple | 1,975 | 6.44 | 6.34 | 6.91 | 7.20 | +0.47 [+0.18, +0.75] | +0.76 [+0.45, +1.07] |
+
+#### Table 6.5. Mean gap of the reference recordings per age band
+
+Mean of prediction minus age in years over the reference recordings of both sources: $\bar G^{\mathrm{ref}}_k$
+of Eq. (4.1) for $B$, and the same mean for the other two predictions.
+
+| split | age band | n | `P4F_LN_L1` | $\hat a$ | $B$ |
+|---|---|---:|---:|---:|---:|
+| test | 18–29 | 119 | +3.21 | +3.87 | +3.75 |
+| test | 30–39 | 95 | +1.48 | +1.47 | +1.16 |
+| test | 40–49 | 55 | −1.15 | −0.52 | −0.08 |
+| test | 50–59 | 75 | +0.68 | −0.29 | −0.91 |
+| test | 60–69 | 65 | −2.18 | −3.48 | −4.15 |
+| test | 70+ | 66 | −4.92 | −5.69 | −9.02 |
+| val | 18–29 | 579 | +3.76 | +4.77 | +5.37 |
+| val | 30–39 | 365 | +2.12 | +2.79 | +2.88 |
+| val | 40–49 | 384 | +1.40 | +1.10 | +0.79 |
+| val | 50–59 | 514 | +1.07 | +0.18 | +0.09 |
+| val | 60–69 | 385 | −3.35 | −3.35 | −4.26 |
+| val | 70+ | 317 | −7.56 | −8.75 | −9.66 |
+
+### 6.3 Calendar-age accuracy
+
+The calendar-age prediction of the anchored run is 0.51 years worse than the plain model on test
+[+0.42, +0.60] and 0.51 worse than the cascade run [+0.43, +0.59], in every subset (Table 6.6). The run
+fits the training recordings worse too: 4.90 years on the fixed training sample at the last epoch, against
+4.07 for the cascade run and 3.58 for the plain model (Table 6.7). So this is under-fitting, not
+memorising. With the anchor, recordings outside the reference train the calendar age only through the
+correction branch, whose last layer starts at zero, and the run is behind from the first epoch on. The
+last epoch improves the validation MAE by 0.006 years at the end of the cosine schedule. A longer schedule
+might close part of the difference; that was not tested.
+
+#### Table 6.6. Paired calendar-age MAE
+
+MAE in years of each model on the same recordings, and the difference of the absolute errors, `P4FA_LN_L1`
+minus the other model, with its interval (Eq. (3.2) of `docs/status_cascade.md`).
+
+| split | subset | n | `P4F_LN_L1` | `P4FCT_LN_L1` | `P4FA_LN_L1` | Δ to `P4F_LN_L1` | Δ to `P4FCT_LN_L1` |
+|---|---|---:|---:|---:|---:|---|---|
+| test | all | 7,612 | 5.87 | 5.87 | 6.38 | +0.51 [+0.42, +0.60] | +0.51 [+0.43, +0.59] |
+| test | Harvard | 7,338 | 5.86 | 5.86 | 6.36 | +0.50 [+0.40, +0.59] | +0.50 [+0.42, +0.58] |
+| test | Temple | 274 | 6.03 | 6.03 | 6.89 | +0.86 [+0.41, +1.34] | +0.86 [+0.49, +1.26] |
+| test | normal report | 1,667 | 5.51 | 5.50 | 6.02 | +0.51 [+0.35, +0.67] | +0.52 [+0.37, +0.67] |
+| test | abnormal report | 2,378 | 6.52 | 6.50 | 7.01 | +0.49 [+0.33, +0.67] | +0.51 [+0.35, +0.68] |
+| test | no report | 3,567 | 5.60 | 5.62 | 6.12 | +0.52 [+0.39, +0.66] | +0.51 [+0.39, +0.63] |
+| val | all | 19,071 | 6.38 | 6.35 | 6.87 | +0.49 [+0.41, +0.57] | +0.52 [+0.45, +0.60] |
+| val | Harvard | 12,963 | 5.90 | 5.89 | 6.41 | +0.50 [+0.43, +0.57] | +0.52 [+0.46, +0.57] |
+| val | Temple | 6,108 | 7.39 | 7.32 | 7.85 | +0.47 [+0.26, +0.67] | +0.53 [+0.35, +0.72] |
+| val | normal report | 4,927 | 5.81 | 5.80 | 6.34 | +0.52 [+0.39, +0.66] | +0.53 [+0.41, +0.65] |
+| val | abnormal report | 7,320 | 7.20 | 7.15 | 7.68 | +0.48 [+0.33, +0.64] | +0.53 [+0.40, +0.66] |
+| val | no report | 6,824 | 5.91 | 5.88 | 6.39 | +0.48 [+0.38, +0.58] | +0.51 [+0.40, +0.60] |
+
+#### Table 6.7. Age MAE per epoch
+
+Recording MAE in years as logged, validation fold / test split, and the MAE on the fixed sample of training
+recordings scored like the validation fold (every fourth epoch and the last).
+
+| epoch | phase | `P4F_LN_L1` val / test | `P4FCT_LN_L1` val / test | `P4FA_LN_L1` val / test | `P4F_LN_L1` train | `P4FCT_LN_L1` train | `P4FA_LN_L1` train |
+|---|---|---:|---:|---:|---:|---:|---:|
+| 0 | window | 9.02 / 8.94 | 9.04 / 9.06 | 9.53 / 9.53 | – | – | – |
+| 4 | window | 8.04 / 7.86 | 7.93 / 7.78 | 8.79 / 8.75 | – | – | – |
+| 7 | window | 7.76 / 7.66 | 7.34 / 7.18 | 8.17 / 8.02 | 5.93 | 5.60 | 6.87 |
+| 8 | attention only | 6.83 / 6.50 | 6.72 / 6.41 | 7.67 / 7.41 | – | – | – |
+| 11 | joint | 6.51 / 5.98 | 6.52 / 6.03 | 7.13 / 6.64 | 4.05 | 4.56 | 5.70 |
+| 15 | joint | 6.38 / 5.87 | 6.35 / 5.88 | 6.88 / 6.39 | 3.59 | 4.08 | 4.92 |
+| 16 | joint | 6.38 / 5.87 | 6.35 / 5.87 | 6.87 / 6.38 | 3.58 | 4.07 | 4.90 |
+
+### 6.4 Status head and gate
+
+The anchor does not change the status head: report-status ROC-AUC 0.883 on test against 0.886 for the
+cascade run and 0.875 for E2P (Table 6.8). The gate class, outside the reference against inside, has a
+ROC-AUC of 0.822 on test, 0.763 within Harvard. Within Harvard the gate is therefore a weak separator, and
+at evaluation $\hat a$ mixes the two branches for most recordings. The correction branch uses a diagnosis
+as the cascade's age head does (`docs/status_cascade.md`, Section 6.3): with the known labels as input the
+prediction for dementia rises by 2.7 years and that for multiple sclerosis falls by 2.3.
+
+#### Table 6.8. ROC-AUC of the report status and the gate class
+
+`known` = recordings with a known label for the class, `positive` = abnormal report, or outside the
+reference. E2P and the cascade run have no gate class.
+
+| split | source | class | known | positive | E2P | `P4FCT_LN_L1` | `P4FA_LN_L1` |
+|---|---|---|---:|---:|---:|---:|---:|
+| test | all | report status abnormal | 4,045 | 2,378 | 0.875 | 0.886 | 0.883 |
+| test | all | gate (outside the reference) | 5,484 | 5,009 | – | – | 0.822 |
+| test | Harvard | report status abnormal | 3,771 | 2,253 | 0.873 | 0.882 | 0.879 |
+| test | Harvard | gate (outside the reference) | 5,210 | 4,876 | – | – | 0.763 |
+| test | Temple | report status abnormal | 274 | 125 | 0.886 | 0.924 | 0.927 |
+| test | Temple | gate (outside the reference) | 274 | 133 | – | – | 0.888 |
+| val | all | report status abnormal | 12,247 | 7,320 | 0.840 | 0.842 | 0.840 |
+| val | all | gate (outside the reference) | 14,699 | 12,155 | – | – | 0.810 |
+| val | Harvard | report status abnormal | 6,632 | 4,000 | 0.876 | 0.884 | 0.884 |
+| val | Harvard | gate (outside the reference) | 9,084 | 8,515 | – | – | 0.759 |
+| val | Temple | report status abnormal | 5,615 | 3,320 | 0.811 | 0.796 | 0.794 |
+| val | Temple | gate (outside the reference) | 5,615 | 3,640 | – | – | 0.766 |
+
+### 6.5 Reading
+
+Three things explain the result. They are readings of the tables, not tested separately.
+
+* The encoder is shared and is trained on every recording for the calendar age. $B$ is a linear read-out of
+  the same features, fitted on a seventh of the recordings. Nothing in this run tells it what a
+  pathological recording would look like on a healthy scale, so it extrapolates as the plain model does,
+  with more noise and more compression at the old end.
+* The adjustment against healthy recordings of the same age (Eq. (4.1)) is what produces a positive gap for
+  dementia and stroke, and it does so for the plain model: +1.2 and +1.6 years on test, +1.7 and +1.7 on
+  validation (Tables 6.1, 6.3). The reports' estimates with the ensembles and more recordings are of the
+  same sign and larger (dementia about +2.9, stroke about +2.5 years).
+* Within one test split the Harvard reference is small (334 recordings, 54 of them 70 or older), so the
+  absolute gaps have intervals 2 to 3 years wide. Only the paired differences of Eq. (6.1) are precise
+  enough to compare models.
+
+### 6.6 Decision
+
+- **Main question (Section 4.1, point 1): not met.** The gap of $B$ for dementia is positive on test but
+  not larger than the plain model's on the same recordings, smaller on validation, and not specific.
+- **Healthy scale (point 2): not met.** $B$ is 0.9 to 1.4 years worse than the plain model on healthy
+  recordings.
+- **Cost (point 3):** 0.5 years of calendar-age MAE.
+- **Status head (point 4):** unchanged.
+- `P4FA_LN_L1` is not run on folds 1–4. The setting stays in the code, off by default.
+- The two steps left out of this run (Section 2.5) are not started. The constraints among reference
+  recordings would act on the compression of $B$ (Section 6.2), not on the missing specificity. The
+  one-sided term for dementia and stroke would produce the positive gap by construction, so its result
+  could not be read as a finding.
+- For a brain-age gap that is positive in dementia and stroke, the working definition remains the plain
+  calendar-age model with the gap taken against healthy recordings of the same age: Eq. (4.1) here, the
+  reference-fitted correction of the reports on the ensembles.

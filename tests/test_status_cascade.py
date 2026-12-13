@@ -542,3 +542,29 @@ def test_age_bands_ignore_float32_rounding_of_the_denormalised_age():
     import status_counterfactual as sc
     age = np.array([49.999996, 50.0, 29.999998, 17.9, 70.000004])
     assert sc._bands(age).tolist() == [3, 3, 1, -1, 5]
+
+
+def test_haba_report_gap_difference_is_the_difference_of_the_adjusted_gaps():
+    """scripts/haba_report.py: Eq. (6.1) of docs/healthy_anchored_brain_age.md."""
+    import haba_report as hr
+    rng = np.random.default_rng(0)
+    n = 240
+    age = np.tile([35.0, 65.0], n // 2)
+    has = np.repeat([0.0, 1.0], n // 2)
+    df = pd.DataFrame({"recording": [f"r{i}" for i in range(n)], "subject": [f"s{i // 2}" for i in range(n)],
+                       "family": "harvard", "age": age, "true_status_abnormal": has, "true_a": has,
+                       "pred_normal": age + 3 * has + np.where(age > 50, -4.0, 2.0) + rng.normal(0, 1, n),
+                       "pred_factual": age + 1 * has + rng.normal(0, 1, n),
+                       "pred_reference": age + rng.normal(0, 1, n)})
+    cols = {"B": "pred_normal", "a": "pred_factual", "plain": "pred_reference"}
+    g = hr.gaps(df, cols, n_boot=100).set_index(["family", "kind", "group", "model"])
+    d = hr.gap_differences(df, {"B - plain": ("pred_normal", "pred_reference"), "B - a": ("pred_normal", "pred_factual")},
+                           n_boot=100).set_index(["family", "kind", "group", "contrast"])
+    key = ("all", "pathology", "a")
+    assert abs(g.loc[key + ("B",), "adj"] - 3.0) < 0.5 and abs(g.loc[key + ("plain",), "adj"]) < 0.5
+    assert abs(d.loc[key + ("B - plain",), "diff"] - (g.loc[key + ("B",), "adj"] - g.loc[key + ("plain",), "adj"])) < 1e-9
+    assert abs(d.loc[key + ("B - a",), "diff"] - (g.loc[key + ("B",), "adj"] - g.loc[key + ("a",), "adj"])) < 1e-9
+    assert d.loc[key + ("B - plain",), "lo"] <= d.loc[key + ("B - plain",), "diff"] <= d.loc[key + ("B - plain",), "hi"]
+    rs = hr.reference_scale({"test": df}, cols, n_boot=100).set_index(["family", "model"])
+    assert rs.loc[("all", "B"), "n"] == n // 2                               # the reference recordings only
+    assert abs(rs.loc[("all", "plain"), "diff_to_reference"]) < 1e-12 and rs.loc[("all", "B"), "diff_to_reference"] > 1
