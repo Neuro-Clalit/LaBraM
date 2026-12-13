@@ -391,8 +391,11 @@ def add_groups(df: pd.DataFrame, root: str) -> pd.DataFrame:
 
 
 def load_run(run_dir, data_path, checkpoint, splits, cv_fold, stage_dir=None, eval_minutes=None,
-             targets=None):
-    """(model on CPU, config, bundle with the class targets attached) of a trained run."""
+             targets=None, cv_split=None, class_targets=True):
+    """(model on CPU, config, bundle with the class targets attached) of a trained run.
+    ``cv_split``: the fold partition when the run folder has no ``cv_split.json`` of its own;
+    ``class_targets=False`` leaves the loaders' targets as the run trained them (a run without
+    class outputs)."""
     import labram.models.registry  # noqa: F401
     from labram.data import get_dataset_bundle
     from labram.data.staging import stage_bundle
@@ -411,13 +414,13 @@ def load_run(run_dir, data_path, checkpoint, splits, cv_fold, stage_dir=None, ev
     bundle = get_dataset_bundle(cfg.data.dataset, data_path, data_format=cfg.data.data_format)
     if cv_fold:
         from labram.data.cross_validation import apply_cv_split, materialize_fold
-        split = json.load(open(os.path.join(run_dir, "cv_split.json")))
+        split = json.load(open(cv_split or os.path.join(run_dir, "cv_split.json")))
         bundle = materialize_fold(apply_cv_split(bundle, split), int(cfg.cross_validation.fold), bundle)
     bundle = apply_window_selection(bundle, WindowSelection.from_data_config(cfg.data))
     if cfg.data.drop_channels:
         from labram.data.channel_selection import drop_channels
         drop_channels(bundle, cfg.data.drop_channels)
-    for split in splits:                       # class targets before staging (it re-roots the loaders)
+    for split in splits if class_targets else ():   # class targets before staging (it re-roots the loaders)
         if cfg.data.multitask_targets:
             cfg.model.multitask_head.class_names = enable_multitask_targets(
                 getattr(bundle, split), cfg.data.multitask_targets)

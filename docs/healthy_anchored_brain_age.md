@@ -8,6 +8,12 @@ contrast groups rise by the same amount. $B$ is 1.4 years less accurate than the
 recordings, and the calendar-age prediction is 0.5 years worse. The run is not continued on other folds.
 Sections 1 to 5 give the method, the experiment, the planned evaluation and the checks before the run.
 
+Follow-up of 13 Dec 2026, `docs/healthy_scale_followup.md`: measured on the out-of-fold recordings of all
+five fold models and against patients of the same age, the plain model does give dementia and stroke a
+positive gap (+1.39 and +1.56 years against headache or sleep patients within Harvard); label inputs set to
+"healthy" and an age scale fitted on healthy recordings only, both tested as read-outs of the plain
+model's stored features, do not raise it.
+
 ## 1. Aim
 
 Every age model of this project is trained to predict the calendar age of every recording, patients
