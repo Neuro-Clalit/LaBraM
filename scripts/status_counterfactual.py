@@ -150,8 +150,9 @@ def summarise(df: pd.DataFrame, min_n: int = 10, min_subjects: int = 10, n_boot:
     status = df[f"true_{classes[0]}"]
     sets = [("all", "all", np.ones(len(df), bool)), ("status", "normal", (status == 0).to_numpy()),
             ("status", "abnormal", (status == 1).to_numpy()), ("status", "unknown", status.isna().to_numpy())]
+    age = np.round(df["age"].to_numpy(dtype=float), 3)   # de-normalised float32: an age of 50 can read 49.999996
     for lo, hi in AGE_BANDS:
-        band = ((df["age"] >= lo) & (df["age"] < hi)).to_numpy()
+        band = (age >= lo) & (age < hi)
         label = f"{lo}-{hi - 1}" if hi < 200 else f"{lo}+"
         sets += [("normal_age", label, band & (status == 0).to_numpy()),
                  ("abnormal_age", label, band & (status == 1).to_numpy())]
