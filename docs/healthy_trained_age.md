@@ -151,3 +151,40 @@ Written to `<fold folder>/healthy_trained_report/`, one set per split.
 - Earlier evidence against a large effect: a linear read-out fitted on reference recordings only, on the
   all-recordings model's features, did not raise the dementia / stroke contrast. That test kept the
   encoder; this run retrains it.
+
+## 6. Checks on the cohort before the run
+
+The code of this branch was written and tested on synthetic data only. Before the fold-0 run it was checked
+on the server with the cohort (14 Dec 2026, commit `23e8dae`):
+
+- Tests: the whole suite passes (1,573 passed, 5 skipped).
+- Recipe: the configuration the local launcher composes differs from the saved configuration of the
+  reference run (`P4F_LN_L1` fold 0) only in the two filter options, the names, the paths (container to
+  local) and the list of extra test sets (TDBRAIN is not scored during a local run).
+- Training set: a count made independently of the training code, from the fold partition and the target
+  file, gives 29,194 of 76,434 recordings (Table 2.1); the run logs the same number. Every training
+  recording is listed in the target file.
+- Validation and test: unchanged. The run scores 19,071 validation recordings and 7,612 test recordings,
+  the same sets as the reference run, and its validation metrics list the abnormal-report groups.
+- Target statistics: refitted on the kept training samples, mean 51.81 and standard deviation 19.85 years.
+- Short run: 60 people per fold, one epoch per phase (window, attention only, joint). All three phases
+  train on 138 of 382 recordings, the number counted independently for that partition, and the report
+  writes its four tables for the validation fold and the test split.
+- Report: for the reference model it reproduces known numbers. Its MAE on the 7,610 adults of the test
+  split is 5.86 years (5.867 on all 7,612 in the run's own log), and its epoch is the one the run selected.
+
+No defect was found, and no code was changed.
+
+## 7. Fold-0 run
+
+### Table 7.1. Run
+
+| | |
+|---|---|
+| Job | `P4FH_LN_L1`, fold 0, commit `23e8dae` |
+| Where | local GPU (A10G), unit `labram-p4fh-ln-l1-f0`, started 14 Dec 2026 23:00 UTC |
+| Folder | `/data/runs/heedb/healthy_trained/P4FH_LN_L1/cv/fold_0` |
+| Updates | 3,649 per window epoch, against 9,554 for `P4F_LN_L1` |
+| Reference | `P4F_LN_L1` fold 0, `/data/runs/heedb/feature_candidates/runs/P4F_LN_L1` (test MAE 5.867 years) |
+
+The run is in training; the result will be written here when the report of Section 4 is out.
