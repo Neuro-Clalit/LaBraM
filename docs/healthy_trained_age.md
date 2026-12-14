@@ -1,7 +1,7 @@
 # Brain age trained on healthy-like recordings only
 
-Branch `healthy-trained-age`, 15 Dec 2026. Code and the run definition only: the run has not been trained,
-so this page has no results.
+Branch `healthy-trained-age`, 15 Dec 2026. The code and the run definition were written without data or
+GPU; Section 6 lists the checks on the real cohort that preceded the run, and Section 7 the fold-0 run.
 
 ## 1. Question
 
@@ -30,9 +30,48 @@ the mean and standard deviation of the kept training recordings; every script th
 gets the same set and statistics, because the rule is part of the window selection
 (`data.train_filter_targets`, `data.train_filter_allow`).
 
-Size: in the whole cohort 13,729 recordings are healthy reference and 23,892 have no report and no
-diagnosis, of 103,117; the headache-only recordings come on top. The training split of fold 0 will hold
-about a third of P4F's 76,434 recordings. The exact number is in the run's log ("Train filter ... kept").
+Size: the rule keeps 29,194 of the 76,434 training recordings of fold 0 (38.2 %; 21,476 of 52,788
+people). Table 2.1 gives the parts and Table 2.2 the age bands. Three points follow from the counts:
+
+- Only 11,252 kept recordings (39 %) have a normal report. 11,076 (38 %) are Harvard recordings without a
+  report whose patient has a health record without a diagnosis group other than headache, and 6,866 (24 %)
+  have neither a report nor a health record, so nothing is known about them.
+- Harvard's part is 85 % recordings without a report (15,977 of 18,765); Temple's is 81 % normal reports.
+- The kept set is not much younger than the full one (mean age 51.6 against 53.5 years; 6,274 recordings
+  at 70 or older, 2,278 at 80 or older). Most of the old recordings are Harvard's without a report: at 70
+  or older 1,573 kept recordings have a normal report.
+
+### Table 2.1. Training recordings of fold 0 that the rule keeps
+
+Counted on the cohort from the fold partition and `multitask_targets_v2.npz`; the run's log gives the same
+total ("Train filter ... kept"). Health record = the diagnosis groups are known (not NaN). Headache is the
+only diagnosis in 1,092 of the kept recordings, all Harvard's.
+
+| Source | Report | Health record | Recordings | People | Mean age (years) |
+|---|---|---|---:|---:|---:|
+| Harvard | normal | yes | 2,759 | 2,639 | 44.5 |
+| Harvard | normal | no | 29 | 27 | 47.8 |
+| Harvard | none | yes | 11,076 | 9,510 | 53.3 |
+| Harvard | none | no | 4,901 | 4,474 | 56.5 |
+| Temple | normal | yes | 8,412 | 4,448 | 49.0 |
+| Temple | normal | no | 52 | 46 | 46.6 |
+| Temple | none | no | 1,965 | 565 | 51.5 |
+| Both | | | 29,194 | 21,476 | 51.6 |
+
+### Table 2.2. Kept training recordings per age band
+
+All = the training recordings of fold 0 (what `P4F_LN_L1` trained on); kept = those of Eq. (2.1).
+
+| Age band | Harvard, all | Harvard, kept | Share | Temple, all | Temple, kept | Share |
+|---|---:|---:|---:|---:|---:|---:|
+| 18–29 | 8,657 | 3,676 | 0.42 | 3,357 | 1,745 | 0.52 |
+| 30–39 | 5,526 | 2,023 | 0.37 | 2,860 | 1,437 | 0.50 |
+| 40–49 | 5,857 | 2,170 | 0.37 | 4,137 | 1,937 | 0.47 |
+| 50–59 | 8,123 | 2,734 | 0.34 | 5,532 | 2,208 | 0.40 |
+| 60–69 | 9,916 | 3,320 | 0.33 | 4,648 | 1,670 | 0.36 |
+| 70–79 | 8,628 | 2,994 | 0.35 | 2,839 | 1,002 | 0.35 |
+| 80+ | 4,797 | 1,848 | 0.39 | 1,557 | 430 | 0.28 |
+| All | 51,504 | 18,765 | 0.36 | 24,930 | 10,429 | 0.42 |
 
 ## 3. Run
 
@@ -95,10 +134,15 @@ Written to `<fold folder>/healthy_trained_report/`, one set per split.
   for headache and for recordings without a report.
 - Compare in units of the healthy spread ($d$) as well as in years. A model trained on a third of the data
   will be noisier, and a larger gap in years with a larger $\sigma_s$ is no better separation.
-- Age range. Healthy-like recordings are younger than the patients, with few above 80. If the run pulls old
-  people further towards the middle of the age range, the raw gap of old groups goes down, as it did for the
-  healthy-scale output of the anchored run. `bands_<split>.csv` shows this; Eq. (4.1) corrects for it at
-  the ages the reference covers.
+- Age range. The kept training set covers the old ages (Table 2.2: 2,278 recordings at 80 or older), but
+  mostly through Harvard recordings without a report. If the run pulls old people further towards the
+  middle of the age range, the raw gap of old groups goes down, as it did for the healthy-scale output of
+  the anchored run. `bands_<split>.csv` shows this; Eq. (4.1) corrects for it at the ages the reference
+  covers.
+- Fewer updates. The schedule counts epochs, and an epoch of this run has 38 % of the updates of a P4F
+  epoch, so the run differs from `P4F_LN_L1` in two things at once: who it trains on and how much it
+  trains. A lower accuracy alone does not separate the two; a control trained on a random 38 % of all
+  recordings would. No such control is run here.
 - Source. The healthy reference is 79 % Temple, and recordings without a report are mostly Harvard's. The
   tables are per source for this reason.
 - Recordings without a report are not all healthy: on the five-fold measurement they lie 0.90 years above
