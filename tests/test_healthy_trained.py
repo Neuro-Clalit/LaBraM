@@ -154,3 +154,30 @@ def test_report_tables(tmp_path, monkeypatch, capsys):
     young = bands[(bands["subset"] == "healthy-like") & (bands["band"] == "18-29")]
     assert (young["gap_REF"] > 2).all()                                           # pulled towards 50
     assert (out / "contrasts_val.csv").exists()
+
+
+def test_tables_of_the_doc(tmp_path, monkeypatch):
+    """scripts/healthy_trained_tables.py: the report's CSVs plus the paired contrasts, written as Markdown."""
+    import healthy_trained_tables as tables
+    cohort, kind, stems = _cohort(tmp_path)
+    for name in ("REF", "RUN"):                               # a two-epoch log per run
+        with open(tmp_path / name / "log.txt", "w") as f:
+            for epoch, mae in ((3, 9.0), (5, 7.0)):
+                f.write('{"epoch": %d, "val_mae": %.1f, "test_mae": %.1f}\n' % (epoch, mae, mae - 0.5))
+    out = tmp_path / "tables"
+    monkeypatch.setattr(sys, "argv", ["x", "--run", f"RUN={tmp_path / 'RUN'}", "--reference", f"REF={tmp_path / 'REF'}",
+                                      "--cohort", str(cohort), "--targets", "targets.npz", "--n-boot", "100",
+                                      "--splits", "test", "--out", str(out), "--markdown", str(out / "tables.md")])
+    tables.main()
+    assert len(pd.read_csv(out / "epochs.csv")) == 4
+    diff = pd.read_csv(out / "contrasts_diff_test.csv").set_index(["target", "contrast", "family"])
+    row = diff.loc[("dementia", "any other patient", "harvard")]
+    assert row["diff"] == pytest.approx(3.0, abs=1e-6) and row["diff_lo"] > 2.9      # the added 3 years, paired
+    std = pd.read_csv(out / "contrasts_std_test.csv").set_index(["model", "target", "contrast", "family"])
+    a, b = std.loc[("REF", "dementia", "any other patient", "harvard")], std.loc[("RUN", "dementia", "any other patient", "harvard")]
+    assert b["diff"] - a["diff"] == pytest.approx(3.0, abs=1e-6)
+    assert b["std_vs_plain"] > 0.5 and b["std_vs_plain_lo"] > 0 and abs(a["std_vs_plain"]) < 1e-9
+    slopes = pd.read_csv(out / "slopes_test.csv")
+    assert (slopes["slope"] < -0.1).all()                     # predictions pulled towards 50
+    text = (out / "tables.md").read_text()
+    assert "### contrasts, test" in text and "| harvard | dementia | any other patient |" in text
