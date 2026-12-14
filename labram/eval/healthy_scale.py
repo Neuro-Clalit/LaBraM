@@ -20,6 +20,14 @@ Read-outs fitted on pooled recording features of a trained model (Section 3):
 * :class:`HealthyTrajectory`: the features as a function of age among healthy people; a
   recording's age on that trajectory without shrinkage towards the mean age, and its distance
   from the trajectory.
+
+Change within a person (Section 5):
+
+* :func:`fit_within`: a read-out fitted only on how the features of the same person change
+  between that person's recordings;
+* :func:`within_rate`: how much a value changes per year within a person, per group of people;
+* :func:`within_tracking`: the same for several read-outs over all people followed, with the
+  paired differences to one of them.
 """
 from __future__ import annotations
 
@@ -236,6 +244,115 @@ def apply_readout(model: dict, z, keep=None) -> np.ndarray:
     if keep is not None and len(model["keep_coef"]):
         out = out + np.nan_to_num(np.asarray(keep, float)).reshape(len(out), -1) @ model["keep_coef"]
     return out
+
+
+def fit_within(z, time, subjects, alpha: float = 1.0) -> dict:
+    """Ridge read-out of the time within a person, Eq. (5.1): the features (standardised on the
+    fit sample) and the time are centred on each person's own mean, so only the change between a
+    person's recordings is fitted; people with one recording drop out. The returned model is
+    applied with :func:`apply_readout` and gives the projection ``w . z`` (no intercept: the
+    level of a within-person axis is not identified and is set by a calibration)."""
+    z, t = np.asarray(z, float), np.asarray(time, float)
+    mu, sd = z.mean(0), z.std(0) + 1e-8
+    zs = (z - mu) / sd
+    idx, n_sub = _subject_index(subjects)
+    count = np.bincount(idx, minlength=n_sub)
+    zc = zs - (_sums(idx, n_sub, zs) / count[:, None])[idx]
+    tc = t - (np.bincount(idx, t, n_sub) / count)[idx]
+    use = count[idx] >= 2
+    gram = zc[use].T @ zc[use] + alpha * max(int(use.sum()), 1) * np.eye(z.shape[1])
+    return {"mu": mu, "sd": sd, "intercept": 0.0, "coef": np.linalg.solve(gram, zc[use].T @ tc[use]),
+            "keep_coef": np.zeros(0), "cov_coef": np.zeros(0)}
+
+
+def within_sums(values, time, subjects):
+    """Per person: sums of ``(v - mean v)(t - mean t)``, ``(t - mean t)^2`` and ``(v - mean v)^2``
+    over the person's recordings, and the person index of every recording. The sums of a group of
+    people give its within-person slope and correlation of ``values`` on ``time`` (Eq. (5.3))."""
+    v, t = np.asarray(values, float), np.asarray(time, float)
+    idx, n_sub = _subject_index(subjects)
+    count = np.maximum(np.bincount(idx, minlength=n_sub), 1)
+    vc = v - (np.bincount(idx, v, n_sub) / count)[idx]
+    tc = t - (np.bincount(idx, t, n_sub) / count)[idx]
+    return np.bincount(idx, vc * tc, n_sub), np.bincount(idx, tc * tc, n_sub), np.bincount(idx, vc * vc, n_sub), idx
+
+
+def within_rate(values, time, subjects, groups: dict, compare=(), n_boot: int = 1000, seed: int = 0,
+                min_span: float = 1.0, min_subjects: int = MIN_SUBJECTS) -> pd.DataFrame:
+    """Within-person slope of ``values`` on ``time`` per group of people, Eq. (5.3): how much the
+    value changes per year between the recordings of the same person.
+
+    ``groups``: name -> boolean mask on recordings; a person is in a group when one of the
+    person's recordings is. Only people whose recordings span at least ``min_span`` years count
+    (``people``; ``n`` their recordings, ``years`` their mean span; ``r`` the correlation of the
+    two centred quantities over those recordings). ``compare``: pairs of group
+    names whose difference of slopes is added as a row ``a - b``. 95 % intervals from resampling
+    people, the same samples for every group; groups under ``min_subjects`` people are left out."""
+    svt, stt, svv, idx = within_sums(values, time, subjects)
+    t = np.asarray(time, float)
+    n_sub = len(svt)
+    lo = np.full(n_sub, np.inf)
+    hi = np.full(n_sub, -np.inf)
+    np.minimum.at(lo, idx, t)
+    np.maximum.at(hi, idx, t)
+    span = hi - lo
+    mult = _multiplicity(n_sub, n_boot, seed).astype(np.float64)
+    rows, draws = [], {}
+    for name, mask in groups.items():
+        member = np.zeros(n_sub, bool)
+        member[idx[np.asarray(mask, bool)]] = True
+        member &= span >= min_span
+        if member.sum() < min_subjects:
+            continue
+        boot = (mult[:, member] @ svt[member]) / np.maximum(mult[:, member] @ stt[member], 1e-12)
+        draws[name] = boot
+        rows.append({"group": name, "people": int(member.sum()), "n": int(member[idx].sum()),
+                     "years": float(span[member].mean()), "slope": float(svt[member].sum() / stt[member].sum()),
+                     "r": float(svt[member].sum() / np.sqrt(max(svv[member].sum() * stt[member].sum(), 1e-12))),
+                     "slope_lo": float(np.quantile(boot, 0.025)), "slope_hi": float(np.quantile(boot, 0.975))})
+    out = pd.DataFrame(rows)
+    for a, b in compare:
+        if a in draws and b in draws:
+            point = out.set_index("group")["slope"]
+            d = draws[a] - draws[b]
+            rows.append({"group": f"{a} - {b}", "slope": float(point[a] - point[b]),
+                         "slope_lo": float(np.quantile(d, 0.025)), "slope_hi": float(np.quantile(d, 0.975))})
+    return pd.DataFrame(rows)
+
+
+def within_tracking(values: dict, time, subjects, baseline: str, n_boot: int = 1000, seed: int = 0,
+                    min_span: float = 1.0, min_subjects: int = MIN_SUBJECTS) -> pd.DataFrame:
+    """How well each column of ``values`` (name -> [n]) follows the time within a person: the slope
+    and the correlation of Eq. (5.3) over the people whose recordings span at least ``min_span``
+    years, and their differences to the column ``baseline`` (``slope_vs``, ``r_vs``). 95 % intervals
+    from resampling people, the same samples for every column, so the differences are paired."""
+    t = np.asarray(time, float)
+    idx, n_sub = _subject_index(subjects)
+    lo, hi = np.full(n_sub, np.inf), np.full(n_sub, -np.inf)
+    np.minimum.at(lo, idx, t)
+    np.maximum.at(hi, idx, t)
+    member = (hi - lo) >= min_span
+    if member.sum() < min_subjects:
+        return pd.DataFrame()
+    mult = _multiplicity(n_sub, n_boot, seed).astype(np.float64)[:, member]
+    stat = {}
+    for name, v in values.items():
+        svt, stt, svv, _ = within_sums(v, t, subjects)
+        svt, stt, svv = svt[member], stt[member], svv[member]
+        b_vt, b_tt, b_vv = mult @ svt, mult @ stt, mult @ svv
+        stat[name] = (svt.sum() / stt.sum(), svt.sum() / np.sqrt(max(svv.sum() * stt.sum(), 1e-12)),
+                      b_vt / np.maximum(b_tt, 1e-12), b_vt / np.sqrt(np.maximum(b_vv * b_tt, 1e-12)))
+    q = lambda d: (float(np.quantile(d, 0.025)), float(np.quantile(d, 0.975)))   # noqa: E731
+    rows = []
+    for name, (slope, r, bs, br) in stat.items():
+        base = stat[baseline]
+        (s_lo, s_hi), (r_lo, r_hi) = q(bs), q(br)
+        (ds_lo, ds_hi), (dr_lo, dr_hi) = q(bs - base[2]), q(br - base[3])
+        rows.append({"readout": name, "people": int(member.sum()), "n": int(member[idx].sum()),
+                     "slope": float(slope), "slope_lo": s_lo, "slope_hi": s_hi, "r": float(r), "r_lo": r_lo, "r_hi": r_hi,
+                     "slope_vs": float(slope - base[0]), "slope_vs_lo": ds_lo, "slope_vs_hi": ds_hi,
+                     "r_vs": float(r - base[1]), "r_vs_lo": dr_lo, "r_vs_hi": dr_hi})
+    return pd.DataFrame(rows)
 
 
 def person_parts(subjects, folds: int = 5, seed: int = 0) -> np.ndarray:

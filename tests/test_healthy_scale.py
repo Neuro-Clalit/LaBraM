@@ -235,3 +235,153 @@ def test_gap_correlation_takes_the_age_out_of_both_sides():
     for family in ("harvard", "temple"):
         assert abs(t[(family, "plain")] - 1) < 1e-9                             # Eq. (3.11) of a column with itself
         assert t[(family, "refit")] > 0.95 and abs(t[(family, "distance")]) < 0.08
+
+
+def _repeated(people=600, seed=5):
+    """People with three recordings over up to ten years. Feature 0 is a trait of the person that
+    follows the person's age and does not move; feature 1 moves with the time since the person's
+    first recording (one unit in ten years; half that in the ``slow`` people) and says nothing
+    about who is old."""
+    rng = np.random.default_rng(seed)
+    first = rng.uniform(20, 80, people)
+    slow = rng.uniform(size=people) < 0.4
+    since = np.column_stack([np.zeros(people), rng.uniform(1, 5, people), rng.uniform(5, 10, people)])
+    age = (first[:, None] + since).ravel()
+    sub = np.repeat([f"s{i}" for i in range(people)], 3)
+    z = rng.normal(0, 0.3, (people * 3, 6))
+    z[:, 0] += np.repeat((first - 50) / 10 + rng.normal(0, 0.3, people), 3)
+    z[:, 1] += (since * np.where(slow, 0.5, 1.0)[:, None] / 10).ravel() + np.repeat(rng.normal(0, 1, people), 3)
+    return z, age, sub, np.repeat(slow, 3)
+
+
+def test_fit_within_reads_the_change_inside_a_person_not_the_difference_between_people():
+    z, age, sub, _ = _repeated()
+    between = hs.fit_readout(z, age, alpha=0.01)
+    within = hs.fit_within(z, age, sub, alpha=1e-3)
+    assert abs(between["coef"][0]) > 5 * abs(between["coef"][1])                # the trait carries the age
+    assert within["coef"][1] > 5 * np.abs(np.delete(within["coef"], 1)).max()   # only the moving feature is left
+    assert within["intercept"] == 0.0
+    slope = lambda v: hs.within_rate(v, age, sub, {"all": np.ones(len(age), bool)}, n_boot=50)["slope"][0]   # noqa: E731
+    assert slope(hs.apply_readout(within, z)) > 3 * abs(slope(hs.apply_readout(between, z)))
+    single = hs.fit_within(z, age, np.arange(len(age)))                         # nobody has two recordings
+    assert np.allclose(single["coef"], 0)
+
+
+def test_within_rate_gives_the_change_per_year_of_each_group_and_their_difference():
+    z, age, sub, slow = _repeated()
+    value = 10 * z[:, 1]                                                         # 1 y per year, 0.5 in the slow people
+    few = np.isin(sub, [f"s{i}" for i in range(5)])
+    t = hs.within_rate(value, age, sub, {"fast": ~slow, "slow": slow, "few": few}, [("slow", "fast"), ("few", "fast")],
+                       n_boot=200).set_index("group")
+    assert "few" not in t.index and "few - fast" not in t.index                 # under ten people
+    assert abs(t.loc["fast", "slope"] - 1.0) < 0.12 and abs(t.loc["slow", "slope"] - 0.5) < 0.12
+    assert t.loc["slow - fast", "slope_hi"] < 0 and abs(t.loc["slow - fast", "slope"] + 0.5) < 0.2
+    assert t.loc["fast", "people"] == len(np.unique(sub[~slow])) and t.loc["fast", "n"] == (~slow).sum()
+    assert 0 < t.loc["fast", "r"] <= 1 and 5 < t.loc["fast", "years"] < 10
+    short = hs.within_rate(value, age, sub, {"all": np.ones(len(age), bool)}, n_boot=20, min_span=100.0)
+    assert short.empty                                                           # nobody was followed that long
+    one = hs.within_rate(value, age, sub, {"one": np.arange(len(age)) % 3 == 0}, n_boot=20)
+    assert one["people"][0] == len(np.unique(sub))                               # a person is in with one recording
+
+
+@pytest.fixture
+def followed():
+    z, age, sub, slow = _repeated(people=900)
+    rng = np.random.default_rng(1)
+    n = len(age)
+    person = np.repeat(np.arange(n // 3), 3)
+    dementia = (slow & np.repeat(rng.uniform(size=n // 3) < 0.5, 3)).astype(float)
+    family = np.where(person % 3 == 0, "temple", "harvard")
+    x = pd.DataFrame({"recording": [f"r{i}" for i in range(n)], "age": np.floor(age), "sex": np.where(person % 2, "M", "F"),
+                      "subject": sub, "family": family, "true_status_abnormal": dementia, "true_epilepsy": 0.0,
+                      "true_dementia": dementia, "true_stroke": 0.0, "true_headache_disorders": (person % 5 == 0).astype(float),
+                      "true_sleep_disorders": 0.0, "true_outside": np.nan,
+                      "start_time": pd.Timestamp("2100-01-01") + pd.to_timedelta(age * 365.25, unit="D")})
+    x["ref"] = np.where((dementia == 0) & (x["true_headache_disorders"] == 0), 1.0, 0.0)
+    return x, z, age
+
+
+def test_recording_time_uses_the_date_for_harvard_and_the_age_for_temple(followed):
+    import healthy_scale_report as report
+    x, _, age = followed
+    t = report.recording_time(x)
+    harvard = (x["family"] == "harvard").to_numpy()
+    assert np.allclose(t[~harvard], x["age"][~harvard])                         # whole years
+    d = t[harvard] - age[harvard]
+    assert np.ptp(d) < 1e-6 and abs(d[0] - 100.0) < 0.01                        # the date, up to a constant
+
+
+def test_fold_within_reads_as_an_age_and_follows_the_time_inside_a_person(followed):
+    import healthy_scale_report as report
+    x, z, _ = followed
+    t = report.recording_time(x)
+    value, info = report.fold_within(x, z, t)
+    assert list(value.columns) == ["within", "within_healthy"] and len(value) == len(x)
+    assert np.isfinite(value.to_numpy()).all() and len(info) == 10
+    assert all(i["people"] > 100 and i["alpha"] in report.WITHIN_ALPHAS for i in info)
+    by = pd.DataFrame(info).groupby("readout")["people"].mean()
+    assert by["within_healthy"] < by["within"]                                  # fewer people are healthy throughout
+    ref = (x["ref"] == 1).to_numpy()
+    for c in value:
+        assert abs((value[c] - x["age"])[ref].mean()) < 1.5                     # set on the reference, Eq. (5.2)
+    y = pd.concat([x.assign(plain=50 + 10 * z[:, 0]), value], axis=1)           # plain: the trait alone
+    support = report.follow_up_support(y, t).set_index("family")
+    assert support["people"].sum() == y["subject"].nunique() and (support["people_followed"] == support["people"]).all()
+    assert (support["recordings_repeat"] == 3 * support["people"]).all() and (support["span_median"] > 5).all()
+    track = report.tracking_table(y, t, ["plain", "within"], 50)
+    k = track[(track["family"] == "all") & (track["ages"] == "all")].set_index("readout")
+    assert k.loc["plain", "r_vs"] == 0 and k.loc["within", "r_vs_lo"] > 0.3     # paired difference to plain
+    assert abs(k.loc["within", "r_vs"] - (k.loc["within", "r"] - k.loc["plain", "r"])) < 1e-12
+    rates = report.rate_table(y, t, ["plain", "within"], 50)
+    assert {"family", "ages", "readout", "group", "slope", "slope_lo", "slope_hi", "people"} <= set(rates.columns)
+    r = rates[(rates["family"] == "all") & (rates["ages"] == "all")].set_index(["readout", "group"])
+    assert r.loc[("within", "all"), "r"] > r.loc[("plain", "all"), "r"] + 0.3  # the trait does not move
+    assert r.loc[("within", "dementia - reference"), "slope"] < 0               # the slow people
+    new, whole = report.fold_within(x, z, t, x.iloc[:40], z[:40])
+    assert new.shape == (40, 2) and len(whole) == 2 and list(new.index) == list(x.index[:40])
+
+
+def test_strict_sets_read_the_code_lists():
+    import healthy_scale_report as report
+    n = 8
+    x = pd.DataFrame({"age": 70.0, "ref": [0, 0, 0, 0, 0, 1, 1, 1], "true_dementia": [1, 1, 1, 0, 0, 0, 0, 0],
+                      "true_stroke": [0, 1, 0, 0, 0, 0, 0, 0], "true_epilepsy": [0.0] * 7 + [np.nan],
+                      "true_status_abnormal": 0.0, "true_outside": np.nan,
+                      "true_headache_disorders": [0, 0, 0, 0, 1, 0, 0, 0], "true_sleep_disorders": 0.0,
+                      "icd_codes": ["F03.9 G30.9", "F03.9 I63.9", "G31.0", "G31.8 R41.3", "G43.9 R41.3", "", "Z00.0", None],
+                      "atc_codes": ["N06DA N05BA", "", "N06DX", "N06DA", "N02BE", "A02BC", "N05BA", None],
+                      "deceased": pd.array([True, False, None, False, False, False, False, None], dtype="boolean"),
+                      **{c: pd.array([False] * 5 + [False, c == "med_benzodiazepine", None], dtype="boolean")
+                         for c in report.MED_FLAGS}})
+    assert len(x) == n
+    t, c = report.strict_sets(x)
+    is_ = lambda m: list(np.flatnonzero(m))                                      # noqa: E731
+    assert is_(t["Alzheimer's code"]) == [0] and is_(t["frontotemporal code"]) == [2]
+    assert is_(t["unspecified dementia code only"]) == [1]
+    assert is_(t["dementia, anti-dementia drug"]) == [0, 2] and is_(t["dementia, no anti-dementia drug"]) == []
+    assert is_(t["dementia, two or more codes"]) == [0] and is_(t["dementia, one code"]) == [1, 2]
+    assert is_(t["dementia, no other major diagnosis"]) == [0, 2]
+    assert is_(t["anti-dementia drug, no dementia code"]) == [3]
+    assert is_(t["other degenerative code, no dementia code"]) == [3]
+    assert is_(t["memory-loss code, no dementia or degenerative code"]) == [4]
+    assert is_(t["deceased"]) == [0] and is_(c["not deceased"]) == [1, 3, 4, 5, 6]
+    assert is_(t["dementia, deceased"]) == [0] and is_(t["dementia, not deceased"]) == [1]
+    assert is_(t["Alzheimer's code 70-79"]) == [0] and is_(t["Alzheimer's code 80+"]) == []
+    assert is_(c["headache or sleep"]) == [4] and is_(c["reference"]) == [5, 6, 7]
+    assert is_(c["strict reference"]) == [5]                                     # all six flags known and false
+    assert is_(t["reference, CNS-active drug on record"]) == [6] and is_(t["reference, no medication record"]) == [7]
+    assert is_(t["reference, benzodiazepine"]) == [6] and is_(c["reference, no benzodiazepine"]) == [5]
+    for name, pair in report.STRICT_PAIRS.items():
+        assert name in t and all(p in c for p in pair)
+
+
+def test_within_tracking_compares_columns_on_the_same_samples():
+    z, age, sub, _ = _repeated()
+    rng = np.random.default_rng(2)
+    good, noisy = 10 * z[:, 1], 10 * z[:, 1] + rng.normal(0, 8, len(age))
+    t = hs.within_tracking({"noisy": noisy, "good": good}, age, sub, "noisy", n_boot=200).set_index("readout")
+    assert t.loc["noisy", "r_vs"] == 0 and t.loc["noisy", "r_vs_lo"] == 0 and t.loc["noisy", "slope_vs_hi"] == 0
+    assert t.loc["good", "r_vs_lo"] > 0 and t.loc["good", "r"] > t.loc["noisy", "r"]
+    assert t.loc["good", "slope_vs_lo"] < 0 < t.loc["good", "slope_vs_hi"]      # the noise leaves the slope as it is
+    assert t.loc["good", "people"] == len(np.unique(sub)) and t.loc["good", "n"] == len(age)
+    assert hs.within_tracking({"good": good}, age, sub, "good", n_boot=20, min_span=100.0).empty

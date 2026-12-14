@@ -12,6 +12,11 @@
                              model, Eq. (3.10)
 * ``fig_3_2_scale.png``      (a) slope of the reference gap on the age per read-out, Eq. (3.8),
                              (b) MAE on the reference recordings
+* ``fig_5_1_within.png``     (a) change of the predicted age per year within a person, Eq. (5.3),
+                             per read-out and group of people, (b) the within-person read-outs'
+                             contrast to headache / sleep patients against the plain model
+* ``fig_6_1_strict.png``     gap against the healthy curve, Eq. (2.3): (a) for each definition of
+                             the dementia group, (b) for the groups next to it
 
     python scripts/healthy_scale_figures.py --tables docs/data/healthy_scale --out docs/figures/healthy_scale
 """
@@ -198,6 +203,106 @@ def figure_scale(tables, path):
     _finish(fig, axes, path)
 
 
+COMPARISON = ("#666666", "D", "headache or sleep disorder")
+WITHIN = [("plain", "plain model"), ("healthy", "healthy reference only"), ("trajectory", "healthy trajectory"),
+          ("within", "within-person axis"), ("within_healthy", "within-person axis,\nhealthy people only")]
+DEFINITIONS = [("dementia", "dementia (label of Section 2)"), ("Alzheimer's code", "Alzheimer's code"),
+               ("Alzheimer's code, anti-dementia drug", "Alzheimer's code + anti-dementia drug"),
+               ("dementia, anti-dementia drug", "dementia + anti-dementia drug"),
+               ("dementia, no anti-dementia drug", "dementia, no anti-dementia drug"),
+               ("dementia, two or more codes", "dementia, two or more codes"),
+               ("dementia, one code", "dementia, one code"),
+               ("unspecified dementia code only", "unspecified dementia code only"),
+               ("frontotemporal code", "frontotemporal code"),
+               ("dementia, no other major diagnosis", "dementia, no other major diagnosis"),
+               ("dementia, deceased", "dementia, deceased"), ("dementia, not deceased", "dementia, not deceased")]
+NEIGHBOURS = [("stroke", "stroke", STROKE), ("deceased", "deceased", OTHER), ("not deceased", "not deceased", OTHER),
+              ("Parkinson's code, no dementia", "Parkinson's code, no dementia", OTHER),
+              ("anti-dementia drug, no dementia code", "anti-dementia drug, no dementia code", OTHER),
+              ("other degenerative code, no dementia code", "other degenerative code,\nno dementia code", OTHER),
+              ("memory-loss code, no dementia or degenerative code", "memory-loss code only", OTHER),
+              ("headache or sleep", "headache or sleep disorder", OTHER),
+              ("reference, CNS-active drug on record", "reference, CNS-active drug on record", OTHER),
+              ("reference, no medication record", "reference, no medication record", OTHER),
+              ("strict reference", "strict reference", OTHER)]
+
+
+def figure_within(tables, path):
+    r = pd.read_csv(os.path.join(tables, "within_rates.csv"))
+    r = r[(r["family"] == "harvard") & (r["ages"] == "all")].set_index(["readout", "group"])
+    fig, axes = plt.subplots(1, 2, figsize=(14, 5.0))
+    ax = axes[0]                                                    # Eq. (5.3)
+    series = (("headache or sleep", COMPARISON), ("dementia", DEMENTIA), ("stroke", STROKE))
+    for (group, style), shift in zip(series, (+0.22, 0.0, -0.22)):
+        for k, (key, _) in enumerate(WITHIN):
+            v = r.loc[(key, group)]
+            _dot(ax, v["slope"], len(WITHIN) - 1 - k + shift, v["slope_lo"], v["slope_hi"], style,
+                 label=style[2] if k == 0 else None)
+    ax.axvline(1, color=MUTED, linewidth=1.0, linestyle=(0, (4, 3)))
+    ax.text(1.0, len(WITHIN) - 0.45, "one year per year ", color=MUTED, fontsize=8, ha="right", va="center")
+    ax.set_yticks(range(len(WITHIN)))
+    ax.set_yticklabels([label for _, label in WITHIN][::-1], color=INK, fontsize=9)
+    ax.set_ylim(-0.6, len(WITHIN) - 0.2)
+    ax.set_title("Change within a person", color=INK, fontsize=11)
+    ax.set_xlabel("change of the predicted age per calendar year (years)", color=INK)
+    ax.legend(frameon=False, fontsize=9, loc="upper left")
+    _style(ax)
+    ax = axes[1]                                                    # Eq. (3.10)
+    c = pd.read_csv(os.path.join(tables, "within_contrasts.csv"))
+    c = c[(c["family"] == "harvard") & (c["contrast"] == "headache or sleep")]
+    rows_b = [("refit", "refit, all recordings"), WITHIN[3], WITHIN[4]]
+    for (target, style), shift in zip((("dementia", DEMENTIA), ("stroke", STROKE)), (+0.14, -0.14)):
+        rows = c[c["target"] == target].set_index("model")
+        for k, (key, _) in enumerate(rows_b):
+            v = rows.loc[key]
+            _dot(ax, v["std_vs_plain"], len(rows_b) - 1 - k + shift, v["std_vs_plain_lo"], v["std_vs_plain_hi"], style,
+                 label=style[2] if k == 0 else None)
+    ax.axvline(0, color=MUTED, linewidth=1.0)
+    ax.axvline(0.05, color=MUTED, linewidth=1.0, linestyle=(0, (4, 3)))
+    ax.text(0.052, len(rows_b) - 0.55, "asked for", color=MUTED, fontsize=8, ha="left", va="center")
+    ax.set_yticks(range(len(rows_b)))
+    ax.set_yticklabels([label for _, label in rows_b][::-1], color=INK, fontsize=9)
+    ax.set_ylim(-0.6, len(rows_b) - 0.3)
+    ax.set_title("Contrast to headache / sleep patients, against the plain model", color=INK, fontsize=11)
+    ax.set_xlabel("difference to the plain model, in units of the spread of healthy people", color=INK)
+    ax.legend(frameon=False, fontsize=9, loc="lower left")
+    _style(ax)
+    _finish(fig, axes, path)
+
+
+def figure_strict(tables, path):
+    g = pd.read_csv(os.path.join(tables, "strict_groups.csv"))
+    g = g[(g["model"] == "P4F") & (g["curve"] == "reference")].set_index("group")
+    fig, axes = plt.subplots(1, 2, figsize=(14, 6.0))
+    ax = axes[0]
+    for k, (key, _) in enumerate(DEFINITIONS):
+        v = g.loc[key]
+        _dot(ax, v["adj"], len(DEFINITIONS) - 1 - k, v["adj_lo"], v["adj_hi"], DEMENTIA, filled=k == 0)
+    ax.axvline(g.loc["dementia", "adj"], color=DEMENTIA[0], linewidth=1.0, linestyle=(0, (4, 3)))
+    ax.set_yticks(range(len(DEFINITIONS)))
+    ax.set_yticklabels([label for _, label in DEFINITIONS][::-1], color=INK, fontsize=9)
+    ax.set_title("Definitions of the dementia group", color=INK, fontsize=11)
+    ax = axes[1]
+    seen = set()
+    for k, (key, _, style) in enumerate(NEIGHBOURS):
+        v = g.loc[key]
+        _dot(ax, v["adj"], len(NEIGHBOURS) - 1 - k, v["adj_lo"], v["adj_hi"], style,
+             label=None if style[2] in seen else style[2])
+        seen.add(style[2])
+    ax.axvline(g.loc["dementia", "adj"], color=DEMENTIA[0], linewidth=1.0, linestyle=(0, (4, 3)), label="dementia (label)")
+    ax.set_yticks(range(len(NEIGHBOURS)))
+    ax.set_yticklabels([label for _, label, _ in NEIGHBOURS][::-1], color=INK, fontsize=9)
+    ax.set_title("Groups next to it", color=INK, fontsize=11)
+    ax.legend(frameon=False, fontsize=9, loc="lower right")
+    lim = (min(a.get_xlim()[0] for a in axes), max(a.get_xlim()[1] for a in axes))
+    for ax in axes:
+        ax.axvline(0, color=MUTED, linewidth=1.0)
+        ax.set_xlim(lim)
+        ax.set_xlabel("gap against the healthy curve (years)", color=INK)
+        _style(ax)
+    _finish(fig, axes, path)
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--tables", default="docs/data/healthy_scale")
@@ -209,6 +314,10 @@ def main():
     if os.path.exists(os.path.join(args.tables, "readout_contrasts.csv")):
         figure_readouts(args.tables, os.path.join(args.out, "fig_3_1_readouts.png"))
         figure_scale(args.tables, os.path.join(args.out, "fig_3_2_scale.png"))
+    if os.path.exists(os.path.join(args.tables, "within_rates.csv")):
+        figure_within(args.tables, os.path.join(args.out, "fig_5_1_within.png"))
+    if os.path.exists(os.path.join(args.tables, "strict_groups.csv")):
+        figure_strict(args.tables, os.path.join(args.out, "fig_6_1_strict.png"))
 
 
 if __name__ == "__main__":

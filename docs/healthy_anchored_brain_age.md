@@ -12,7 +12,11 @@ Follow-up of 13 Dec 2026, `docs/healthy_scale_followup.md`: measured on the out-
 five fold models and against patients of the same age, the plain model does give dementia and stroke a
 positive gap (+1.39 and +1.56 years against headache or sleep patients within Harvard); label inputs set to
 "healthy" and an age scale fitted on healthy recordings only, both tested as read-outs of the plain
-model's stored features, do not raise it.
+model's stored features, do not raise it. On 14 Dec the same document adds two further checks without
+training (its Sections 5 to 7): an age axis fitted on the change within a person separates dementia less
+than the plain model, the predicted age of people with dementia does not rise faster within a person, and
+stricter definitions of the dementia group (Alzheimer's code, anti-dementia drug) give the same gap as the
+label. A training run for a larger gap is not recommended.
 
 ## 1. Aim
 

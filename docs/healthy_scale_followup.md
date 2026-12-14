@@ -1,8 +1,8 @@
 # Healthy-scale brain age: measurement on five folds and read-outs on stored features
 
-Branch `healthy-anchored-age`, 13 Dec 2026. Follow-up to `docs/healthy_anchored_brain_age.md`, whose
-fold-0 run did not give dementia a larger gap than the plain model. Three proposals were run, none of
-them with a new training run:
+Branch `healthy-anchored-age`, 13 and 14 Dec 2026. Follow-up to `docs/healthy_anchored_brain_age.md`, whose
+fold-0 run did not give dementia a larger gap than the plain model. Three proposals were run on 13 Dec,
+none of them with a new training run:
 
 1. measure the gap on the out-of-fold recordings of all five fold models instead of one test split, against
    a smooth healthy curve and against patients of the same age (Section 2);
@@ -10,6 +10,14 @@ them with a new training run:
    the diagnoses, and set the labels to "healthy" (Section 3);
 3. fit the age scale on the healthy reference only, as a regression and as a trajectory without shrinkage
    towards the mean age (Section 3).
+
+On 14 Dec two further steps followed, after the objection that these results show a positive gap only
+through a comparison with healthy people and that nothing has been learned that gives one by itself.
+Both use stored predictions and features, again without a training run:
+
+4. fit an age axis on how the same person changes between recordings, and compare how fast the predicted
+   age rises within a person in each group (Section 5);
+5. measure the gap with stricter definitions of the dementia group and of the healthy group (Section 6).
 
 **Result.**
 
@@ -29,10 +37,25 @@ them with a new training run:
   gap). The same features separate dementia by 0.66 of the healthy spread when read for the diagnosis
   instead of the age, three times the 0.21 of the age gap: most of what marks dementia in the EEG is not
   "looking older".
-* **Decision (Section 4).** The plain model stays the brain-age model, and the gap of a group is measured
-  as in Section 2 from now on. Label injection, a healthy-only scale and a wider reference are not pursued,
-  and a further anchored training run is not recommended. Reporting a diagnosis score next to the age gap
-  is left for a decision.
+* **The objection (Section 5.1).** It holds as a description. As predicted, the Harvard recordings with
+  dementia are 3.14 years below their age; the +1.46 years against the healthy curve arise because healthy
+  people of those ages are predicted 4.60 years too young.
+* **Change within a person (Section 5).** An age axis fitted only on how a person's features change
+  between recordings follows time slightly better than the plain model but separates dementia from
+  headache or sleep patients less (−0.04 [−0.07, −0.01] in units of the healthy spread; +0.05 was asked
+  for). The predicted age of people with dementia does not rise faster within a person: 0.65 years per
+  calendar year against 0.79 for headache or sleep patients, and 0.64 against 0.72 among people of 60 or
+  more.
+* **Stricter groups (Section 6).** A stricter dementia group does not have a larger gap: +1.37 years with
+  an Alzheimer's code and +1.39 with an Alzheimer's code and an anti-dementia drug, against +1.46 for the
+  label, and +0.96 for dementia without another major diagnosis. A stricter healthy group does not change
+  the result. The largest contrast found is vital status: +1.59 years [+1.40, +1.79] between patients who
+  have died and patients of the same age who have not.
+* **Decision (Sections 4 and 7).** The plain model stays the brain-age model, and the gap of a group is
+  measured as in Section 2 from now on. Label injection, a healthy-only scale, a wider reference, a
+  within-person axis and stricter groups are not pursued, and a further training run for a larger gap is
+  not recommended and was not started. Left for a decision: a diagnosis score next to the age gap, and a
+  check in the AHEPA clinic cohort of whether the gap grows with the severity of a diagnosed dementia.
 
 ## 1. Aim and the three proposals
 
@@ -743,11 +766,577 @@ Condition 3 holds for every row (Section 1).
    runs (`docs/status_cascade.md`, Section 6) is a trained output of the same kind. It would be judged with
    the same comparison at the same age as in Table 3.5.
 
-## 5. Reproduction
+## 5. Change within a person (step 1, 14 Dec)
 
-Table 5.1 lists the commands in the order they were run and Table 5.2 the files of this document.
+### 5.1 The objection and the two explanations that were left
 
-### Table 5.1. Commands
+The positive gaps of Sections 2 and 3 are differences to healthy people of the same age. As the model
+predicts them, the recordings with dementia are 3.14 years *below* their calendar age. Table 5.1 gives both
+numbers per group and Table 5.2 the reason: the plain model pulls every prediction towards the mean age of
+its training data (slope −0.146 years per year, Eq. (3.8)), so the healthy reference itself is predicted
+3.0 years too old at 18–29 and 8.5 years too young above 80. A group with a mean age of 72 is below zero
+whatever its diagnosis. "+1.46 years" means: 3.14 years too young at ages where healthy people are
+predicted 4.60 years too young. Only a scale without that pull, the healthy trajectory of Section 3, gives
+the dementia recordings a positive mean gap as predicted, and it gives the other patients the same
+(Section 7.1).
+
+Section 3 showed that the positive part does not grow with another fit sample, label input or weighting.
+Two explanations of why it stays at a fifth of the healthy spread were left, and both can be tested on
+stored predictions and features:
+
+1. **The age axis is fitted between people.** A model trained on the calendar age of different people
+   learns whatever separates old people from young ones, which need not be what changes in a person with
+   time. An axis fitted on how the same person changes between recordings could be closer to ageing, and
+   a disease that speeds ageing up would move patients further along it (this section).
+2. **The groups are impure.** The dementia label is a billing code at an unknown stage of the disease,
+   and the healthy reference may hold medicated or undiagnosed people (Section 6).
+
+### Table 5.1. The gap as predicted and against the healthy curve, Harvard
+
+Out-of-fold recordings, plain model. "gap as predicted": mean of Eq. (2.1), years. "healthy curve at the
+group's ages": mean of $c_s(a_i, m_i)$ of Eq. (2.2) over the group. "gap against the healthy curve":
+$\Delta_G$ of Eq. (2.3), the difference of the two, with its 95 % interval.
+
+| group | recordings | mean age | gap as predicted | healthy curve at the group's ages | gap against the healthy curve |
+|---|---:|---:|---:|---:|---:|
+| healthy reference | 2,815 | 45.0 | +0.40 | +0.40 | 0 |
+| headache or sleep disorder | 16,434 | 51.1 | +0.03 | −0.22 | +0.26 [−0.07, +0.57] |
+| dementia | 4,473 | 72.1 | −3.14 | −4.60 | +1.46 [+0.93, +2.01] |
+| Alzheimer's code (Section 6) | 1,337 | 74.5 | −3.94 | −5.31 | +1.37 [+0.67, +2.08] |
+| stroke | 6,626 | 65.2 | −1.11 | −2.80 | +1.69 [+1.26, +2.14] |
+
+### Table 5.2. Gap of the healthy reference per age band, Harvard
+
+Mean of Eq. (2.1) over the out-of-fold reference recordings (years), for the plain model (P4F), the REVE
+fold models and the mean of the two (`strict_reference_gap.csv`).
+
+| age band | recordings | people | P4F | REVE | P4F + REVE |
+|---|---:|---:|---:|---:|---:|
+| 18–29 | 883 | 835 | +3.03 | +3.13 | +3.08 |
+| 30–39 | 414 | 397 | +2.27 | +2.71 | +2.49 |
+| 40–49 | 341 | 330 | +1.04 | +1.10 | +1.07 |
+| 50–59 | 375 | 367 | +0.75 | +1.23 | +0.99 |
+| 60–69 | 377 | 363 | −1.57 | −1.37 | −1.47 |
+| 70–79 | 286 | 273 | −4.69 | −4.81 | −4.75 |
+| 80+ | 139 | 136 | −8.47 | −8.90 | −8.68 |
+
+### 5.2 Method
+
+**Recordings of the same person.** The folds are split by person, so all recordings of a person lie in
+one validation fold and have features of the same fold model. Table 5.3 counts the people with more than
+one recording. The time $t_i$ of a recording (years) is the recording date for Harvard and the age in
+whole years for Temple. Harvard dates are shifted in the released data, so only differences within a
+patient are used; they are kept by the shift (in a check on the out-of-fold frame, which is not part of
+the tables, the span between a patient's first and last date and the span of the listed ages correlate at
+0.98). Temple session dates are not in the index and the recording year of its EDF
+headers is unreliable, so a Temple time difference has an error of up to a year.
+
+### Table 5.3. People with repeated recordings
+
+Adults of the out-of-fold recordings and of the test split. "followed for a year or more": the person's
+recordings span at least one year of $t$; the quartiles are of that span among those people
+(`within_support.csv`, `within_support_test.csv`).
+
+| set | source | people | two or more recordings | their recordings | followed for a year or more | their recordings | span: quartiles (years) |
+|---|---|---:|---:|---:|---:|---:|---:|
+| out of fold | Harvard | 52,258 | 8,546 | 20,755 | 4,218 | 11,093 | 2.0 / 3.4 / 5.9 |
+| out of fold | Temple | 13,727 | 5,207 | 22,518 | 2,315 | 10,050 | 1.0 / 3.0 / 7.0 |
+| test | Harvard | 5,884 | 987 | 2,441 | 474 | 1,279 | 2.0 / 3.5 / 5.9 |
+| test | Temple | 249 | 18 | 41 | 14 | 33 | 1.0 / 1.5 / 2.0 |
+
+**A read-out of the change within a person.** For the people $P$ of a fit sample who have at least two
+recordings, with $R_p$ the recordings of person $p$, $\bar t_p$ and $\bar z_p$ the means of the time and
+of the standardised features $\tilde z_i$ over $R_p$, and $n_P$ the number of their recordings,
+
+$$w = \arg\min_w \sum_{p \in P} \sum_{i \in R_p} \bigl((t_i - \bar t_p) - w^\top (\tilde z_i - \bar z_p)\bigr)^2
++ \alpha\, n_P\, \lVert w \rVert^2 \tag{5.1}$$
+
+(`labram/eval/healthy_scale.py::fit_within`). Everything that is constant within a person drops out,
+including the person's age level; only the change between a person's recordings is fitted. The penalty
+$\alpha$ is chosen from 0.01, 0.1, 1, 10 and 100 on a fifth of the fit sample's people by the squared
+error of the centred time (`scripts/healthy_scale_report.py::fit_within_best`). The projection
+$w^\top \tilde z_i$ has no level and, because of the penalty, too small a unit. Both are set on the
+reference recordings $R$ of the fit sample, so the result reads as an age:
+
+$$\hat a^{W}_i = c_0 + c_1 h_i + \kappa\, w^\top \tilde z_i, \qquad
+(c_0, c_1, \kappa) = \arg\min \sum_{i \in R} \bigl(a_i - c_0 - c_1 h_i - \kappa\, w^\top \tilde z_i\bigr)^2 , \tag{5.2}$$
+
+with $h_i = 1$ for a Harvard recording (`fold_within`). Two fit samples are used:
+
+* **within-person axis**: the people without dementia and without stroke, so that the axis is not fitted
+  on the groups it is tested on;
+* **within-person axis, healthy people only**: the people all of whose recordings are reference
+  recordings.
+
+As in Section 3 each fold model has its own fit: an out-of-fold recording gets the read-out fitted on the
+other four fifths of the people of its validation fold, a test recording the mean over the five fold
+models of read-outs fitted on whole validation folds. Table 5.4 gives the size of the fits.
+
+### Table 5.4. Fits of the within-person read-outs
+
+"people with a time difference": people of the fit sample whose recordings differ in $t$; they alone
+carry the fit of Eq. (5.1). $\alpha$: chosen penalty, with the number of fold models in brackets. $\kappa$:
+unit of Eq. (5.2), years of age between people per year of the projection. Means and ranges are over the
+five fold models; for the fits on four fifths of a fold, a fold model's value is the mean (for $\alpha$ the
+median) over its five fits (`within_fit.csv`).
+
+| read-out | fit sample | people with a time difference: mean (range over fold models) | penalty $\alpha$ (fold models) | unit $\kappa$: mean (range) |
+|---|---|---:|---:|---:|
+| within-person axis | four fifths of a validation fold | 1,447 (1,410–1,498) | 0.1 (2), 1 (3) | 8.7 (8.3–8.9) |
+| within-person axis | whole validation fold | 1,808 (1,762–1,873) | 0.1 (2), 1 (3) | 8.7 (6.6–10.9) |
+| within-person axis, healthy people only | four fifths of a validation fold | 98 (93–105) | 0.1 (1), 1 (3), 10 (1) | 22.8 (7.2–81.4) |
+| within-person axis, healthy people only | whole validation fold | 123 (116–131) | 0.1 (2), 1 (3) | 7.7 (4.1–11.7) |
+
+**How a read-out follows time within a person.** For a set $G$ of people followed for a year or more and
+a value $v_i$ per recording (the predicted age of a read-out), with $\bar v_p$ the person's mean,
+
+$$b_G = \frac{\sum_{p \in G} \sum_{i \in R_p} (v_i - \bar v_p)(t_i - \bar t_p)}{\sum_{p \in G} \sum_{i \in R_p} (t_i - \bar t_p)^2},
+\qquad
+r^{\text{w}}_G = \frac{\sum_{p \in G} \sum_{i \in R_p} (v_i - \bar v_p)(t_i - \bar t_p)}
+{\sqrt{\sum_{p \in G} \sum_{i \in R_p} (v_i - \bar v_p)^2\ \sum_{p \in G} \sum_{i \in R_p} (t_i - \bar t_p)^2}} \tag{5.3}$$
+
+(`within_sums`, `within_rate`, `within_tracking`). $b_G$ is the change of the predicted age per calendar
+year within a person (1 = one year per year) and $r^{\text{w}}_G$ the correlation of the two within
+people. A person belongs to a diagnosis group when one of the person's recordings does; the diagnosis
+labels are per patient, so this is the same for all of a person's recordings. Intervals are 95 %
+intervals from 1,000 bootstrap samples of people; differences between groups and between read-outs use the
+same samples.
+
+**Rule, fixed before the run.** A within-person axis goes on to a training run only if, out of fold,
+(i) it follows time within a person at least as well as the plain model ($r^{\text{w}}$ not lower), and
+(ii) the contrasts of dementia and of stroke to headache or sleep patients, in units of $\sigma$, are at
+least 0.05 above the plain model's with intervals that exclude 0 (Eq. (3.10)). As a second check of the
+same idea, the predicted age of people with dementia should rise faster within a person than that of
+headache or sleep patients ($b$ of Eq. (5.3)).
+
+### 5.3 Results
+
+Table 5.5 shows how each read-out follows time within a person, Tables 5.6 and 5.7 the contrasts of
+dementia and stroke on the within-person axes, Table 5.8 the change per year per group of people, and
+Table 5.9 the two axes as ages. Figure 5.1 shows the two tests of the rule.
+
+### Table 5.5. How each read-out follows time within a person, out of fold
+
+$b$ and $r^{\text{w}}$ of Eq. (5.3) over all people followed for a year or more: 4,218 Harvard people
+with 11,093 recordings and 2,315 Temple people with 10,050 recordings; "60 or older": the
+1,621 and 700 of them whose mean age is 60 or more. "minus plain": paired difference of
+$r^{\text{w}}$ to the plain model (`within_tracking.csv`).
+
+| source | read-out | $b$ (years per year) | $r^{\text{w}}$ | minus plain | 60 or older: $b$ | 60 or older: $r^{\text{w}}$ minus plain |
+|---|---|---:|---:|---:|---:|---:|
+| Harvard | plain model | 0.77 [0.73, 0.81] | 0.407 |  | 0.61 [0.54, 0.68] |  |
+|  | refit, all recordings | 0.78 [0.74, 0.82] | 0.421 | +0.014 [+0.008, +0.020] | 0.59 [0.53, 0.66] | +0.007 [−0.004, +0.018] |
+|  | healthy reference only | 0.73 [0.69, 0.77] | 0.404 | −0.003 [−0.010, +0.004] | 0.53 [0.46, 0.60] | −0.018 [−0.033, −0.006] |
+|  | healthy trajectory | 0.95 [0.89, 1.00] | 0.407 | −0.001 [−0.008, +0.007] | 0.80 [0.71, 0.89] | +0.016 [+0.003, +0.027] |
+|  | within-person axis | 0.77 [0.73, 0.82] | 0.425 | +0.018 [+0.001, +0.034] | 0.54 [0.49, 0.60] | +0.023 [−0.007, +0.052] |
+|  | within-person axis, healthy people only | 0.33 [0.29, 0.38] | 0.188 | −0.219 [−0.246, −0.193] | 0.26 [0.18, 0.33] | −0.183 [−0.224, −0.140] |
+| Temple | plain model | 0.36 [0.30, 0.43] | 0.220 |  | 0.35 [0.25, 0.44] |  |
+|  | refit, all recordings | 0.37 [0.31, 0.43] | 0.231 | +0.012 [−0.001, +0.022] | 0.34 [0.23, 0.44] | +0.006 [−0.020, +0.029] |
+|  | healthy reference only | 0.34 [0.29, 0.41] | 0.221 | +0.001 [−0.018, +0.016] | 0.33 [0.24, 0.43] | +0.011 [−0.011, +0.035] |
+|  | healthy trajectory | 0.45 [0.37, 0.54] | 0.212 | −0.008 [−0.017, +0.001] | 0.47 [0.35, 0.61] | +0.005 [−0.012, +0.022] |
+|  | within-person axis | 0.48 [0.42, 0.53] | 0.296 | +0.076 [+0.049, +0.101] | 0.44 [0.34, 0.54] | +0.076 [+0.033, +0.120] |
+|  | within-person axis, healthy people only | 0.58 [0.50, 0.66] | 0.305 | +0.085 [+0.048, +0.118] | 0.55 [0.42, 0.68] | +0.066 [+0.011, +0.115] |
+
+On the Harvard test split (474 people followed for a year or more) the plain model has
+$b$ = 0.74 [0.63, 0.86] and $r^{\text{w}}$ = 0.421, the within-person axis 0.78 [0.67, 0.90] and
+0.467 (difference +0.046 [+0.008, +0.088]), the healthy trajectory 0.92 [0.78, 1.07]
+(`within_tracking_test.csv`).
+
+### Table 5.6. Dementia and stroke against headache or sleep patients on the within-person axes, Harvard
+
+$D$ of Eq. (2.4) against headache or sleep patients of the same age and sex in years, $D/\sigma$ of
+Eq. (3.9), and its paired difference to the plain model, Eq. (3.10). The rule asks for +0.05 or more in the
+"minus plain" columns of the out-of-fold rows (`within_contrasts.csv`, `within_contrasts_test.csv`).
+
+| set | read-out | dementia (years) | $D/\sigma$ | minus plain | stroke (years) | $D/\sigma$ | minus plain |
+|---|---|---:|---:|---:|---:|---:|---:|
+| out of fold | plain model | +1.39 [+1.09, +1.68] | 0.21 |  | +1.56 [+1.30, +1.81] | 0.23 |  |
+|  | refit, all recordings | +1.39 [+1.10, +1.69] | 0.20 | −0.00 [−0.02, +0.01] | +1.60 [+1.34, +1.84] | 0.24 | +0.00 [−0.01, +0.01] |
+|  | within-person axis | +1.33 [+1.04, +1.63] | 0.17 | −0.04 [−0.07, −0.01] | +1.65 [+1.40, +1.89] | 0.21 | −0.02 [−0.05, +0.01] |
+|  | within-person axis, healthy people only | +1.28 [+0.87, +1.67] | 0.17 | −0.03 [−0.09, +0.02] | +1.57 [+1.26, +1.88] | 0.21 | −0.02 [−0.06, +0.02] |
+| test | plain model | +2.34 [+1.26, +3.41] | 0.33 |  | +1.59 [+0.83, +2.36] | 0.23 |  |
+|  | refit, all recordings | +2.16 [+1.09, +3.26] | 0.30 | −0.03 [−0.06, −0.00] | +1.53 [+0.75, +2.30] | 0.21 | −0.01 [−0.03, +0.01] |
+|  | within-person axis | +1.83 [+1.00, +2.64] | 0.24 | −0.09 [−0.17, −0.01] | +1.77 [+1.14, +2.37] | 0.24 | +0.01 [−0.06, +0.07] |
+|  | within-person axis, healthy people only | +1.50 [+0.75, +2.28] | 0.26 | −0.07 [−0.19, +0.03] | +1.98 [+1.36, +2.57] | 0.34 | +0.12 [+0.02, +0.21] |
+
+### Table 5.7. The same groups against the healthy reference, Harvard
+
+$D/\sigma$ of Eq. (3.9) against reference recordings of the same age and sex and its difference to the
+plain model, Eq. (3.10), for dementia, stroke and the headache or sleep patients themselves.
+
+| set | read-out | dementia: $D/\sigma$ | minus plain | stroke: $D/\sigma$ | minus plain | headache or sleep: $D/\sigma$ | minus plain |
+|---|---|---:|---:|---:|---:|---:|---:|
+| out of fold | plain model | 0.21 |  | 0.25 |  | 0.04 |  |
+|  | refit, all recordings | 0.21 | +0.00 [−0.02, +0.02] | 0.26 | +0.00 [−0.01, +0.02] | 0.04 | −0.00 [−0.01, +0.01] |
+|  | within-person axis | 0.25 | +0.04 [−0.02, +0.11] | 0.31 | +0.06 [+0.02, +0.11] | 0.13 | +0.09 [+0.06, +0.12] |
+|  | within-person axis, healthy people only | 0.29 | +0.08 [−0.02, +0.17] | 0.36 | +0.11 [+0.03, +0.17] | 0.17 | +0.13 [+0.08, +0.18] |
+| test | plain model | 0.22 |  | 0.30 |  | 0.11 |  |
+|  | refit, all recordings | 0.21 | −0.01 [−0.05, +0.03] | 0.28 | −0.02 [−0.05, +0.02] | 0.09 | −0.01 [−0.04, +0.01] |
+|  | within-person axis | 0.29 | +0.08 [−0.05, +0.20] | 0.37 | +0.08 [−0.05, +0.19] | 0.18 | +0.07 [−0.00, +0.14] |
+|  | within-person axis, healthy people only | 0.55 | +0.34 [+0.12, +0.48] | 0.61 | +0.32 [+0.14, +0.46] | 0.31 | +0.21 [+0.08, +0.32] |
+
+### Table 5.8. Change of the predicted age per year within a person, per group of people, Harvard
+
+$b$ of Eq. (5.3), years per calendar year, out of fold, for people followed for a year or more. The last
+four rows of each block are differences between groups from the same bootstrap samples
+(`within_rates.csv`).
+
+| people | group | people | recordings | mean span (years) | plain model | healthy trajectory | within-person axis |
+|---|---|---:|---:|---:|---:|---:|---:|
+| all ages | all people | 4,218 | 11,093 | 4.4 | 0.77 [0.73, 0.81] | 0.95 [0.89, 1.00] | 0.77 [0.73, 0.82] |
+|  | healthy reference | 146 | 380 | 3.6 | 0.96 [0.50, 1.39] | 1.21 [0.69, 1.68] | 1.31 [0.92, 1.64] |
+|  | headache or sleep disorder | 1,470 | 3,823 | 4.8 | 0.79 [0.73, 0.85] | 0.93 [0.86, 1.01] | 0.76 [0.69, 0.83] |
+|  | any other patient | 2,709 | 7,107 | 4.7 | 0.78 [0.74, 0.83] | 0.94 [0.88, 1.00] | 0.81 [0.76, 0.86] |
+|  | dementia | 463 | 1,271 | 4.7 | 0.65 [0.52, 0.77] | 0.86 [0.70, 1.02] | 0.56 [0.44, 0.67] |
+|  | stroke | 620 | 1,724 | 4.5 | 0.79 [0.68, 0.91] | 0.99 [0.85, 1.14] | 0.72 [0.62, 0.83] |
+|  | dementia minus headache or sleep |  |  |  | −0.15 [−0.29, −0.02] | −0.07 [−0.25, +0.10] | −0.20 [−0.33, −0.06] |
+|  | stroke minus headache or sleep |  |  |  | +0.00 [−0.12, +0.13] | +0.06 [−0.09, +0.22] | −0.04 [−0.16, +0.09] |
+|  | dementia minus reference |  |  |  | −0.31 [−0.77, +0.18] | −0.34 [−0.85, +0.20] | −0.75 [−1.13, −0.33] |
+|  | stroke minus reference |  |  |  | −0.17 [−0.61, +0.30] | −0.21 [−0.71, +0.33] | −0.59 [−0.94, −0.20] |
+| mean age 60 or more | all people | 1,621 | 4,266 | 4.3 | 0.61 [0.54, 0.68] | 0.80 [0.71, 0.89] | 0.54 [0.49, 0.60] |
+|  | healthy reference | 36 | 90 | 3.6 | 0.51 [−0.63, 1.41] | 1.03 [−0.43, 2.28] | 0.83 [0.09, 1.57] |
+|  | headache or sleep disorder | 434 | 1,126 | 4.7 | 0.72 [0.61, 0.82] | 0.91 [0.77, 1.04] | 0.58 [0.49, 0.66] |
+|  | any other patient | 746 | 1,939 | 4.5 | 0.58 [0.47, 0.68] | 0.75 [0.60, 0.87] | 0.55 [0.48, 0.62] |
+|  | dementia | 383 | 1,037 | 4.5 | 0.64 [0.50, 0.78] | 0.87 [0.71, 1.04] | 0.55 [0.41, 0.69] |
+|  | stroke | 403 | 1,111 | 4.2 | 0.63 [0.49, 0.77] | 0.80 [0.62, 0.97] | 0.52 [0.41, 0.63] |
+|  | dementia minus headache or sleep |  |  |  | −0.08 [−0.24, +0.10] | −0.04 [−0.25, +0.18] | −0.03 [−0.19, +0.14] |
+|  | stroke minus headache or sleep |  |  |  | −0.10 [−0.26, +0.09] | −0.12 [−0.32, +0.11] | −0.06 [−0.20, +0.08] |
+|  | dementia minus reference |  |  |  | +0.14 [−0.83, +1.23] | −0.16 [−1.43, +1.30] | −0.28 [−1.03, +0.47] |
+|  | stroke minus reference |  |  |  | +0.12 [−0.80, +1.27] | −0.23 [−1.51, +1.31] | −0.31 [−1.06, +0.47] |
+
+On the axis fitted on healthy people only, $b$ is 0.33 [0.29, 0.38] for all people, 0.34 [0.19, 0.48] for dementia and
+0.34 [0.27, 0.42] for headache or sleep patients (difference −0.00 [−0.16, +0.16]). In Temple, whose clock is the age
+in whole years, $b$ of the plain model is 0.36 [0.30, 0.43] for all 2,315 people and 0.44 [0.35, 0.52] for the
+reference, and 0.48 [0.42, 0.53] on the within-person axis; fewer than 10 Temple people with dementia were
+followed for a year or more, and 61 with stroke.
+
+### Table 5.9. The within-person read-outs as ages
+
+Reference recordings: MAE (years), its paired difference to the plain model, and the slope of the
+reference gap on the age, Eq. (3.8). $r_k$: correlation with the plain model's gap after the age is taken
+out of both, Eq. (3.11), over all recordings of the source (`within_scale.csv`, `within_correlation.csv`
+and the `_test` files).
+
+| set | read-out | Harvard: MAE | minus plain | slope | $r_k$ | Temple: MAE | minus plain | slope | $r_k$ |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| out of fold | plain model | 5.21 |  | −0.146 | 1.00 | 6.51 |  | −0.241 | 1.00 |
+|  | refit, all recordings | 5.39 | +0.18 [+0.12, +0.24] | −0.145 | 0.97 | 6.49 | −0.03 [−0.08, +0.03] | −0.243 | 0.96 |
+|  | within-person axis | 7.05 | +1.84 [+1.67, +2.02] | −0.225 | 0.75 | 8.07 | +1.55 [+1.39, +1.71] | −0.361 | 0.71 |
+|  | within-person axis, healthy people only | 9.85 | +4.64 [+4.36, +4.93] | −0.485 | 0.50 | 10.49 | +3.98 [+3.74, +4.24] | −0.552 | 0.47 |
+| test | plain model | 5.45 |  | −0.148 | 1.00 | 4.42 |  | −0.160 | 1.00 |
+|  | refit, all recordings | 5.57 | +0.12 [+0.00, +0.25] | −0.142 | 0.98 | 4.40 | −0.02 [−0.18, +0.14] | −0.137 | 0.98 |
+|  | within-person axis | 6.59 | +1.14 [+0.74, +1.59] | −0.225 | 0.85 | 5.48 | +1.05 [+0.65, +1.50] | −0.203 | 0.88 |
+|  | within-person axis, healthy people only | 9.71 | +4.26 [+3.57, +4.98] | −0.506 | 0.67 | 8.52 | +4.09 [+3.20, +4.99] | −0.495 | 0.73 |
+
+### Figure 5.1. The two tests of the within-person axis, Harvard, out of fold
+
+(a) Change of the predicted age per calendar year within a person, $b$ of Eq. (5.3), for headache or sleep
+patients, people with dementia and people with stroke, per read-out; the dashed line is one year per year.
+(b) Contrast to headache or sleep patients in units of $\sigma$, difference to the plain model, Eq. (3.10);
+the dashed line is the +0.05 the rule asks for. Bars are 95 % intervals.
+
+![Figure 5.1](figures/healthy_scale/fig_5_1_within.png)
+
+### 5.4 Reading
+
+* **The plain model already follows a person through time.** With exact dates its prediction rises 0.77
+  years per calendar year within a Harvard patient (Table 5.5); the pull towards the mean age that acts
+  between people (slope −0.146) acts within a person too. The healthy trajectory of Section 3, which has no
+  such pull, rises 0.95 years per year [0.89, 1.00].
+* **A within-person axis exists and is a different direction.** Its gap correlates with the plain model's
+  at 0.75 instead of the 0.92 to 0.97 of every read-out of Section 3 (Table 5.9), and it follows time
+  slightly better ($r^{\text{w}}$ +0.018 on Harvard, +0.076 on Temple, +0.046 on the Harvard test split).
+  Part (i) of the rule is met. As an age between people it is 1.6 to 1.8 years less accurate.
+* **It separates dementia less, not more.** Against headache or sleep patients the contrast of dementia
+  falls by 0.04 $\sigma$ [−0.07, −0.01] and that of stroke by 0.02 [−0.05, +0.01]; on the test split
+  dementia falls by 0.09 [−0.17, −0.01] (Table 5.6, Figure 5.1(b)). Part (ii) of the rule asked for +0.05
+  and is not met.
+* **What it adds is not specific.** Against the healthy reference the within-person axis moves every
+  patient group up, the headache or sleep patients by as much as the others (+0.09 $\sigma$
+  [+0.06, +0.12], dementia +0.04, stroke +0.06; Table 5.7). The axis separates patients from the reference
+  better and diagnoses from each other worse. A possible reading, not tested: time within a patient is also
+  calendar time and time under care, so changes of equipment, of the ward a recording comes from and of
+  medication lie on the same axis as ageing.
+* **Fitting the axis on healthy people only does not help.** That fit rests on about 100 people per fold
+  model (Table 5.4), its unit $\kappa$ ranges from 7 to 81 between fold models, it follows time better on Temple
+  and much worse on Harvard ($r^{\text{w}}$ −0.22), and it is 4 to 5 years less accurate as an age. Its
+  contrasts to headache or sleep patients are the same as the other axis's (−0.03 and −0.02).
+* **The predicted age of people with dementia does not rise faster.** Within a person it rises 0.65 years
+  per year for dementia against 0.79 for headache or sleep patients, a difference of −0.15 [−0.29, −0.02];
+  among people of 60 or more 0.64 against 0.72, −0.08 [−0.24, +0.10] (Table 5.8, Figure 5.1(a)). Stroke
+  equals the comparison group (0.79; 0.63 against 0.72 above 60). The same holds on the healthy trajectory
+  and on the within-person axis. Against the reference the intervals are too wide to read: 146 reference
+  people were followed for a year or more, 36 of them of 60 or more.
+* **Limits.** The dementia code has no date, so a patient's recordings may lie before the diagnosis.
+  People who are recorded more than once are a selected group. A slope below 1 for everyone makes a
+  difference between groups harder to see, but the trajectory scale, whose slope is near 1, shows none
+  either.
+
+## 6. Stricter groups (step 2, 14 Dec)
+
+### 6.1 Groups from the code lists
+
+The dementia label of Section 2 is a flag of the Harvard index derived from the patient's ICD-10 codes.
+If many labelled patients had no neurodegenerative disease, or only a suspected one, a stricter group
+would show a larger gap. The index holds, per patient, the list of ICD-10 codes (to one decimal), the list
+of ATC medication codes (level 4), the vital status and six flags of drug classes that act on the central
+nervous system (benzodiazepines, antiseizure drugs, antipsychotics, opioids, barbiturates, anaesthetics).
+Table 6.1 defines the groups built from them (`scripts/healthy_scale_report.py::strict_sets`). Three
+limits apply to all of them: the lists are per patient and not per recording, they are not dated, so a
+code may have been given years after a recording, and there is no severity score.
+
+### Table 6.1. Groups
+
+Harvard out-of-fold recordings of adults. A recording is in a group when its patient's lists meet the
+definition. "healthy reference": normal report and no positive diagnosis group, as in Section 2.
+
+| group | definition | recordings | people | mean age |
+|---|---|---:|---:|---:|
+| dementia | the label of Section 2 | 4,473 | 3,206 | 72.1 |
+| Alzheimer's code | ICD-10 G30 | 1,337 | 994 | 74.5 |
+| Alzheimer's code + anti-dementia drug | G30 and ATC N06D | 919 | 680 | 74.8 |
+| dementia + anti-dementia drug | label and ATC N06D (cholinesterase inhibitors N06DA, memantine and others N06DX) | 1,859 | 1,374 | 73.7 |
+| dementia, no anti-dementia drug | label, a medication list, no N06D | 2,541 | 1,764 | 70.8 |
+| dementia, two or more codes | label and at least two of F03, G30, G31.0, G31.8, G31.9 | 2,121 | 1,503 | 72.9 |
+| dementia, one code | label and exactly one of them | 2,352 | 1,703 | 71.5 |
+| unspecified dementia code only | label, neither G30 nor G31.0 | 2,911 | 2,051 | 71.5 |
+| frontotemporal code | G31.0 | 290 | 212 | 67.5 |
+| dementia, no other major diagnosis | label, and no stroke, epilepsy, clinical seizure, multiple sclerosis, tumour or movement disorder | 1,344 | 1,122 | 73.5 |
+| dementia, deceased | label, vital status of the index: deceased | 907 | 652 | 74.6 |
+| dementia, not deceased | label, vital status: not deceased | 2,845 | 1,990 | 70.9 |
+| anti-dementia drug, no dementia code | N06D without the label | 2,198 | 1,685 | 61.1 |
+| other degenerative code, no dementia code | G31.8 or G31.9 without the label | 2,446 | 1,745 | 60.8 |
+| memory-loss code only | R41.3 without the label and without a G31 code | 2,728 | 2,018 | 56.5 |
+| Parkinson's code | G20 | 1,255 | 923 | 71.3 |
+| Parkinson's code, no dementia | G20 without the label | 764 | 586 | 69.5 |
+| deceased | vital status: deceased, any diagnosis | 8,559 | 6,659 | 65.4 |
+| not deceased | vital status: not deceased | 44,029 | 35,452 | 52.7 |
+| strict reference | healthy reference with a health record and all six drug classes recorded as absent | 319 | 311 | 41.8 |
+| reference, CNS-active drug on record | healthy reference with at least one of the six drug classes | 1,492 | 1,435 | 46.0 |
+| reference, no medication record | healthy reference, no class present and not all six recorded as absent | 1,004 | 942 | 44.6 |
+
+Gaps are measured as in Section 2: $\Delta_G$ and $d_G$ of Eq. (2.3) against the healthy curve of the
+reference, and $D$ of Eq. (2.4) against another group at the same age and sex, with 95 % intervals from
+1,000 bootstrap samples of people.
+
+### 6.2 Results
+
+Table 6.2 gives the gap for each definition of the dementia group, Table 6.3 the groups next to it,
+Table 6.4 the stricter groups per age range, Tables 6.5 to 6.7 the stricter healthy group, and Table 6.8
+the main rows for the REVE fold models and for both encoders. Figure 6.1 shows Tables 6.2 and 6.3.
+
+### Table 6.2. Gap per definition of the dementia group, Harvard, plain model
+
+"gap as predicted": mean of Eq. (2.1). $\Delta$, $d$: Eq. (2.3). $D$: Eq. (2.4) against headache or sleep
+patients and against the healthy reference; all target recordings are in a cell with a comparison
+recording (`strict_groups.csv`, `strict_contrasts.csv`).
+
+| group | recordings | gap as predicted | $\Delta$ against the healthy curve | $d$ | $D$ against headache or sleep | $D$ against the reference |
+|---|---:|---:|---:|---:|---:|---:|
+| dementia | 4,473 | −3.14 | +1.46 [+0.93, +2.01] | 0.22 | +1.39 [+1.09, +1.68] | +1.37 [+0.84, +1.95] |
+| Alzheimer's code | 1,337 | −3.94 | +1.37 [+0.67, +2.08] | 0.20 | +1.31 [+0.85, +1.78] | +1.31 [+0.62, +2.08] |
+| Alzheimer's code + anti-dementia drug | 919 | −3.98 | +1.39 [+0.62, +2.15] | 0.21 | +1.36 [+0.83, +1.91] | +1.21 [+0.48, +2.03] |
+| dementia + anti-dementia drug | 1,859 | −3.46 | +1.56 [+0.91, +2.19] | 0.23 | +1.50 [+1.08, +1.90] | +1.43 [+0.80, +2.09] |
+| dementia, no anti-dementia drug | 2,541 | −2.86 | +1.40 [+0.85, +1.98] | 0.21 | +1.31 [+0.96, +1.69] | +1.35 [+0.80, +1.97] |
+| dementia, two or more codes | 2,121 | −3.40 | +1.30 [+0.68, +1.96] | 0.20 | +1.24 [+0.81, +1.64] | +1.24 [+0.60, +1.91] |
+| dementia, one code | 2,352 | −2.92 | +1.60 [+0.99, +2.17] | 0.24 | +1.53 [+1.15, +1.90] | +1.50 [+0.95, +2.10] |
+| unspecified dementia code only | 2,911 | −2.86 | +1.58 [+1.02, +2.15] | 0.24 | +1.51 [+1.16, +1.84] | +1.50 [+0.93, +2.08] |
+| frontotemporal code | 290 | −2.07 | +0.86 [−0.24, +2.12] | 0.13 | +0.73 [−0.29, +1.93] | +0.58 [−0.55, +1.90] |
+| dementia, no other major diagnosis | 1,344 | −4.06 | +0.96 [+0.32, +1.64] | 0.14 | +0.90 [+0.44, +1.33] | +0.94 [+0.30, +1.71] |
+| dementia, deceased | 907 | −3.65 | +1.69 [+0.93, +2.50] | 0.25 | +1.70 [+1.08, +2.28] | +1.68 [+0.90, +2.54] |
+| dementia, not deceased | 2,845 | −2.92 | +1.31 [+0.74, +1.85] | 0.20 | +1.22 [+0.86, +1.56] | +1.24 [+0.67, +1.83] |
+
+### Table 6.3. Groups next to dementia, Harvard, plain model
+
+Columns as in Table 6.2.
+
+| group | recordings | gap as predicted | $\Delta$ against the healthy curve | $d$ | $D$ against headache or sleep | $D$ against the reference |
+|---|---:|---:|---:|---:|---:|---:|
+| stroke | 6,626 | −1.11 | +1.69 [+1.26, +2.14] | 0.25 | +1.56 [+1.30, +1.81] | +1.69 [+1.25, +2.14] |
+| deceased | 8,559 | −0.66 | +2.16 [+1.76, +2.58] | 0.32 |  |  |
+| not deceased | 44,029 | −0.10 | +0.62 [+0.33, +0.90] | 0.09 |  |  |
+| Parkinson's code | 1,255 | −2.93 | +1.25 [+0.61, +1.89] | 0.19 | +1.23 [+0.72, +1.72] | +1.23 [+0.56, +1.94] |
+| Parkinson's code, no dementia | 764 | −2.40 | +1.26 [+0.55, +1.98] | 0.19 | +1.24 [+0.63, +1.86] | +1.33 [+0.57, +2.16] |
+| anti-dementia drug, no dementia code | 2,198 | −1.31 | +0.80 [+0.30, +1.32] | 0.12 | +0.67 [+0.30, +1.07] | +0.84 [+0.31, +1.40] |
+| other degenerative code, no dementia code | 2,446 | −1.24 | +0.75 [+0.29, +1.23] | 0.11 | +0.61 [+0.25, +0.99] | +0.73 [+0.22, +1.26] |
+| memory-loss code only | 2,728 | −0.84 | +0.15 [−0.29, +0.61] | 0.02 | −0.06 [−0.38, +0.27] | +0.06 [−0.44, +0.55] |
+| headache or sleep disorder | 16,434 | +0.03 | +0.26 [−0.07, +0.57] | 0.04 |  |  |
+
+At the same age and sex the recordings of patients who have died are predicted 1.59 years [+1.40, +1.79]
+older than those of patients who have not (Eq. (2.4), every diagnosis). Inside the dementia label the
+patients who have died have a gap of +1.69 years and the others +1.31 (Table 6.2); the intervals overlap.
+
+### Table 6.4. The stricter groups per age range, Harvard, plain model
+
+$\Delta$ of Eq. (2.3) per age range; the label's column repeats Table 2.4.
+
+| age | dementia (label): recordings | $\Delta$ | Alzheimer's code: recordings | $\Delta$ | dementia + anti-dementia drug: recordings | $\Delta$ |
+|---|---:|---:|---:|---:|---:|---:|
+| 18–59 | 580 | +2.62 [+1.61, +3.47] | 98 | −0.01 [−1.89, +2.03] | 155 | +2.43 [+0.39, +4.06] |
+| 60–69 | 995 | +1.21 [+0.46, +1.95] | 260 | +1.19 [+0.05, +2.27] | 384 | +1.49 [+0.39, +2.61] |
+| 70–79 | 1,631 | +1.81 [+1.13, +2.43] | 523 | +2.04 [+1.17, +2.88] | 752 | +1.90 [+1.05, +2.62] |
+| 80+ | 1,267 | +0.68 [−0.32, +1.70] | 456 | +0.98 [−0.17, +2.16] | 568 | +0.91 [−0.16, +2.06] |
+
+### Table 6.5. Recordings of the healthy reference and of the strict reference per age band
+
+Harvard, out of fold (`strict_reference_support.csv`).
+
+| age band | healthy reference | strict reference |
+|---|---:|---:|
+| 18–29 | 883 | 123 |
+| 30–39 | 414 | 48 |
+| 40–49 | 341 | 38 |
+| 50–59 | 375 | 38 |
+| 60–69 | 377 | 30 |
+| 70–79 | 286 | 26 |
+| 80+ | 139 | 16 |
+
+### Table 6.6. Medication inside the healthy reference, Harvard, plain model
+
+$\Delta$ against the curve of the whole reference, and $D$ of Eq. (2.4) against the named comparison
+group; "covered": share of the group's recordings in a cell with a comparison recording. A drug class
+counts as absent only when the index records it as absent.
+
+| group | recordings | mean age | $\Delta$ against the healthy curve | compared with | $D$ at the same age | covered |
+|---|---:|---:|---:|---|---:|---:|
+| strict reference | 319 | 41.8 | −0.33 [−1.02, +0.44] |  |  |  |
+| reference, CNS-active drug on record | 1,492 | 46.0 | −0.30 [−0.52, −0.09] | strict reference | −0.00 [−0.90, +0.83] | 0.88 |
+| reference, no medication record | 1,004 | 44.6 | +0.55 [+0.22, +0.89] | strict reference | +0.97 [−0.01, +2.01] | 0.88 |
+| reference, benzodiazepine | 996 | 48.0 | −0.26 [−0.59, +0.06] | reference without benzodiazepine | −0.01 [−0.70, +0.80] | 0.98 |
+| reference, antiseizure drug | 579 | 45.0 | −0.03 [−0.51, +0.43] | reference without antiseizure | +0.13 [−0.61, +0.89] | 1.00 |
+| reference, antipsychotic | 599 | 47.9 | +0.02 [−0.47, +0.52] | reference without antipsychotic | +0.43 [−0.38, +1.22] | 0.98 |
+| reference, opioid | 822 | 50.5 | +0.12 [−0.24, +0.49] | reference without opioid | +0.91 [+0.09, +1.66] | 0.98 |
+
+### Table 6.7. Dementia and stroke against the strict reference, Harvard, plain model
+
+$D$ of Eq. (2.4) against the reference and against the strict reference, with the share of the target
+recordings covered, and $\Delta$ of Eq. (2.3) with the curve fitted on the 319 strict reference recordings.
+
+| group | $D$ against the reference | $D$ against the strict reference | covered | $\Delta$ against the strict reference's curve |
+|---|---:|---:|---:|---:|
+| dementia | +1.37 [+0.84, +1.95] | +1.64 [+0.33, +2.97] | 0.74 | +1.69 [+0.09, +3.37] |
+| Alzheimer's code | +1.31 [+0.62, +2.08] | +1.34 [−0.26, +3.04] | 0.73 | +1.65 [−0.18, +3.45] |
+| dementia + anti-dementia drug | +1.43 [+0.80, +2.09] | +1.64 [+0.18, +3.11] | 0.74 | +1.79 [+0.05, +3.55] |
+| stroke | +1.69 [+1.25, +2.14] | +2.15 [+1.08, +3.19] | 0.80 | +1.96 [+0.76, +3.19] |
+
+### Table 6.8. The main rows for the three models
+
+$\Delta$ of Eq. (2.3) against the healthy curve, Harvard, out of fold: P4F fold models, REVE fold models
+and the mean of the two.
+
+| group | P4F | REVE | P4F + REVE |
+|---|---:|---:|---:|
+| dementia | +1.46 [+0.93, +2.01] | +1.49 [+0.97, +2.03] | +1.48 [+0.95, +1.99] |
+| Alzheimer's code | +1.37 [+0.67, +2.08] | +1.53 [+0.85, +2.23] | +1.45 [+0.80, +2.13] |
+| Alzheimer's code + anti-dementia drug | +1.39 [+0.62, +2.15] | +1.64 [+0.91, +2.41] | +1.51 [+0.82, +2.24] |
+| dementia, no other major diagnosis | +0.96 [+0.32, +1.64] | +0.93 [+0.31, +1.58] | +0.95 [+0.35, +1.61] |
+| dementia, deceased | +1.69 [+0.93, +2.50] | +1.95 [+1.19, +2.80] | +1.82 [+1.10, +2.59] |
+| stroke | +1.69 [+1.26, +2.14] | +1.86 [+1.44, +2.28] | +1.78 [+1.36, +2.20] |
+| deceased | +2.16 [+1.76, +2.58] | +2.39 [+2.00, +2.81] | +2.28 [+1.89, +2.67] |
+| anti-dementia drug, no dementia code | +0.80 [+0.30, +1.32] | +0.93 [+0.45, +1.44] | +0.86 [+0.38, +1.37] |
+| memory-loss code only | +0.15 [−0.29, +0.61] | +0.01 [−0.42, +0.45] | +0.08 [−0.34, +0.51] |
+
+### Figure 6.1. Gap against the healthy curve for stricter groups, Harvard, plain model
+
+$\Delta$ of Eq. (2.3) with 95 % intervals. (a) Each definition of the dementia group; the filled marker
+and the dashed line are the label of Section 2. (b) The groups next to it; the dashed line is again the
+dementia label.
+
+![Figure 6.1](figures/healthy_scale/fig_6_1_strict.png)
+
+### 6.3 Reading
+
+* **A stricter dementia group does not have a larger gap.** With an Alzheimer's code the gap is +1.37
+  years, with an Alzheimer's code and an anti-dementia drug +1.39, with two or more codes +1.30, against
+  +1.46 for the label (Table 6.2, Figure 6.1(a)). If the label were diluted by patients without the
+  disease, the strictest group would stand clearly above it; it stands at 0.95 of it. REVE and both
+  encoders give the same picture (Table 6.8).
+* **Part of the label's gap comes from other diagnoses.** Dementia patients without stroke, epilepsy,
+  seizure, multiple sclerosis, tumour or movement disorder have +0.96 years [+0.32, +1.64].
+* **The gap is graded, with a low ceiling.** A memory-loss code alone gives +0.15 [−0.29, +0.61], a
+  degenerative code or an anti-dementia drug without a dementia code +0.75 and +0.80, dementia +1.46, and
+  dementia in patients who have died +1.69 (Tables 6.2 and 6.3, Figure 6.1(b)). The order is the expected
+  one, and it ends at about 1.7 years.
+* **Above 80 the stricter groups fall like the label** (+0.98 and +0.91 with intervals that include 0,
+  against +2.04 and +1.90 at 70–79; Table 6.4).
+* **Vital status is the largest contrast of all**: +1.59 years [+1.40, +1.79] between patients who have
+  died and patients of the same age and sex who have not. The gap of this model reads general health at
+  least as much as a neurodegenerative diagnosis.
+* **A stricter healthy group does not change the result.** Reference recordings of patients with a
+  CNS-active drug on record do not differ from those with all six classes recorded as absent
+  (−0.00 [−0.90, +0.83]); of the single classes only opioids show a difference (+0.91 [+0.09, +1.66];
+  Table 6.6). Against the strict reference dementia has +1.64 [+0.33, +2.97] and against the whole
+  reference +1.37 (Table 6.7). The strict reference has 319 recordings, 16 of them above 80 (Table 6.5), so
+  it cannot carry a curve at the ages that matter and is not adopted.
+* **The clinic cohort stays unexplained.** In the AHEPA cohort the P4 ensemble puts patients with
+  Alzheimer's disease 6.3 years [1.0, 11.6] above the controls of the clinic
+  (`docs/open_cohorts_onboarding.md`, 36 patients and 29 controls). No Harvard definition comes near that
+  value; its interval includes the Harvard values. Those patients were diagnosed in a memory clinic and
+  have a cognitive score, the Harvard ones have a billing code at an unknown stage. Which of the two
+  differences matters cannot be decided from the Harvard data.
+
+## 7. Verdict after Sections 5 and 6
+
+Table 7.1 sets the two steps against what was asked of them, Section 7.1 reads them against the aim and
+Section 7.2 lists the decisions.
+
+### Table 7.1. The two steps against the rule
+
+Harvard, out of fold, plain model unless stated. Numbers from Tables 5.5 to 5.8 and 6.2 to 6.7.
+
+| step | question | asked for | result | verdict |
+|---|---|---|---|---|
+| 1 | does a within-person axis follow time at least as well as the plain model | $r^{\text{w}}$ not lower | +0.018 [+0.001, +0.034]; Temple +0.076 | met |
+| 1 | does it separate dementia / stroke from headache or sleep patients more | +0.05 $\sigma$ or more, interval excludes 0 | −0.04 [−0.07, −0.01] / −0.02 [−0.05, +0.01] | not met |
+| 1 | the same for an axis fitted on healthy people only | as above | $r^{\text{w}}$ −0.22; −0.03 [−0.09, +0.02] / −0.02 [−0.06, +0.02] | not met |
+| 1 | does the predicted age of people with dementia rise faster within a person | difference of $b$ above 0 | −0.15 [−0.29, −0.02]; 60 or older −0.08 [−0.24, +0.10] | not seen |
+| 2 | does a stricter dementia group have a larger gap than the label's +1.46 | clearly above the label | +1.30 to +1.69; +0.96 without another major diagnosis | not seen |
+| 2 | does a stricter healthy group change the gap | a change beyond the interval | dementia +1.64 [+0.33, +2.97] against +1.37 | not seen |
+
+### 7.1 What the two steps say about the aim
+
+* **The objection holds as a description.** The model gives dementia a negative gap; the gap is positive
+  only against healthy people of the same age (Table 5.1). On the one scale without a pull towards the mean
+  age, the healthy trajectory, the mean gap of the Harvard dementia recordings is +1.19 years as predicted,
+  but that of the headache patients is +1.08, that of all recordings outside the reference +1.15 and that
+  of the reference −0.07 (`readout_groups.csv`): patients as a whole sit about a year above the reference
+  there, and dementia is not set apart from them.
+* **Three explanations of the small gap are now excluded**: the fit sample and the label inputs
+  (Section 3), an age axis fitted between people instead of within them (Section 5), and impure groups
+  (Section 6). What remains is the finding of Section 3: in the features of these models dementia differs
+  from other patients mostly in directions other than age (0.66 $\sigma$ for a diagnosis score against
+  0.21 for the age gap, correlation 0.29 between the two).
+* **The size of the effect is stable**: against headache or sleep patients 0.17 to 0.21 of the healthy
+  spread for every read-out and axis tried, and 1.2 to 1.7 years for every definition of the group but
+  the two that remove a part of it (frontotemporal code, no other major diagnosis), on 4,473 recordings
+  of 3,206 patients.
+* **A training run that asks for a larger gap has nothing to rest on.** Neither a within-person ordering
+  term nor a term on a stricter dementia group has a signal in the stored features that the plain model
+  does not already read.
+
+### 7.2 Decision
+
+1. The training run of step 3 (a healthy anchor with a within-person ordering term or a one-sided term on
+   a strict dementia group, about 15 hours of GPU on fold 0) is not started and not recommended: the rule
+   of Section 5.2 is not met.
+2. A within-person axis and stricter groups are not pursued. Decisions 1 to 5 of Section 4.2 stand.
+3. The change per year within a person, Eq. (5.3), is kept as a check for future age models
+   (`healthy_scale.within_tracking`): 0.77 years per year for the plain model and 0.95 for the healthy
+   trajectory on Harvard.
+4. Not started, for a decision:
+   * a diagnosis score reported next to the age gap (item 6 of Section 4.2);
+   * a severity check in the clinic cohort: AHEPA lists a cognitive score (MMSE) for each of its 59
+     patients, so whether the gap grows with the severity of a clinically diagnosed dementia can be
+     tested on stored predictions, without training;
+   * if one number in years with a clearly positive value for dementia is wanted, the diagnosis score
+     can be expressed in years. That is a definition, a risk score in units of years, and not a brain
+     age; it needs no training either.
+
+## 8. Reproduction
+
+Table 8.1 lists the commands in the order they were run and Table 8.2 the files of this document.
+
+### Table 8.1. Commands
 
 From the repository root, with `PYTHONPATH=.`.
 
@@ -756,6 +1345,8 @@ From the repository root, with `PYTHONPATH=.`.
 | Section 2 tables | `python scripts/healthy_scale_report.py measure --out docs/data/healthy_scale` | minutes, CPU |
 | pooled features | `python scripts/pooled_features.py --out /data/runs/heedb/healthy_scale/features --data-path <cohort view> --cv-split <cv_split.json> --run P4F_f0=<fold-0 folder> … --run P4F_f4=<fold-4 folder>` | 9 min per fold model, GPU |
 | Section 3 tables | `python scripts/healthy_scale_report.py readouts --out docs/data/healthy_scale --features /data/runs/heedb/healthy_scale/features --work /data/runs/heedb/healthy_scale` | 7 min, CPU |
+| Section 5 tables | `python scripts/healthy_scale_report.py within --out docs/data/healthy_scale --features /data/runs/heedb/healthy_scale/features --work /data/runs/heedb/healthy_scale` (after `readouts`) | 9 min, CPU |
+| Section 6 tables | `python scripts/healthy_scale_report.py strict --out docs/data/healthy_scale` | 8 min, CPU |
 | figures | `python scripts/healthy_scale_figures.py` | seconds |
 | tests | `pytest tests/test_healthy_scale.py` | seconds |
 
@@ -763,20 +1354,24 @@ The cohort view is `/data/runs/heedb/mil_features/cohort_view_compact`, the fold
 `/data/runs/heedb/mil_phased_cv/P4_L1/fold_0/cv/cv_split.json`, and the fold folders are
 `/data/runs/heedb/feature_candidates/runs/P4F_LN_L1` (fold 0) and `…/P4F_LN_L1_f1` to `…/P4F_LN_L1_f4`.
 `pooled_features.py` compares its predictions with the ones the run saved and stops when they differ by
-more than 0.02 years on average.
+more than 0.02 years on average. `within` and `strict` read the Harvard index
+`/data/datasets/HEEDB/v4.1/index/heedb_index.parquet` for the recording dates, code lists, vital status
+and medication flags.
 
-### Table 5.2. Files
+### Table 8.2. Files
 
 | file | content |
 |---|---|
-| `labram/eval/healthy_scale.py` | Eqs. (2.2)–(2.4), (3.1), (3.3)–(3.6): healthy curve, curve-adjusted gap, comparison at the same age, balance weights, ridge read-out, cross-fitting by person, healthy trajectory |
+| `labram/eval/healthy_scale.py` | Eqs. (2.2)–(2.4), (3.1), (3.3)–(3.6), (5.1), (5.3): healthy curve, curve-adjusted gap, comparison at the same age, balance weights, ridge read-out, cross-fitting by person, healthy trajectory, within-person read-out, within-person slope and correlation |
 | `scripts/pooled_features.py` | pooled recording features and predictions of a bag run for chosen splits |
-| `scripts/healthy_scale_report.py` | `measure` (Section 2), `readouts` (Section 3), `correlation` (Table 3.9 alone) |
-| `scripts/healthy_scale_figures.py` | Figures 2.1, 2.2, 3.1, 3.2 into `docs/figures/healthy_scale/` |
+| `scripts/healthy_scale_report.py` | `measure` (Section 2), `readouts` (Section 3), `correlation` (Table 3.9 alone), `within` (Section 5), `strict` (Section 6) |
+| `scripts/healthy_scale_figures.py` | Figures 2.1, 2.2, 3.1, 3.2, 5.1, 6.1 into `docs/figures/healthy_scale/` |
 | `tests/test_healthy_scale.py` | tests of the above on synthetic data |
 | `docs/data/healthy_scale/groups.csv`, `contrasts.csv`, `reference_support.csv` | Tables 2.2–2.6 |
 | `docs/data/healthy_scale/readout_scale.csv`, `readout_groups.csv`, `readout_contrasts.csv`, `readout_correlation.csv` | Tables 3.3–3.9 |
 | `docs/data/healthy_scale/readout_*_test.csv` | Table 3.10 |
-| `/data/runs/heedb/healthy_scale/` (outside git) | pooled features, per-recording read-outs (`readouts_oof.parquet`, `readouts_test.parquet`), logs |
+| `docs/data/healthy_scale/within_support.csv`, `within_fit.csv`, `within_tracking.csv`, `within_contrasts.csv`, `within_rates.csv`, `within_scale.csv`, `within_correlation.csv`, `within_groups.csv` and the `_test` files | Tables 5.3–5.9 |
+| `docs/data/healthy_scale/strict_groups.csv`, `strict_contrasts.csv`, `strict_reference_support.csv`, `strict_reference_gap.csv` | Tables 5.1, 5.2, 6.1–6.8 |
+| `/data/runs/heedb/healthy_scale/` (outside git) | pooled features, per-recording read-outs (`readouts_oof.parquet`, `readouts_test.parquet`, `within_oof.parquet`, `within_test.parquet`), logs |
 
 All tables hold aggregates; a cell with fewer than 10 recordings or 10 people is left out.

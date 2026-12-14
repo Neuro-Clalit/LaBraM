@@ -1,0 +1,9 @@
+family,readout,n,people,r_plain
+harvard,plain,7338,5884,1.0
+harvard,refit,7338,5884,0.9832216451389902
+harvard,within,7338,5884,0.8489330630218714
+harvard,within_healthy,7338,5884,0.6677876728007931
+temple,plain,272,249,1.0
+temple,refit,272,249,0.9826782582784449
+temple,within,272,249,0.8772662232677216
+temple,within_healthy,272,249,0.734782252980621
