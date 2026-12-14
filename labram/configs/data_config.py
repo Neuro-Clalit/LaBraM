@@ -77,6 +77,16 @@ class DataConfig(ConfigBase):
     # normal/abnormal status and the NEDC diagnosis groups (NaN = unknown, not
     # scored). The labels are targets only, never model inputs.
     multitask_targets: str = ""
+    # TUAB_AGE only: train on a healthy-like subset. A multi-task target file
+    # (as data.multitask_targets; a name inside data_path or an absolute path);
+    # "" = off. The TRAINING split keeps a recording only when its report
+    # status is not abnormal (normal or unknown) and none of its diagnosis
+    # groups is positive, except the groups named in train_filter_allow (short
+    # names, e.g. ["headache_disorders"]). Unknown labels count as not positive.
+    # Validation and test keep every recording, so the model is scored on the
+    # patients it never trained on. The labels only select recordings.
+    train_filter_targets: str = ""
+    train_filter_allow: List[str] = field(default_factory=list)
     # npy only: channels left out of every sample in every split (10-20 names),
     # e.g. ["T1", "T2"] for a 21-channel model that can also use the TUEG
     # recordings without them. The files keep all channels.

@@ -48,6 +48,11 @@ class WindowSelection:
     min_std_uv: float = 0.0
     # (min, max) recording age in years, inclusive; () keeps every age.
     age_range: Tuple[float, ...] = ()
+    # data.train_filter_targets / train_filter_allow: the training split keeps only
+    # recordings without an abnormal report and without a positive diagnosis group
+    # other than train_allow (apply_train_filter). Val and test are not filtered.
+    train_filter: str = ""
+    train_allow: Tuple[str, ...] = ()
 
     def __post_init__(self):
         if self.case_filter not in CASE_FILTERS:
@@ -82,6 +87,8 @@ class WindowSelection:
             max_abs_uv=float(getattr(data_cfg, "window_max_abs_uv", 0.0)),
             min_std_uv=float(getattr(data_cfg, "window_min_std_uv", 0.0)),
             age_range=tuple(float(a) for a in (getattr(data_cfg, "age_range", None) or ())),
+            train_filter=str(getattr(data_cfg, "train_filter_targets", "") or ""),
+            train_allow=tuple(str(a) for a in (getattr(data_cfg, "train_filter_allow", None) or ())),
         )
 
     @property
@@ -406,11 +413,12 @@ def _train_target_stats(train) -> Optional[Tuple[float, float]]:
     return mean, max(var ** 0.5, 1e-6)
 
 
-def apply_window_selection(bundle, selection: WindowSelection):
+def apply_window_selection(bundle, selection: WindowSelection, strict_train_filter: bool = False):
     """Apply ``selection`` to a :class:`DatasetBundle` in place and return it.
 
     Case filter, age range and trimming apply to every split; ``eval_minutes``
-    to val and test only. A regression bundle's target z-scoring stats are
+    to val and test only; the train filter (``data.train_filter_targets``) to the
+    training split only (``strict_train_filter``: its target file must exist). A regression bundle's target z-scoring stats are
     recomputed from the selected train samples, since the filter can shift the
     age distribution (e.g. normal-only skews younger).
     """
@@ -422,17 +430,97 @@ def apply_window_selection(bundle, selection: WindowSelection):
             f"task with a single class; it is meant for age regression (TUAB_AGE)")
     if selection.age_range and not bundle.is_regression:
         raise ValueError("data.age_range is meant for age regression (TUAB_AGE)")
+    if selection.train_filter and not bundle.is_regression:
+        raise ValueError("data.train_filter_targets is meant for age regression (TUAB_AGE)")
     bundle.train = _apply_to_dataset(bundle.train, selection, False, "train")
+    apply_train_filter(bundle, selection.train_filter, selection.train_allow, strict=strict_train_filter)
     bundle.val = _apply_to_dataset(bundle.val, selection, True, "val")
     bundle.test = _apply_to_dataset(bundle.test, selection, True, "test")
-    if bundle.target_stats is not None:
-        stats = _train_target_stats(bundle.train)
-        if stats is not None:
-            bundle.target_stats = stats
-            for split in (bundle.train, bundle.val, bundle.test):
-                for leaf in _leaves(split):
-                    if hasattr(leaf, "target_stats"):
-                        leaf.target_stats = stats
-            logger.info("Age target normalization (selected train): mean=%.2f std=%.2f",
-                        *stats)
+    _refresh_target_stats(bundle)
     return bundle
+
+
+def _refresh_target_stats(bundle) -> None:
+    """Recompute a regression bundle's target z-scoring from its (selected) train samples."""
+    if bundle.target_stats is None:
+        return
+    stats = _train_target_stats(bundle.train)
+    if stats is None:
+        return
+    bundle.target_stats = stats
+    for split in (bundle.train, bundle.val, bundle.test):
+        for leaf in _leaves(split):
+            if hasattr(leaf, "target_stats"):
+                leaf.target_stats = stats
+    logger.info("Age target normalization (selected train): mean=%.2f std=%.2f", *stats)
+
+
+def healthy_like_stems(path: str, allow=()) -> set:
+    """Recordings of a multi-task target file whose report status is not abnormal and
+    that have no positive diagnosis group other than ``allow`` (short class names; the
+    part after the last ``/``). Unknown labels (NaN) count as not positive, so recordings
+    without a report or without a health record are kept. A class named
+    ``reference/outside`` (the v3 targets' gate) is derived from the others and ignored."""
+    with np.load(path) as z:
+        stems, targets = [str(s) for s in z["stems"]], z["targets"].astype(np.float32)
+        names = [str(n) for n in z["names"]]
+    short = [n.split("/")[-1] for n in names]
+    unknown = sorted(set(allow) - set(short[1:]))
+    if unknown:
+        raise ValueError(f"data.train_filter_allow: {unknown} not among the diagnosis groups "
+                         f"of {path} ({short[1:]})")
+    counted = [k for k, n in enumerate(names)
+               if n != "reference/outside" and short[k] not in set(allow)]
+    positive = (np.nan_to_num(targets[:, counted], nan=0.0) > 0).any(axis=1)
+    return {s for s, p in zip(stems, positive) if not p}
+
+
+def apply_train_filter(bundle, path: str, allow=(), strict: bool = False):
+    """``data.train_filter_targets``: narrow the training split to the recordings of
+    :func:`healthy_like_stems` (``path`` absolute or relative to each loader's data
+    root). Validation and test are left as they are. Called by
+    :func:`apply_window_selection`, which then recomputes the target z-scoring, so every
+    script that rebuilds a run's data gets the run's training set and target statistics.
+
+    A loader whose data root has no such file is left unfiltered with a warning (a
+    test-only cohort scored with the run's selection); ``strict`` raises instead
+    (training, ``run_finetune``). Raises if a training recording is not in the file."""
+    if not path:
+        return bundle
+    before = after = 0
+    for leaf in _leaves(bundle.train):
+        sep = getattr(leaf, "_recording_sep", "_")
+        full = path if os.path.isabs(path) else os.path.join(leaf.root, path)
+        if not os.path.exists(full):
+            if strict:
+                raise FileNotFoundError(f"data.train_filter_targets: no {full}")
+            logger.warning("Train filter: no %s, this loader's training split is not filtered", full)
+            continue
+        with np.load(full) as z:
+            listed = {str(s) for s in z["stems"]}
+        keep = healthy_like_stems(full, allow)
+        stems = {recording_stem(f, sep=sep) for f in leaf.files}
+        missing = sorted(stems - listed)
+        if missing:
+            raise ValueError(f"{len(missing)} training recording(s) in {leaf.root} are not in "
+                             f"{path} (e.g. {missing[:3]})")
+        before += len(stems)
+        after += len(stems & keep)
+        leaf.files = [f for f in leaf.files if recording_stem(f, sep=sep) in keep]
+    if before and not after:
+        raise ValueError(f"data.train_filter_targets={path!r} leaves no training recording")
+    if before:
+        logger.info("Train filter %s (allowed groups: %s): %d of %d training recordings kept",
+                    path, list(allow) or "none", after, before)
+        bundle.train = _rebuilt(bundle.train)
+    return bundle
+
+
+def _rebuilt(dataset):
+    """``dataset`` with every ConcatDataset built again: it caches its children's lengths
+    at construction, which a filter on their ``files`` changes."""
+    if isinstance(dataset, list):
+        return [_rebuilt(d) for d in dataset]
+    if isinstance(dataset, torch.utils.data.ConcatDataset):
+        return torch.utils.data.ConcatDataset([_rebuilt(d) for d in dataset.datasets])
+    return dataset

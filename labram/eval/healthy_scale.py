@@ -137,7 +137,8 @@ def curve_adjusted_gap(df: pd.DataFrame, col: str, groups: dict, ref, by: str = 
             rows.append({**row, "n": int(g.sum()), "people": int(len(np.unique(sub[g]))),
                          "age": float(x["age"].to_numpy()[g].mean()), "gap": float(gap[g].mean()),
                          "adj": adj, "adj_lo": float(np.quantile(boot, 0.025)),
-                         "adj_hi": float(np.quantile(boot, 0.975)), "sd_ref": sd_ref, "d": adj / sd_ref,
+                         "adj_hi": float(np.quantile(boot, 0.975)), "sd_ref": sd_ref,
+                         "d": adj / sd_ref if sd_ref > 0 else float("nan"),
                          "n_ref": int(r.sum())})
     return pd.DataFrame(rows)
 
