@@ -83,6 +83,31 @@ def summary(train: pd.DataFrame, kept: np.ndarray, drawn: np.ndarray) -> pd.Data
     return out
 
 
+def population(train: pd.DataFrame, sets: dict, targets_path: str, allow=("headache_disorders",)) -> pd.DataFrame:
+    """Who is in each training set (name -> mask over ``train``), per source and together: recordings
+    by report status, with a diagnosis group other than the allowed ones, with dementia or stroke, and
+    the age."""
+    with np.load(targets_path) as z:
+        names = [str(n) for n in z["names"]]
+        labels = pd.DataFrame(z["targets"], index=[str(s) for s in z["stems"]], columns=names).reindex(train["stem"])
+    status = labels["status_abnormal"].to_numpy(float)
+    allowed = {f"pathology/{a}" for a in allow}
+    other = [n for n in names if n.startswith("pathology/") and n not in allowed]
+    any_dx = (labels[other] == 1).any(axis=1).to_numpy()
+    rows = []
+    for name, mask in sets.items():
+        for family in (*sorted(train["family"].unique()), "both"):
+            m = np.asarray(mask, bool) & ((train["family"] == family).to_numpy() | (family == "both"))
+            age = train["age"].to_numpy(float)[m]
+            rows.append({"set": name, "family": family, "n": int(m.sum()), "normal_report": int((status[m] == 0).sum()),
+                         "abnormal_report": int((status[m] == 1).sum()), "no_report": int(np.isnan(status[m]).sum()),
+                         "other_diagnosis": int(any_dx[m].sum()),
+                         **{g: int((labels[f"pathology/{g}"].to_numpy()[m] == 1).sum())
+                            for g in ("dementia", "stroke") if f"pathology/{g}" in names},
+                         "age_mean": float(age.mean()), "age_sd": float(age.std())})
+    return pd.DataFrame(rows)
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--cohort", default=COHORT)
@@ -91,7 +116,8 @@ def main():
     ap.add_argument("--targets", default="multitask_targets_v2.npz", help="the labels the healthy-like rule reads")
     ap.add_argument("--allow", nargs="*", default=["headache_disorders"])
     ap.add_argument("--seed", type=int, default=0)
-    ap.add_argument("--out", required=True, help="the filter file (.npz); a summary CSV is written next to it")
+    ap.add_argument("--out", required=True, help="the filter file (.npz); <out>_summary.csv (counts per source and age "
+                                                 "band) and <out>_population.csv (who is in each set) are written next to it")
     args = ap.parse_args()
     train = fold_training_frame(args.cohort, args.cv_split, args.fold)
     kept = train["stem"].isin(healthy_like_stems(os.path.join(args.cohort, args.targets), args.allow)).to_numpy()
@@ -103,6 +129,10 @@ def main():
     table = summary(train, kept, drawn)
     table.to_csv(os.path.splitext(args.out)[0] + "_summary.csv", index=False)
     print(table.to_string(index=False))
+    who = population(train, {"all training": np.ones(len(train), bool), "healthy-like": kept, "control": drawn},
+                     os.path.join(args.cohort, args.targets), args.allow)
+    who.to_csv(os.path.splitext(args.out)[0] + "_population.csv", index=False)
+    print(who.to_string(index=False))
     age = train["age"].to_numpy(float)
     print(f"fold {args.fold}: {len(train)} training recordings, {int(kept.sum())} healthy-like, {int(drawn.sum())} drawn "
           f"({int((kept & drawn).sum())} in both); mean age all {age.mean():.2f}, healthy-like {age[kept].mean():.2f}, "

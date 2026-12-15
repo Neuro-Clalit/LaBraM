@@ -95,8 +95,8 @@ def test_p4_schedule_trains_on_the_filtered_split(tmp_path):
 
 # ------------------------------------------------------------------ report
 def _cohort(tmp_path, n=1600, seed=0):
-    """A cohort folder (cohort.parquet + targets) and two run folders: the reference predicts
-    the age pulled towards 50; the healthy-trained run also adds 3 years to dementia."""
+    """A cohort folder (cohort.parquet + targets) and three run folders: the reference predicts
+    the age pulled towards 50; the healthy-trained run also adds 3 years to dementia, the control 1 year."""
     rng = np.random.default_rng(seed)
     cohort = tmp_path / "cohort"
     cohort.mkdir()
@@ -113,7 +113,7 @@ def _cohort(tmp_path, n=1600, seed=0):
         ["status_abnormal", "pathology/dementia", "pathology/epilepsy", "pathology/stroke",
          "pathology/headache_disorders"]))
     base = 50 + 0.8 * (age - 50) + rng.normal(0, 3, n)
-    runs = {"REF": base, "RUN": base + 3.0 * (kind == "dementia")}
+    runs = {"REF": base, "RUN": base + 3.0 * (kind == "dementia"), "CTRL": base + 1.0 * (kind == "dementia")}
     for name, pred in runs.items():
         (tmp_path / name / "analysis").mkdir(parents=True)
         for split, rows in (("val", slice(0, n // 2)), ("test", slice(n // 2, n))):
@@ -223,8 +223,67 @@ def test_control_draw_matches_the_healthy_like_set_per_source_and_age_band(tmp_p
     assert (drawn == control.draw_matched(train, kept, seed=0)).all()     # reproducible
     assert (drawn != control.draw_matched(train, kept, seed=1)).any()
 
+    who = control.population(train, {"all": np.ones(len(train), bool), "healthy-like": kept, "control": drawn},
+                             str(tmp_path / "multitask_targets_v2.npz"), allow=["headache_disorders"]).set_index(["set", "family"])
+    assert who.loc[("healthy-like", "both"), "abnormal_report"] == 0 < who.loc[("control", "both"), "abnormal_report"]
+    assert who.loc[("control", "both"), "n"] == who.loc[("healthy-like", "both"), "n"] == kept.sum()
+    assert (who["normal_report"] + who["abnormal_report"] + who["no_report"] == who["n"]).all()
+
     out = tmp_path / "control" / "filter.npz"
     control.write_filter_file(str(out), cohort["stem"], train["stem"][~drawn])
     back = healthy_like_stems(str(out))
     assert back & set(train["stem"]) == set(train["stem"][drawn])
     assert set(cohort["stem"]) - set(train["stem"]) <= back               # validation and test recordings are never marked
+
+
+def test_control_tables_split_the_difference_into_amount_and_population(tmp_path, monkeypatch):
+    """scripts/healthy_trained_control_tables.py: with a control run every paired difference between the
+    healthy-trained run and the reference is the control's difference to the reference (amount) plus the
+    healthy-trained run's difference to the control (population)."""
+    import healthy_trained_control_tables as ct
+    import healthy_trained_tables as tables
+    cohort, kind, stems = _cohort(tmp_path)
+    for name in ("REF", "RUN", "CTRL"):
+        with open(tmp_path / name / "log.txt", "w") as f:
+            f.write('{"epoch": 5, "val_mae": 7.0, "test_mae": 6.5}\n')
+    folders = {"total": ("RUN", "REF"), "population": ("RUN", "CTRL"), "amount": ("CTRL", "REF")}
+    for part, (run, ref) in folders.items():
+        monkeypatch.setattr(sys, "argv", ["x", "--run", f"{run}={tmp_path / run}", "--reference", f"{ref}={tmp_path / ref}",
+                                          "--cohort", str(cohort), "--targets", "targets.npz", "--n-boot", "50",
+                                          "--pool", "--out", str(tmp_path / part)])
+        tables.main()
+    out = tmp_path / "decomposition"
+    monkeypatch.setattr(sys, "argv", ["x", "--healthy", f"RUN={tmp_path / 'RUN'}", "--control", f"CTRL={tmp_path / 'CTRL'}",
+                                      "--reference", f"REF={tmp_path / 'REF'}", *(a for part in folders for a in (
+                                          f"--{part}", str(tmp_path / part))),
+                                      "--cohort", str(cohort), "--targets", "targets.npz", "--n-boot", "50",
+                                      "--first-epoch", "0", "--out", str(out), "--markdown", str(out / "tables.md")])
+    ct.main()
+    for split in ("val", "test", "pooled"):
+        for name in ("mae", "groups", "report_status", "contrasts"):
+            t = pd.read_csv(out / f"decomposition_{name}_{split}.csv").dropna(subset=["amount", "population", "total"])
+            assert len(t) and np.allclose(t["amount"] + t["population"], t["total"], atol=1e-6), (name, split)
+    g = pd.read_csv(out / "decomposition_groups_pooled.csv").set_index(["family", "group"]).loc[("harvard", "dementia")]
+    assert (g["amount"], g["population"], g["total"]) == pytest.approx((1.0, 2.0, 3.0), abs=1e-6)
+    assert g["adj_CTRL"] - g["adj_REF"] == pytest.approx(1.0, abs=1e-6)
+    c = pd.read_csv(out / "decomposition_contrasts_pooled.csv").set_index(["target", "contrast", "family"])
+    row = c.loc[("dementia", "any other patient", "harvard")]
+    assert row["population"] == pytest.approx(2.0, abs=1e-6) and row["population_std"] > 0.3
+    assert row["years_RUN"] - row["years_CTRL"] == pytest.approx(2.0, abs=1e-6)
+    s = pd.read_csv(out / "status_contrasts_pooled.csv").set_index(["model", "target", "contrast", "family"])
+    key = ("abnormal report", "normal report", "harvard")                 # a third of the abnormal reports is dementia
+    assert 0.3 < s.loc[("population", *key), "diff"] < 1.2
+    assert s.loc[("amount", *key), "diff"] + s.loc[("population", *key), "diff"] == pytest.approx(s.loc[("total", *key), "diff"], abs=1e-6)
+    assert s.loc[("RUN", *key), "diff"] - s.loc[("CTRL", *key), "diff"] == pytest.approx(s.loc[("population", *key), "diff"], abs=1e-6)
+    by_age = pd.read_csv(out / "age_contrasts_pooled.csv").set_index(["model", "target", "contrast", "family"])
+    for target in ("dementia 18-69", "dementia 70+"):                     # the added years do not depend on the age
+        assert by_age.loc[("population", target, "any other patient", "harvard"), "diff"] == pytest.approx(2.0, abs=1e-6)
+        assert by_age.loc[("amount", target, "any other patient", "harvard"), "diff"] == pytest.approx(1.0, abs=1e-6)
+    assert abs(by_age.loc[("population", "stroke 18-69", "any other patient", "harvard"), "diff"]) < 1e-6
+    levels = pd.read_csv(out / "levels.csv")
+    assert set(levels["run"]) == {"REF", "CTRL", "RUN"} and set(levels["family"]) == {"harvard", "temple"}
+    assert levels.groupby("family")["n"].nunique().eq(1).all()            # every run on the same adult recordings
+    bands = pd.read_csv(out / "bands_pooled.csv")
+    assert {"gap_REF", "gap_CTRL", "gap_RUN"} <= set(bands.columns) and (bands["n"] >= 30).all()
+    text = (out / "tables.md").read_text()
+    assert "### report-status contrasts, pooled" in text and "| harvard | dementia | any other patient |" in text
