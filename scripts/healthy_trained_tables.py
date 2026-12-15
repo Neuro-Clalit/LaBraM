@@ -3,7 +3,7 @@
 only (``data.train_filter_targets``) against the same recipe trained on every recording.
 
 It rebuilds the frames of ``scripts/healthy_trained_report.py`` from the two runs' saved
-predictions (no GPU), writes that report's CSVs into ``--out`` and adds three things:
+predictions (no GPU), writes that report's CSVs into ``--out`` and adds:
 
 * ``epochs.csv``              validation / test / training-sample MAE per epoch of both runs
                               (from their ``log.txt``);
@@ -14,9 +14,13 @@ predictions (no GPU), writes that report's CSVs into ``--out`` and adds three th
 * ``contrasts_diff_<split>.csv`` the same contrasts of the paired difference of the two models'
                               predictions, in years (Eq. (7.2));
 * ``slopes_<split>.csv``      slope of the gap on the age among the healthy reference recordings,
-                              per source and model (Eq. (7.3)).
+                              per source and model (Eq. (7.3));
+* ``report_status_<split>.csv`` the gap against the healthy curve by report status and diagnosis,
+                              both models and their paired difference.
 
-``--markdown FILE`` also writes the tables as Markdown.
+``--pool`` adds the validation fold and the test split together as ``pooled`` (they share no
+person, and neither model trained on either). ``--markdown FILE`` also writes the tables as
+Markdown.
 
     python scripts/healthy_trained_tables.py --run P4FH_LN_L1=<fold folder> \\
         --reference P4F_LN_L1=<fold folder> --out docs/data/healthy_trained --markdown /tmp/tables.md
@@ -36,6 +40,7 @@ import healthy_scale_report as hsr  # noqa: E402
 import healthy_trained_report as ht  # noqa: E402
 import status_counterfactual as sc  # noqa: E402
 from labram.data.window_selection import healthy_like_stems  # noqa: E402
+from labram.eval import healthy_scale as hs  # noqa: E402
 
 GROUPS = ("reference", "unknown, health record", "unknown, no health record", "headache_disorders",
           "sleep_disorders", "epilepsy", "depression", "anxiety", "movement_and_cerebellar_disorders",
@@ -70,6 +75,26 @@ def slope_table(x: pd.DataFrame, models) -> pd.DataFrame:
             rows.append({"family": family, "model": m, "n": len(d), "slope": float(np.polyfit(d["age"].to_numpy(), gap, 1)[0]),
                          "gap": float(gap.mean()), "sd": float(gap.std()), "mae": float(np.abs(gap).mean())})
     return pd.DataFrame(rows)
+
+
+def status_table(x: pd.DataFrame, run: str, ref: str, n_boot: int, min_n: int = 30) -> pd.DataFrame:
+    """Gap against the healthy curve by report status (normal / abnormal / none) and diagnosis
+    (none positive / any positive), for both models and for their paired difference."""
+    status = x["true_status_abnormal"].to_numpy(float)
+    any_dx = (x[hsr.diagnosis_columns(x)] == 1).any(axis=1).to_numpy()
+    masks = {}
+    for name, m in (("normal report", status == 0), ("abnormal report", status == 1), ("no report", np.isnan(status))):
+        masks[f"{name}, no diagnosis"] = m & ~any_dx
+        masks[f"{name}, a diagnosis"] = m & any_dx
+    y = x.assign(_diff=x[run] - x[ref])
+    parts = []
+    for col, name in ((ref, ref), (run, run), ("_diff", f"{run} - {ref}")):
+        t = hsr._drop_suppressed(hs.curve_adjusted_gap(y, col, masks, y["ref"] == 1, n_boot=n_boot,
+                                                       subtract_age=col != "_diff"))
+        t.insert(0, "model", name)
+        parts.append(t)
+    t = pd.concat(parts, ignore_index=True)
+    return t[t["n"] >= min_n].reset_index(drop=True)
 
 
 def extra_contrasts(x: pd.DataFrame, run: str, ref: str, n_boot: int):
@@ -177,6 +202,8 @@ def main():
     ap.add_argument("--select", choices=["healthy", "all"], default="healthy")
     ap.add_argument("--n-boot", type=int, default=1000)
     ap.add_argument("--out", required=True)
+    ap.add_argument("--pool", action="store_true",
+                    help="also the splits together (`pooled`): they share no person and neither model trained on them")
     ap.add_argument("--markdown", default="")
     args = ap.parse_args()
     os.makedirs(args.out, exist_ok=True)
@@ -188,8 +215,13 @@ def main():
     epochs.to_csv(os.path.join(args.out, "epochs.csv"), index=False)
     if len(epochs):
         text.append("## epochs\n\n" + md_epochs(epochs, run, ref))
-    for split in args.splits:
-        x = ht.split_frame({ref: ref_dir, run: run_dir}, split, healthy_like, args.select == "healthy")
+    frames = {split: ht.split_frame({ref: ref_dir, run: run_dir}, split, healthy_like, args.select == "healthy")
+              for split in args.splits}
+    if args.pool and len(frames) > 1:                         # every held-out recording, one healthy curve per source
+        epochs_used = next(iter(frames.values())).attrs["epochs"]
+        frames["pooled"] = pd.concat(list(frames.values()), ignore_index=True)
+        frames["pooled"].attrs["epochs"] = epochs_used
+    for split, x in frames.items():
         head = (f"{split}: {len(x):,} adult recordings, {x['subject'].nunique():,} people, "
                 f"{int(x['healthy_like'].sum()):,} healthy-like; epochs {x.attrs['epochs']}")
         print(head)
@@ -198,8 +230,9 @@ def main():
         bands = ht.band_table(x, run, ref)
         slopes = slope_table(x, [ref, run])
         std, diff = extra_contrasts(x, run, ref, args.n_boot)
+        status = status_table(x, run, ref, args.n_boot)
         for name, t in (("mae", mae), ("groups", groups), ("bands", bands), ("slopes", slopes),
-                        ("contrasts_std", std), ("contrasts_diff", diff)):
+                        ("contrasts_std", std), ("contrasts_diff", diff), ("report_status", status)):
             t.to_csv(os.path.join(args.out, f"{name}_{split}.csv"), index=False)
         text.append(f"## {head}\n\n### mae\n\n{md_mae(mae, run, ref)}")
         if len(groups):
@@ -207,6 +240,10 @@ def main():
                 text.append(f"### groups, {family}, {split}\n\n{md_groups(groups, run, ref, family, GROUPS)}")
                 text.append(f"### target groups per age range, {family}, {split}\n\n"
                             f"{md_groups(groups, run, ref, family, AGE_GROUPS)}")
+        if len(status):
+            names = list(dict.fromkeys(status["group"]))
+            for family in sorted(status["family"].dropna().unique()):
+                text.append(f"### report status, {family}, {split}\n\n{md_groups(status, run, ref, family, names)}")
         if len(std):
             text.append(f"### contrasts, {split}\n\n{md_contrasts(std, diff, run, ref)}")
         text.append(f"### bands, {split}\n\n{md_bands(bands, run, ref)}")

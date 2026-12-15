@@ -167,9 +167,11 @@ def test_tables_of_the_doc(tmp_path, monkeypatch):
     out = tmp_path / "tables"
     monkeypatch.setattr(sys, "argv", ["x", "--run", f"RUN={tmp_path / 'RUN'}", "--reference", f"REF={tmp_path / 'REF'}",
                                       "--cohort", str(cohort), "--targets", "targets.npz", "--n-boot", "100",
-                                      "--splits", "test", "--out", str(out), "--markdown", str(out / "tables.md")])
+                                      "--pool", "--out", str(out), "--markdown", str(out / "tables.md")])
     tables.main()
     assert len(pd.read_csv(out / "epochs.csv")) == 4
+    pooled, parts = pd.read_csv(out / "mae_pooled.csv"), [pd.read_csv(out / f"mae_{k}.csv") for k in ("val", "test")]
+    assert pooled.loc[0, "n"] == sum(p.loc[0, "n"] for p in parts) == len(stems)        # the two splits together
     diff = pd.read_csv(out / "contrasts_diff_test.csv").set_index(["target", "contrast", "family"])
     row = diff.loc[("dementia", "any other patient", "harvard")]
     assert row["diff"] == pytest.approx(3.0, abs=1e-6) and row["diff_lo"] > 2.9      # the added 3 years, paired
@@ -177,6 +179,9 @@ def test_tables_of_the_doc(tmp_path, monkeypatch):
     a, b = std.loc[("REF", "dementia", "any other patient", "harvard")], std.loc[("RUN", "dementia", "any other patient", "harvard")]
     assert b["diff"] - a["diff"] == pytest.approx(3.0, abs=1e-6)
     assert b["std_vs_plain"] > 0.5 and b["std_vs_plain_lo"] > 0 and abs(a["std_vs_plain"]) < 1e-9
+    status = pd.read_csv(out / "report_status_test.csv").set_index(["model", "family", "group"])
+    shift = status.loc[("RUN - REF", "harvard", "abnormal report, a diagnosis"), "adj"]       # dementia / epilepsy / stroke
+    assert 0.5 < shift < 2.0 and abs(status.loc[("RUN - REF", "harvard", "normal report, no diagnosis"), "adj"]) < 1e-6
     slopes = pd.read_csv(out / "slopes_test.csv")
     assert (slopes["slope"] < -0.1).all()                     # predictions pulled towards 50
     text = (out / "tables.md").read_text()
