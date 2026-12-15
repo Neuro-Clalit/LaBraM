@@ -11,6 +11,11 @@
 #   JOB=<SageMaker job> REF=... scripts/mil_runs/run_local_p4_healthy.sh    # fetch a finished job, then the report
 #   REPORT_ONLY=1 REF=... scripts/mil_runs/run_local_p4_healthy.sh          # the report of a finished run again
 #
+# The control of Section 8 of the doc, the same number of training recordings drawn at random from all of
+# them (scripts/healthy_trained_control.py writes the filter file):
+#   NAME=P4FR_LN_L1 FILTER=/data/runs/heedb/healthy_trained/control/train_control_fold0_seed0.npz ALLOW='[]' \
+#     REF=... scripts/mil_runs/run_local_p4_healthy.sh
+#
 # The training split is about a third of P4F's, so the run is shorter. Started from a Claude Code
 # session, it must be its own systemd unit (header of run_local_fm.sh):
 #   systemd-run --user --unit=labram-p4fh-ln-l1-f0 --collect --working-directory=$PWD /bin/bash -c \
@@ -24,7 +29,9 @@ NAME=${NAME:-P4FH_LN_L1}; FOLD=${FOLD:-0}
 # labels the filter reads:  ln -s <local tuh_heedb_v1>/$TARGETS $DATA/
 DATA=${DATA:-/data/runs/heedb/mil_features/cohort_view_compact}
 COHORT=${COHORT:-/data/datasets/HEEDB/v4.1/cohorts/tuh_heedb_v1}          # cohort.parquet + targets, for the report
-TARGETS=${TARGETS:-multitask_targets_v2.npz}
+TARGETS=${TARGETS:-multitask_targets_v2.npz}                             # the labels: the train filter's default file and the report's groups
+FILTER=${FILTER:-$TARGETS}                                               # the file the train filter reads: a name inside DATA or an absolute path
+ALLOW=${ALLOW:-[\"headache_disorders\"]}                                  # diagnosis groups the train filter allows
 BASE=${BASE:-/data/runs/heedb/mil_phased_cv/P4_L1/fold_$FOLD/cv}          # the P4 fold model whose recipe and split are used
 REF=${REF:-$([[ ${FOLD:-0} == 0 ]] && echo /data/runs/heedb/feature_candidates/runs/P4F_LN_L1 || true)}   # the P4F_LN_L1 folder of this fold (analysis/*_bag_weights_*)
 OUT=${OUT:-/data/runs/heedb/healthy_trained/$NAME}
@@ -40,7 +47,8 @@ if [[ -n "${JOB:-}" ]]; then
   REPORT_ONLY=1
 fi
 if [[ -z "${REPORT_ONLY:-}" ]]; then
-  [[ -f $DATA/$TARGETS ]] || { echo "no $DATA/$TARGETS (see the header)" >&2; exit 1; }
+  filter_file=$FILTER; [[ $filter_file == /* ]] || filter_file=$DATA/$filter_file
+  [[ -f $filter_file ]] || { echo "no $filter_file (see the header)" >&2; exit 1; }
   $PY -m labram.runs.finetune_cv --config $BASE/fold_$FOLD/run_config.yaml --set \
     data.data_path=$DATA data.stage_dir=off data.num_workers=${WORKERS:-10} \
     finetune_checkpoint.finetune=/data/code/LaBraM/checkpoints/labram-base.pth \
@@ -48,7 +56,7 @@ if [[ -z "${REPORT_ONLY:-}" ]]; then
     output.output_dir=$RUN output.log_dir=$RUN/log output.auto_resume=true \
     'evaluation.test_sets=["temple","lemon=/data/datasets/EEG-public/LEMON/cohorts/lemon_v1"]' \
     mil.window_features=handcrafted mil.feature_dim=64 mil.feature_dropout=0.1 mil.feature_norm=layernorm \
-    data.train_filter_targets=$TARGETS 'data.train_filter_allow=["headache_disorders"]' \
+    data.train_filter_targets=$FILTER "data.train_filter_allow=$ALLOW" \
     sagemaker.enabled=false distributed.nproc_per_node=1 \
     clearml.project_name=LaBraM/heedb_mil clearml.task_name=heedb_mil_${NAME}_fold${FOLD} \
     "clearml.tags=[\"heedb\",\"mil\",\"${NAME}\",\"healthy_trained\",\"local\"]" "$@"

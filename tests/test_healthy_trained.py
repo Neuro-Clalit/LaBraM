@@ -186,3 +186,45 @@ def test_tables_of_the_doc(tmp_path, monkeypatch):
     assert (slopes["slope"] < -0.1).all()                     # predictions pulled towards 50
     text = (out / "tables.md").read_text()
     assert "### contrasts, test" in text and "| harvard | dementia | any other patient |" in text
+
+
+def test_control_draw_matches_the_healthy_like_set_per_source_and_age_band(tmp_path):
+    """scripts/healthy_trained_control.py: the random control training set has the healthy-like set's
+    size in every source x age band, holds training recordings only, and the filter file it writes
+    makes the train filter keep exactly the draw."""
+    import json
+
+    import healthy_trained_control as control
+    from labram.data.window_selection import healthy_like_stems
+    rng = np.random.default_rng(0)
+    n = 600
+    subjects = [f"p{i // 2:04d}" for i in range(n)]                       # two recordings per person
+    stems = [f"{s}_s{i % 2:03d}_t000" for i, s in enumerate(subjects)]
+    cohort = pd.DataFrame({
+        "stem": stems, "subject": subjects, "age": rng.integers(18, 95, n).astype(float),
+        "corpus": np.where(np.arange(n) % 3 == 0, "tuh", "heedb"),
+        "split": np.where(np.arange(n) % 10 == 9, "test", "train")})
+    cohort.to_parquet(tmp_path / "cohort.parquet")
+    abnormal = rng.random(n) < 0.6
+    _targets(tmp_path / "multitask_targets_v2.npz", np.c_[abnormal, np.zeros(n), np.zeros(n), np.ones(n)], stems=stems)
+    groups = sorted({control.subject_of(s) for s in stems})
+    folds = [{"fold": k, "groups": groups[k::3]} for k in range(3)]
+    (tmp_path / "cv_split.json").write_text(json.dumps({"folds": folds}))
+
+    train = control.fold_training_frame(str(tmp_path), str(tmp_path / "cv_split.json"), 0)
+    val_groups = set(folds[0]["groups"])
+    assert not {control.subject_of(s) for s in train["stem"]} & val_groups      # the validation fold is left out
+    assert not set(train["stem"]) & set(cohort["stem"][cohort["split"] == "test"])
+    kept = train["stem"].isin(healthy_like_stems(str(tmp_path / "multitask_targets_v2.npz"))).to_numpy()
+    drawn = control.draw_matched(train, kept, seed=0)
+    table = control.summary(train, kept, drawn)
+    assert (table["drawn"] == table["healthy_like"]).all() and drawn.sum() == kept.sum() > 0
+    assert 0 < (kept & drawn).sum() < kept.sum()                          # a draw from all, not the healthy-like set again
+    assert (drawn == control.draw_matched(train, kept, seed=0)).all()     # reproducible
+    assert (drawn != control.draw_matched(train, kept, seed=1)).any()
+
+    out = tmp_path / "control" / "filter.npz"
+    control.write_filter_file(str(out), cohort["stem"], train["stem"][~drawn])
+    back = healthy_like_stems(str(out))
+    assert back & set(train["stem"]) == set(train["stem"][drawn])
+    assert set(cohort["stem"]) - set(train["stem"]) <= back               # validation and test recordings are never marked
