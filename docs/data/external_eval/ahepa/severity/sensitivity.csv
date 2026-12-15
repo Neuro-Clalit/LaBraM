@@ -1,0 +1,4 @@
+variant,n,est,lo,hi,p,se,partial_r,partial_rho,detectable_slope,detectable_r
+as Eq. (2.3),59,-0.199,-1.067,0.6691,0.6477,0.433,-0.0815,-0.0025,1.2354,0.3669
+without the people below an MMSE of 10,56,-0.1565,-1.2597,0.9467,0.777,0.5495,-0.0463,0.0121,1.5696,0.3767
+"without age, sex and group",59,0.0722,-1.0103,1.1547,0.8942,0.5406,0.0259,0.108,1.5409,0.3578

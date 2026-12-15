@@ -1,0 +1,13 @@
+pair,group,n,controls,est,lo,hi,p,se
+healthy-like − random draw (population),alzheimer,36,29,-0.3136,-1.9838,1.3567,0.7087,0.8353
+healthy-like − random draw (population),ftd,23,29,-0.2629,-2.3379,1.8121,0.8,1.032
+healthy-like − random draw (population),patients,59,29,-0.1553,-1.6233,1.3128,0.8339,0.7382
+random draw − all recordings (amount),alzheimer,36,29,-1.2219,-3.3016,0.8578,0.2446,1.0401
+random draw − all recordings (amount),ftd,23,29,0.6194,-1.7828,3.0215,0.6066,1.1947
+random draw − all recordings (amount),patients,59,29,-0.6134,-2.306,1.0792,0.4731,0.8511
+healthy-like − all recordings (total),alzheimer,36,29,-1.5355,-3.0824,0.0114,0.0517,0.7736
+healthy-like − all recordings (total),ftd,23,29,0.3564,-1.633,2.3459,0.7203,0.9895
+healthy-like − all recordings (total),patients,59,29,-0.7687,-2.1293,0.592,0.2645,0.6842
+REVEens − P4Fens (encoder),alzheimer,36,29,1.4068,-1.0114,3.8251,0.2492,1.2094
+REVEens − P4Fens (encoder),ftd,23,29,0.9288,-2.0936,3.9513,0.5396,1.5032
+REVEens − P4Fens (encoder),patients,59,29,1.0558,-0.9231,3.0346,0.2917,0.9951

@@ -525,7 +525,7 @@ Listed as open on 15 Dec:
 - The stricter variant with normal reports only: 11,252 training recordings, of which 2,788 are Harvard's.
   It would lose more accuracy, and nothing in this run suggests that dementia would move.
 - The steps left open in `docs/healthy_scale_followup.md`: a diagnosis score next to the age gap, and the
-  check against dementia severity on the AHEPA cohort.
+  check against dementia severity on the AHEPA cohort. The check was run on 15 Dec, see Section 8.8.
 
 ### Table 7.11. Files
 
@@ -938,7 +938,10 @@ Open for a decision, none started:
   less reason for it: it would lose more accuracy through its size, and the population part for dementia is
   0.
 - The steps left open in `docs/healthy_scale_followup.md`: a diagnosis score next to the age gap, and the
-  check against dementia severity on the AHEPA cohort.
+  check against dementia severity on the AHEPA cohort. The check was run on 15 Dec (`docs/ahepa_severity_check.md`, inference only):
+  on AHEPA the healthy-trained model does not change the Alzheimer's gap against the clinic's controls
+  either (−0.3 years [−2.0, +1.4] against its control), the gap does not follow the MMSE score inside the
+  patients, and the cohort is too small to rule a relation out.
 
 ### Table 8.13. Files
 

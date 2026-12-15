@@ -1,0 +1,5 @@
+pair,n,step_est,step_lo,step_hi,step_p,step_se,slope_est,slope_lo,slope_hi,slope_p,slope_se,proportional_slope,proportional_inside
+healthy-like − random draw (population),88,2.141,-1.7185,6.0004,0.2731,1.9404,-0.224,-0.5942,0.1462,0.2323,0.1861,-0.0148,True
+random draw − all recordings (amount),88,0.2059,-3.2335,3.6453,0.9055,1.7293,-0.0799,-0.3534,0.1936,0.5626,0.1375,-0.0583,True
+healthy-like − all recordings (total),88,2.3469,-0.6894,5.3831,0.128,1.5265,-0.3039,-0.5806,-0.0272,0.0317,0.1391,-0.073,True
+REVEens − P4Fens (encoder),88,2.2259,-1.7192,6.1709,0.265,1.9835,-0.1141,-0.4675,0.2393,0.5224,0.1777,0.1003,True

@@ -1,0 +1,25 @@
+marker,group,contrast,n,est,lo,hi,p,se
+theta_alpha,patients,milder − controls,23,0.9028,0.3838,1.4217,0.0009,0.2609
+theta_alpha,patients,more severe − controls,36,1.2152,0.6302,1.8002,0.0001,0.2941
+theta_alpha,patients,more severe − milder,59,0.3124,-0.2198,0.8446,0.2463,0.2676
+theta_alpha,alzheimer,milder − controls,8,1.0081,0.3009,1.7153,0.006,0.3536
+theta_alpha,alzheimer,more severe − controls,28,1.3084,0.6537,1.9631,0.0002,0.3273
+theta_alpha,alzheimer,more severe − milder,36,0.3003,-0.4885,1.0892,0.4493,0.3944
+slow_fast,patients,milder − controls,23,0.3436,-0.1408,0.828,0.1621,0.2435
+slow_fast,patients,more severe − controls,36,0.6291,0.0955,1.1627,0.0214,0.2683
+slow_fast,patients,more severe − milder,59,0.2855,-0.1468,0.7178,0.1926,0.2173
+slow_fast,alzheimer,milder − controls,8,0.3812,-0.2367,0.999,0.222,0.3089
+slow_fast,alzheimer,more severe − controls,28,0.667,0.0789,1.255,0.0269,0.294
+slow_fast,alzheimer,more severe − milder,36,0.2858,-0.3426,0.9142,0.3666,0.3142
+centre_freq,patients,milder − controls,23,-0.7378,-1.2424,-0.2332,0.0047,0.2537
+centre_freq,patients,more severe − controls,36,-1.1083,-1.6894,-0.5272,0.0003,0.2922
+centre_freq,patients,more severe − milder,59,-0.3705,-0.9049,0.1639,0.1716,0.2687
+centre_freq,alzheimer,milder − controls,8,-0.9112,-1.5489,-0.2735,0.0059,0.3188
+centre_freq,alzheimer,more severe − controls,28,-1.2145,-1.8674,-0.5616,0.0004,0.3264
+centre_freq,alzheimer,more severe − milder,36,-0.3033,-1.001,0.3945,0.3881,0.3488
+gap,patients,milder − controls,23,0.4914,-0.0819,1.0646,0.092,0.2882
+gap,patients,more severe − controls,36,0.6241,0.1266,1.1216,0.0146,0.2501
+gap,patients,more severe − milder,59,0.1327,-0.455,0.7204,0.6545,0.2955
+gap,alzheimer,milder − controls,8,0.8795,0.1358,1.6231,0.0212,0.3718
+gap,alzheimer,more severe − controls,28,0.5846,0.0088,1.1603,0.0467,0.2878
+gap,alzheimer,more severe − milder,36,-0.2949,-1.1605,0.5707,0.4982,0.4327

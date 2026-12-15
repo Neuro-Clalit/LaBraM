@@ -56,6 +56,10 @@ Both use stored predictions and features, again without a training run:
   within-person axis and stricter groups are not pursued, and a further training run for a larger gap is
   not recommended and was not started. Left for a decision: a diagnosis score next to the age gap, and a
   check in the AHEPA clinic cohort of whether the gap grows with the severity of a diagnosed dementia.
+  The AHEPA check was run on 15 Dec (`docs/ahepa_severity_check.md`): patients with Alzheimer's disease lie
+  6.2 years [+1.5, +10.9] above the clinic's controls with the best model, the gap does not follow the
+  MMSE score inside the patients (−0.20 years per point lost [−1.07, +0.67]), and 59 patients are too
+  few to rule a relation out.
 
 ## 1. Aim and the three proposals
 
@@ -1327,7 +1331,8 @@ Harvard, out of fold, plain model unless stated. Numbers from Tables 5.5 to 5.8 
    * a diagnosis score reported next to the age gap (item 6 of Section 4.2);
    * a severity check in the clinic cohort: AHEPA lists a cognitive score (MMSE) for each of its 59
      patients, so whether the gap grows with the severity of a clinically diagnosed dementia can be
-     tested on stored predictions, without training;
+     tested on stored predictions, without training. Done on 15 Dec, `docs/ahepa_severity_check.md`:
+     no relation to the score is visible and the cohort is too small to exclude one;
    * if one number in years with a clearly positive value for dementia is wanted, the diagnosis score
      can be expressed in years. That is a definition, a risk score in units of years, and not a brain
      age; it needs no training either.
