@@ -63,6 +63,43 @@ def test_eval_script_scores_a_bag_model_on_a_test_only_cohort(tmp_path):
     assert np.isfinite(test["all"]["mae"])
 
 
+def test_eval_script_returns_class_probabilities_of_a_bag_multitask_model(tmp_path):
+    """A cascade bag run on a cohort without class targets: one probability per class and recording."""
+    sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "scripts"))
+    import eval_age_by_cohort as ev
+    from labram.configs.run_configs import FinetuneRunConfig
+    from labram.runs import run_finetune
+    root = _test_only_cohort(tmp_path)
+    run = tmp_path / "run"
+    run.mkdir()
+    names = ["status_abnormal", "pathology/a", "pathology/b"]
+    cfg = FinetuneRunConfig.load_config(
+        "labram/configs/defaults/finetune_tuab_age.json",
+        **{"data.data_path": str(root), "data.data_format": "npy", "data.trim_start_sec": 0.0,
+           "data.trim_end_sec": 0.0, "data.eval_minutes": 0.0, "finetune_checkpoint.finetune": "",
+           "mil.enabled": True, "mil.pool": "gated", "mil.gated": False, "mil.score_input": "h",
+           "model.nb_classes": 1, "model.task": "regression", "model.head_type": "multitask",
+           "model.multitask_head.cascade": True, "model.multitask_head.shared_dims": [],
+           "model.multitask_head.age_dims": [16], "model.multitask_head.abnormal_dims": [8],
+           "model.multitask_head.class_names": names})
+    cfg.save_to(str(run / "run_config.yaml"))
+    model = run_finetune.get_model(cfg)
+    torch.save({"model": model.state_dict(), "epoch": 0}, run / "checkpoint-best.pth")
+    kw = dict(batch_size=4, pred_stats=(50.0, 10.0), stage_dir="none", num_workers=0)
+    plain = ev.evaluate_run(str(run), str(root), "checkpoint-best.pth", ["test"], torch.device("cpu"), **kw)
+    assert "class_probs" not in plain["splits"]["test"] and "class_names" not in plain
+    res = ev.evaluate_run(str(run), str(root), "checkpoint-best.pth", ["test"], torch.device("cpu"),
+                          class_probs=True, **kw)
+    test = res["splits"]["test"]
+    assert res["class_names"] == names and test["predictions"].keys() == test["class_probs"].keys()
+    prob = np.array([test["class_probs"][r] for r in test["predictions"]])
+    assert prob.shape == (5, 3) and ((prob > 0) & (prob < 1)).all() and prob.std(axis=0).min() > 0
+    assert np.allclose([plain["splits"]["test"]["predictions"][r] for r in test["predictions"]],
+                       list(test["predictions"].values()))               # the age column is unchanged
+    back = json.loads(json.dumps(ev.json_ready(res)))                    # what --class-probs --out writes
+    assert np.allclose([back["splits"]["test"]["class_probs"][r] for r in test["predictions"]], prob)
+
+
 def test_finetune_scores_named_test_sets(tmp_path, monkeypatch):
     """evaluation.test_sets: a family subset of the own test split and an external
     test-only cohort are scored every epoch and reported at the best epoch."""

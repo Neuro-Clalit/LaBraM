@@ -1,0 +1,25 @@
+model,score,with,set,n,partial_r,p
+P4FC_LN_L1_f0,abnormal-report score,own age gap,controls,29,-0.0969,0.6305
+P4FC_LN_L1_f0,abnormal-report score,own age gap,patients,59,0.1649,0.2246
+P4FC_LN_L1_f0,abnormal-report score,age gap of P4Fens + REVEens,controls,29,-0.1433,0.4758
+P4FC_LN_L1_f0,abnormal-report score,age gap of P4Fens + REVEens,patients,59,0.2214,0.1011
+P4FC_LN_L1_f0,abnormal-report score,ln(theta / alpha),controls,29,0.4062,0.0355
+P4FC_LN_L1_f0,abnormal-report score,ln(theta / alpha),patients,59,0.7908,0.0
+P4FC_LN_L1_f0,dementia score,own age gap,controls,29,0.7983,0.0
+P4FC_LN_L1_f0,dementia score,own age gap,patients,59,0.4449,0.0006
+P4FC_LN_L1_f0,dementia score,age gap of P4Fens + REVEens,controls,29,0.7916,0.0
+P4FC_LN_L1_f0,dementia score,age gap of P4Fens + REVEens,patients,59,0.397,0.0024
+P4FC_LN_L1_f0,dementia score,ln(theta / alpha),controls,29,0.0052,0.9794
+P4FC_LN_L1_f0,dementia score,ln(theta / alpha),patients,59,0.1002,0.4625
+P4FCT_LN_L1_f0,abnormal-report score,own age gap,controls,29,-0.0606,0.7639
+P4FCT_LN_L1_f0,abnormal-report score,own age gap,patients,59,0.0746,0.5846
+P4FCT_LN_L1_f0,abnormal-report score,age gap of P4Fens + REVEens,controls,29,-0.1244,0.5365
+P4FCT_LN_L1_f0,abnormal-report score,age gap of P4Fens + REVEens,patients,59,0.1608,0.2365
+P4FCT_LN_L1_f0,abnormal-report score,ln(theta / alpha),controls,29,0.3316,0.0911
+P4FCT_LN_L1_f0,abnormal-report score,ln(theta / alpha),patients,59,0.7819,0.0
+P4FCT_LN_L1_f0,dementia score,own age gap,controls,29,0.6679,0.0001
+P4FCT_LN_L1_f0,dementia score,own age gap,patients,59,0.4385,0.0007
+P4FCT_LN_L1_f0,dementia score,age gap of P4Fens + REVEens,controls,29,0.7149,0.0
+P4FCT_LN_L1_f0,dementia score,age gap of P4Fens + REVEens,patients,59,0.4037,0.002
+P4FCT_LN_L1_f0,dementia score,ln(theta / alpha),controls,29,0.0275,0.8918
+P4FCT_LN_L1_f0,dementia score,ln(theta / alpha),patients,59,0.1826,0.178

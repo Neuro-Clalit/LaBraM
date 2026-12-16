@@ -1,0 +1,85 @@
+model,outcome,unit,given,group,n,controls,est,lo,hi,p,se
+P4FC_LN_L1_f0,abnormal-report score,SD,–,alzheimer,36,29,2.4041,1.5776,3.2306,0.0,0.4133
+P4FC_LN_L1_f0,abnormal-report score,SD,–,ftd,23,29,1.7387,0.6976,2.7798,0.0015,0.5178
+P4FC_LN_L1_f0,abnormal-report score,SD,–,patients,59,29,2.1252,1.4359,2.8145,0.0,0.3466
+P4FC_LN_L1_f0,abnormal-report score,SD,own age gap,alzheimer,36,29,2.3441,1.4594,3.2288,0.0,0.4423
+P4FC_LN_L1_f0,abnormal-report score,SD,own age gap,ftd,23,29,1.6183,0.6086,2.628,0.0023,0.5019
+P4FC_LN_L1_f0,abnormal-report score,SD,own age gap,patients,59,29,1.9932,1.2747,2.7117,0.0,0.3612
+P4FC_LN_L1_f0,abnormal-report score,SD,ln(theta / alpha),alzheimer,36,29,1.2022,0.4477,1.9568,0.0023,0.3772
+P4FC_LN_L1_f0,abnormal-report score,SD,ln(theta / alpha),ftd,23,29,0.946,0.0526,1.8394,0.0384,0.4441
+P4FC_LN_L1_f0,abnormal-report score,SD,ln(theta / alpha),patients,59,29,0.9086,0.2612,1.556,0.0065,0.3255
+P4FC_LN_L1_f0,abnormal-report score,SD,own age gap + ln(theta / alpha),alzheimer,36,29,1.0606,0.3374,1.7838,0.0048,0.3614
+P4FC_LN_L1_f0,abnormal-report score,SD,own age gap + ln(theta / alpha),ftd,23,29,0.7985,-0.0502,1.6471,0.0646,0.4216
+P4FC_LN_L1_f0,abnormal-report score,SD,own age gap + ln(theta / alpha),patients,59,29,0.7496,0.1465,1.3527,0.0155,0.3032
+P4FC_LN_L1_f0,dementia score,SD,–,alzheimer,36,29,1.1148,0.5565,1.6731,0.0002,0.2792
+P4FC_LN_L1_f0,dementia score,SD,–,ftd,23,29,0.8949,0.2555,1.5342,0.0071,0.318
+P4FC_LN_L1_f0,dementia score,SD,–,patients,59,29,1.027,0.5472,1.5069,0.0001,0.2413
+P4FC_LN_L1_f0,dementia score,SD,own age gap,alzheimer,36,29,0.7523,0.2934,1.2111,0.0017,0.2294
+P4FC_LN_L1_f0,dementia score,SD,own age gap,ftd,23,29,0.479,-0.0354,0.9934,0.0673,0.2557
+P4FC_LN_L1_f0,dementia score,SD,own age gap,patients,59,29,0.6841,0.3191,1.0492,0.0004,0.1835
+P4FC_LN_L1_f0,dementia score,SD,ln(theta / alpha),alzheimer,36,29,1.1081,0.4855,1.7307,0.0007,0.3113
+P4FC_LN_L1_f0,dementia score,SD,ln(theta / alpha),ftd,23,29,0.7935,0.1278,1.4591,0.0205,0.3309
+P4FC_LN_L1_f0,dementia score,SD,ln(theta / alpha),patients,59,29,0.9426,0.4209,1.4643,0.0006,0.2623
+P4FC_LN_L1_f0,dementia score,SD,own age gap + ln(theta / alpha),alzheimer,36,29,0.678,0.1877,1.1684,0.0075,0.2451
+P4FC_LN_L1_f0,dementia score,SD,own age gap + ln(theta / alpha),ftd,23,29,0.351,-0.1502,0.8521,0.1653,0.249
+P4FC_LN_L1_f0,dementia score,SD,own age gap + ln(theta / alpha),patients,59,29,0.5802,0.1971,0.9632,0.0034,0.1925
+P4FC_LN_L1_f0,age gap,years,–,alzheimer,36,29,5.9571,1.0658,10.8484,0.0178,2.4461
+P4FC_LN_L1_f0,age gap,years,–,ftd,23,29,5.0807,-0.4927,10.6542,0.073,2.772
+P4FC_LN_L1_f0,age gap,years,–,patients,59,29,5.4532,1.211,9.6955,0.0124,2.1333
+P4FC_LN_L1_f0,age gap,years,abnormal-report score,alzheimer,36,29,5.0095,-0.8385,10.8576,0.0918,2.9236
+P4FC_LN_L1_f0,age gap,years,abnormal-report score,ftd,23,29,3.7485,-2.8885,10.3855,0.2616,3.2991
+P4FC_LN_L1_f0,age gap,years,abnormal-report score,patients,59,29,3.7835,-1.0413,8.6084,0.1226,2.4258
+P4FC_LN_L1_f0,age gap,years,dementia score,alzheimer,36,29,0.7949,-4.1648,5.7545,0.7496,2.4795
+P4FC_LN_L1_f0,age gap,years,dementia score,ftd,23,29,0.2264,-4.3396,4.7925,0.921,2.2697
+P4FC_LN_L1_f0,age gap,years,dementia score,patients,59,29,0.7175,-3.0787,4.5138,0.7079,1.9087
+P4FC_LN_L1_f0,age gap of P4Fens + REVEens,years,–,alzheimer,36,29,6.2164,1.5276,10.9052,0.0102,2.3448
+P4FC_LN_L1_f0,age gap of P4Fens + REVEens,years,–,ftd,23,29,4.7175,-0.8157,10.2507,0.0929,2.752
+P4FC_LN_L1_f0,age gap of P4Fens + REVEens,years,–,patients,59,29,5.3414,1.1856,9.4973,0.0124,2.0898
+P4FC_LN_L1_f0,age gap of P4Fens + REVEens,years,abnormal-report score,alzheimer,36,29,5.2991,-0.6499,11.2482,0.0798,2.9741
+P4FC_LN_L1_f0,age gap of P4Fens + REVEens,years,abnormal-report score,ftd,23,29,2.9609,-3.2782,9.2001,0.3446,3.1014
+P4FC_LN_L1_f0,age gap of P4Fens + REVEens,years,abnormal-report score,patients,59,29,3.2296,-1.5875,8.0467,0.186,2.4219
+P4FC_LN_L1_f0,age gap of P4Fens + REVEens,years,dementia score,alzheimer,36,29,1.8265,-3.4003,7.0532,0.4873,2.613
+P4FC_LN_L1_f0,age gap of P4Fens + REVEens,years,dementia score,ftd,23,29,-0.1488,-5.344,5.0464,0.9543,2.5824
+P4FC_LN_L1_f0,age gap of P4Fens + REVEens,years,dementia score,patients,59,29,1.058,-3.0561,5.1722,0.6104,2.0685
+P4FCT_LN_L1_f0,abnormal-report score,SD,–,alzheimer,36,29,2.4973,1.6197,3.3749,0.0,0.4389
+P4FCT_LN_L1_f0,abnormal-report score,SD,–,ftd,23,29,1.8566,0.7655,2.9477,0.0013,0.5427
+P4FCT_LN_L1_f0,abnormal-report score,SD,–,patients,59,29,2.2487,1.5234,2.9741,0.0,0.3647
+P4FCT_LN_L1_f0,abnormal-report score,SD,own age gap,alzheimer,36,29,2.4899,1.5648,3.4151,0.0,0.4625
+P4FCT_LN_L1_f0,abnormal-report score,SD,own age gap,ftd,23,29,1.803,0.7265,2.8794,0.0015,0.5351
+P4FCT_LN_L1_f0,abnormal-report score,SD,own age gap,patients,59,29,2.1964,1.4513,2.9416,0.0,0.3746
+P4FCT_LN_L1_f0,abnormal-report score,SD,ln(theta / alpha),alzheimer,36,29,1.2426,0.391,2.0941,0.0049,0.4257
+P4FCT_LN_L1_f0,abnormal-report score,SD,ln(theta / alpha),ftd,23,29,1.1458,0.1413,2.1504,0.0263,0.4993
+P4FCT_LN_L1_f0,abnormal-report score,SD,ln(theta / alpha),patients,59,29,1.018,0.31,1.726,0.0054,0.356
+P4FCT_LN_L1_f0,abnormal-report score,SD,own age gap + ln(theta / alpha),alzheimer,36,29,1.1659,0.3245,2.0074,0.0074,0.4205
+P4FCT_LN_L1_f0,abnormal-report score,SD,own age gap + ln(theta / alpha),ftd,23,29,1.0632,0.0646,2.0617,0.0374,0.4961
+P4FCT_LN_L1_f0,abnormal-report score,SD,own age gap + ln(theta / alpha),patients,59,29,0.9329,0.2406,1.6253,0.0089,0.348
+P4FCT_LN_L1_f0,dementia score,SD,–,alzheimer,36,29,1.1977,0.6122,1.7833,0.0001,0.2928
+P4FCT_LN_L1_f0,dementia score,SD,–,ftd,23,29,1.1422,0.51,1.7745,0.0007,0.3145
+P4FCT_LN_L1_f0,dementia score,SD,–,patients,59,29,1.1593,0.6707,1.6479,0.0,0.2457
+P4FCT_LN_L1_f0,dementia score,SD,own age gap,alzheimer,36,29,0.9131,0.4063,1.4199,0.0006,0.2534
+P4FCT_LN_L1_f0,dementia score,SD,own age gap,ftd,23,29,0.8111,0.2572,1.3651,0.005,0.2754
+P4FCT_LN_L1_f0,dementia score,SD,own age gap,patients,59,29,0.8783,0.4809,1.2756,0.0,0.1998
+P4FCT_LN_L1_f0,dementia score,SD,ln(theta / alpha),alzheimer,36,29,1.11,0.3758,1.8442,0.0037,0.367
+P4FCT_LN_L1_f0,dementia score,SD,ln(theta / alpha),ftd,23,29,1.0069,0.3469,1.6668,0.0036,0.3281
+P4FCT_LN_L1_f0,dementia score,SD,ln(theta / alpha),patients,59,29,1.0071,0.4342,1.5801,0.0008,0.2881
+P4FCT_LN_L1_f0,dementia score,SD,own age gap + ln(theta / alpha),alzheimer,36,29,0.7518,0.1299,1.3737,0.0187,0.3108
+P4FCT_LN_L1_f0,dementia score,SD,own age gap + ln(theta / alpha),ftd,23,29,0.6428,0.102,1.1836,0.0209,0.2687
+P4FCT_LN_L1_f0,dementia score,SD,own age gap + ln(theta / alpha),patients,59,29,0.6962,0.251,1.1414,0.0026,0.2238
+P4FCT_LN_L1_f0,age gap,years,–,alzheimer,36,29,5.2506,-0.143,10.6443,0.0562,2.6973
+P4FCT_LN_L1_f0,age gap,years,–,ftd,23,29,4.9503,-0.8295,10.7301,0.0915,2.8746
+P4FCT_LN_L1_f0,age gap,years,–,patients,59,29,5.015,0.4995,9.5306,0.0299,2.2707
+P4FCT_LN_L1_f0,age gap,years,abnormal-report score,alzheimer,36,29,5.1049,-1.2886,11.4984,0.1155,3.1963
+P4FCT_LN_L1_f0,age gap,years,abnormal-report score,ftd,23,29,4.2939,-2.2323,10.8201,0.192,3.244
+P4FCT_LN_L1_f0,age gap,years,abnormal-report score,patients,59,29,4.2235,-0.7998,9.2469,0.0982,2.5256
+P4FCT_LN_L1_f0,age gap,years,dementia score,alzheimer,36,29,-0.379,-5.4863,4.7283,0.8825,2.5533
+P4FCT_LN_L1_f0,age gap,years,dementia score,ftd,23,29,-0.433,-6.3015,5.4355,0.8826,2.9171
+P4FCT_LN_L1_f0,age gap,years,dementia score,patients,59,29,-0.1639,-4.3553,4.0274,0.9382,2.1073
+P4FCT_LN_L1_f0,age gap of P4Fens + REVEens,years,–,alzheimer,36,29,6.2164,1.5276,10.9052,0.0102,2.3448
+P4FCT_LN_L1_f0,age gap of P4Fens + REVEens,years,–,ftd,23,29,4.7175,-0.8157,10.2507,0.0929,2.752
+P4FCT_LN_L1_f0,age gap of P4Fens + REVEens,years,–,patients,59,29,5.3414,1.1856,9.4973,0.0124,2.0898
+P4FCT_LN_L1_f0,age gap of P4Fens + REVEens,years,abnormal-report score,alzheimer,36,29,5.8118,-0.1594,11.7831,0.0562,2.9852
+P4FCT_LN_L1_f0,age gap of P4Fens + REVEens,years,abnormal-report score,ftd,23,29,3.5093,-2.5299,9.5484,0.2483,3.002
+P4FCT_LN_L1_f0,age gap of P4Fens + REVEens,years,abnormal-report score,patients,59,29,3.8097,-1.0124,8.6318,0.1199,2.4244
+P4FCT_LN_L1_f0,age gap of P4Fens + REVEens,years,dementia score,alzheimer,36,29,1.5415,-3.3342,6.4172,0.5295,2.4375
+P4FCT_LN_L1_f0,age gap of P4Fens + REVEens,years,dementia score,ftd,23,29,-0.7158,-6.8425,5.4109,0.8152,3.0455
+P4FCT_LN_L1_f0,age gap of P4Fens + REVEens,years,dementia score,patients,59,29,0.7781,-3.3585,4.9147,0.7093,2.0798

@@ -938,10 +938,13 @@ Open for a decision, none started:
   less reason for it: it would lose more accuracy through its size, and the population part for dementia is
   0.
 - The steps left open in `docs/healthy_scale_followup.md`: a diagnosis score next to the age gap, and the
-  check against dementia severity on the AHEPA cohort. The check was run on 15 Dec (`docs/ahepa_severity_check.md`, inference only):
-  on AHEPA the healthy-trained model does not change the Alzheimer's gap against the clinic's controls
-  either (−0.3 years [−2.0, +1.4] against its control), the gap does not follow the MMSE score inside the
-  patients, and the cohort is too small to rule a relation out.
+  check against dementia severity on the AHEPA cohort. The check was run on 15 Dec
+  (`docs/ahepa_severity_check.md`, inference only): on AHEPA the healthy-trained model does not change the
+  Alzheimer's gap against the clinic's controls either (−0.3 years [−2.0, +1.4] against its control), the
+  gap does not follow the MMSE score inside the patients, and the cohort is too small to rule a relation
+  out. The diagnosis score was tried there on 16 Dec (Section 4 of that document): the pathology head of
+  the status-cascade models separates the patients from the controls better than the age gap, and its
+  dementia output accounts for the whole gap difference.
 
 ### Table 8.13. Files
 

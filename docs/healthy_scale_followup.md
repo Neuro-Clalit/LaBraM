@@ -59,7 +59,10 @@ Both use stored predictions and features, again without a training run:
   The AHEPA check was run on 15 Dec (`docs/ahepa_severity_check.md`): patients with Alzheimer's disease lie
   6.2 years [+1.5, +10.9] above the clinic's controls with the best model, the gap does not follow the
   MMSE score inside the patients (−0.20 years per point lost [−1.07, +0.67]), and 59 patients are too
-  few to rule a relation out.
+  few to rule a relation out. The diagnosis score was tried there on 16 Dec (Section 4 of that document):
+  the abnormal-report and dementia outputs of the pathology head separate the patients from the controls
+  better than the age gap (area under the ROC curve 0.85 and 0.74 against 0.70), the dementia output
+  accounts for the whole gap difference, and neither follows the MMSE score.
 
 ## 1. Aim and the three proposals
 
@@ -1328,7 +1331,10 @@ Harvard, out of fold, plain model unless stated. Numbers from Tables 5.5 to 5.8 
    (`healthy_scale.within_tracking`): 0.77 years per year for the plain model and 0.95 for the healthy
    trajectory on Harvard.
 4. Not started, for a decision:
-   * a diagnosis score reported next to the age gap (item 6 of Section 4.2);
+   * a diagnosis score reported next to the age gap (item 6 of Section 4.2). First test on 16 Dec on the
+     AHEPA cohort with the two fold-0 models that have a pathology head (`docs/ahepa_severity_check.md`,
+     Section 4, inference only): the head's scores hold what the age gap says about the patients and
+     more, and are not graded by the MMSE score. One cohort of 88 people; no model was changed;
    * a severity check in the clinic cohort: AHEPA lists a cognitive score (MMSE) for each of its 59
      patients, so whether the gap grows with the severity of a clinically diagnosed dementia can be
      tested on stored predictions, without training. Done on 15 Dec, `docs/ahepa_severity_check.md`:

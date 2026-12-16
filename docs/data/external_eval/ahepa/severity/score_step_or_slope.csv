@@ -1,0 +1,5 @@
+score,n,step_est,step_lo,step_hi,step_p,step_se,slope_est,slope_lo,slope_hi,slope_p,slope_se,proportional_slope,proportional_inside
+"abnormal-report score, P4FC fold 0",88,1.5442,0.2825,2.8059,0.0171,0.6343,0.0567,-0.0403,0.1536,0.2482,0.0487,0.2019,False
+"dementia score, P4FC fold 0",88,1.0624,0.1519,1.9728,0.0228,0.4578,-0.0034,-0.0682,0.0613,0.916,0.0326,0.0976,False
+"abnormal-report score, P4FCT fold 0",88,1.8274,0.4988,3.1559,0.0076,0.668,0.0411,-0.0636,0.1458,0.4371,0.0526,0.2136,False
+"dementia score, P4FCT fold 0",88,1.1438,0.1807,2.1069,0.0205,0.4842,0.0015,-0.0717,0.0748,0.9673,0.0368,0.1101,False

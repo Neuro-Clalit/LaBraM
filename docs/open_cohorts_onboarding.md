@@ -223,7 +223,9 @@ The pooled row is the inverse-variance weighted mean of the two cohorts' estimat
   −0.12 (frontotemporal), with MoCA −0.04 and −0.14, with UPDRS +0.09 and −0.06 (P4 ensemble; all p > 0.1).
   For AHEPA this was repeated on 15 Dec with the current models, a slope in years per MMSE point, two severity
   tiers and classical slowing measures (`docs/ahepa_severity_check.md`): no relation to the score, and too few
-  patients to rule one out.
+  patients to rule one out. Section 4 of that document (16 Dec) scores the abnormal-report and dementia outputs of
+  the two models with a pathology head on AHEPA: they separate the patients from the controls better than the age
+  gap and do not follow the MMSE score either.
 
 Cautions. The groups are small, each estimate rests on one cohort's controls (28 to 49 people), and Section 6 shows
 that the models are outside their reliable range on these cohorts; a contrast inside a cohort removes a shift common to

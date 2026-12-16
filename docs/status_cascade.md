@@ -465,3 +465,10 @@ that phase was not looked into.
 - Folds 1–4 are not started. For the age error alone they are not worth their cost (four jobs of about 17 h
   each, expected gain 0). They would be worth running only if the combined age and status model is wanted
   as an ensemble member, and that is better decided after the `P4FA_LN_L1` result.
+- First check of the pathology head outside the hospital data (16 Dec, inference only;
+  `docs/ahepa_severity_check.md`, Section 4). On the AHEPA memory-clinic cohort (36 patients with
+  Alzheimer's disease, 23 with frontotemporal dementia, 29 controls) the abnormal-report output of the two
+  runs separates patients from controls with an area under the ROC curve of 0.85 and 0.84 and the dementia
+  output with 0.74 and 0.76, against 0.70 and 0.67 for the runs' own age gap. Dementia is the only
+  diagnosis group that is clearly raised in these patients. Neither output follows the patients' MMSE
+  score. `scripts/eval_age_by_cohort.py --class-probs` returns the class probabilities per recording.

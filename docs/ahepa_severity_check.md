@@ -1,8 +1,8 @@
 # Does the brain-age gap grow with the severity of a diagnosed dementia? A check on the AHEPA clinic cohort
 
-Branch `healthy-trained-age`, 15 Dec 2026. Analysis and inference only: no model was trained, tuned or
-selected for it. It is the step left open in Section 7 of `docs/healthy_scale_followup.md` and Section 8.8
-of `docs/healthy_trained_age.md`.
+Branch `healthy-trained-age`, 15 Dec 2026; Section 4, the scores of the pathology head, was added on 16 Dec.
+Analysis and inference only: no model was trained, tuned or selected for it. It is the step left open in
+Section 7 of `docs/healthy_scale_followup.md` and Section 8.8 of `docs/healthy_trained_age.md`.
 
 **Question.** In the hospital data a dementia code gives a gap of 2 to 3 years, and no training variant has
 raised it. The AHEPA memory-clinic cohort has clinically diagnosed patients, controls from the same clinic
@@ -27,8 +27,17 @@ larger in patients with a lower score.
   in Alzheimer's disease than in the controls and does not follow the score inside the patients either
   (partial correlation +0.03; Table 3.9). The gap is unrelated to these slowing measures (Table 3.11).
 
-**Decision.** The plain model stays as it is; no training run follows from this check. Two inference-only
-steps are proposed in Section 5, none started.
+- **The pathology head separates the patients better than the age gap, and it is not graded either**
+  (Section 4, added 16 Dec). Two fold-0 models have a pathology head next to the age head. Its
+  abnormal-report score separates patients from controls with an area under the ROC curve of 0.85 and 0.84,
+  its dementia score with 0.74 and 0.76, the age gap with 0.67 to 0.71 (Table 4.1). With the dementia score
+  held fixed, the patients' age gap is no longer distinguishable from the controls' (Table 4.7). Neither
+  score follows the MMSE score, and for both a growth in proportion to the points lost is rejected
+  (Table 4.5).
+
+**Decision.** The plain model stays as it is; no training run follows from this check. Of the two
+inference-only steps proposed in Section 6, the first is done (Section 4); the second, a larger dementia
+cohort, is not started.
 
 ## 1. Cohort and models
 
@@ -71,7 +80,8 @@ statistics of its own run, and an ensemble is the mean of its fold models.
 | P4FH fold 0 | the same recipe on the 29,194 healthy-like training recordings (Section 7 there) | 1 |
 
 P4ens was scored on 17 Nov; the other models on 15 Dec with the same settings
-(`scripts/external_runs/ahepa_severity.sh score`).
+(`scripts/external_runs/ahepa_severity.sh score`). Section 4 adds two fold-0 models with a pathology head,
+scored on 16 Dec in the same way.
 
 ## 2. Method
 
@@ -427,7 +437,253 @@ group, for the patients), with p in brackets; 29 controls, 59 patients.
 | P4FR fold 0 | −0.13 (0.52) | +0.09 (0.50) | −0.19 (0.33) | +0.01 (0.94) | +0.01 (0.95) | −0.10 (0.48) |
 | P4FH fold 0 | −0.05 (0.81) | +0.02 (0.90) | −0.21 (0.30) | −0.11 (0.40) | −0.05 (0.82) | −0.01 (0.94) |
 
-## 4. Reading
+## 4. The diagnosis score of the pathology head
+
+Added on 16 Dec, inference only. Two fold-0 models have a pathology head next to the age head, the status
+cascade runs `P4FC_LN_L1` and `P4FCT_LN_L1` (`docs/status_cascade.md`). For every recording the head gives
+the probability of an abnormal EEG report and of 17 diagnosis groups, one of them dementia. The two runs
+share the design of that head (the age loss does not reach it in either), so the second serves as a repeat
+of the first. On the Harvard test split the dementia output separates recordings with a dementia code from
+the other recordings with a known health record with a ROC area of 0.83 in both runs, and the report output
+has 0.88 and 0.89 (`docs/data/status_cascade/class_auc_test.csv`).
+
+Both runs were scored on AHEPA as the other models (`scripts/eval_age_by_cohort.py --class-probs`, which
+now also returns the class probabilities of a recording-level model). The head has never seen this cohort
+and nothing was fitted on it.
+
+### 4.1 Method
+
+For class $c$ (abnormal report, dementia) the head gives recording $r$ a probability $p_r^c$: the sigmoid
+of its output for that class, computed once per recording from all windows, which the model pools itself.
+The diagnosis score is the logit of that probability, in units of the controls' standard deviation as in
+Eq. (2.14):
+
+$$ \ell_r^c = \ln \frac{p_r^c}{1 - p_r^c} \tag{4.1} $$
+
+$$ z_r^c = \frac{\ell_r^c - \operatorname{mean}_{\text{controls}}(\ell^c)}{\operatorname{sd}_{\text{controls}}(\ell^c)} \tag{4.2} $$
+
+How well a measure $v$ separates a patient group $P$ from the controls $C$ is the area under the ROC curve,
+the share of patient–control pairs in which the patient has the higher value, ties counted half
+(`auc`):
+
+$$ A = \frac{1}{n_P\,n_C} \sum_{i \in P} \sum_{j \in C} \Big( \mathbb{1}[v_i > v_j] + \tfrac12\,\mathbb{1}[v_i = v_j] \Big) \tag{4.3} $$
+
+Its interval is the 2.5 to 97.5 percentile range over 2,000 resamples of the people of each group
+(`auc_ci`); for the difference of two measures' areas both are computed on the same resampled people
+(`auc_difference`). 0.5 is chance.
+
+The scores take the place of the gap in Eqs. (2.2), (2.3), (2.7) and (2.8). To see what one measure adds to
+another, Eq. (2.2) is fitted with the other measure $w$ held fixed (`group_gap(..., given=)`), with one
+such term per measure when two are held fixed:
+
+$$ v_r = b_0 + b_1 x_r + b_2 (a_r - \bar a) + b_3 m_r + b_4 w_r + \varepsilon_r \tag{4.4} $$
+
+$x_r$, $a_r$ and $m_r$ are the group indicator, age and sex of Eq. (2.2), and $w_r$ is in standard
+deviations of the controls. $b_1$ is then the patients' difference from controls of the same age and sex
+and the same $w$.
+
+### 4.2 Separation of patients and controls
+
+The abnormal-report score separates the patients from the controls best: an area of 0.85 and 0.84 for all
+patients in the two runs, and 0.88 and 0.87 for Alzheimer's disease (Table 4.1, Figure 4.1). The dementia
+score reaches 0.74 and 0.76, the theta / alpha ratio 0.78 and the age gap 0.67 to 0.71.
+
+On the same people the abnormal-report score is better than the age gap of its own model, by 0.15 and 0.16
+for all patients and 0.22 and 0.23 for Alzheimer's disease; the intervals exclude 0 (Table 4.2). The
+dementia score is not shown to be better than the gap (+0.04 and +0.09, intervals include 0), and neither
+score is shown to be better than the theta / alpha ratio. For frontotemporal dementia all measures lie
+between 0.72 and 0.78 and none differs from another.
+
+The head is specific in one respect: of its 17 diagnosis groups dementia is the only one that is clearly
+raised in these patients (Table 4.3). Stroke follows with 0.63 and 0.58. Several groups are rated less
+likely in the patients than in the controls, most clearly anxiety, brain injury, bipolar disorder, substance
+use and multiple sclerosis; why was not looked into. The dementia probability itself stays small: on average
+0.03 in the controls and 0.08 to 0.09 in the patient groups. On the Harvard test split 518 of the 6,924
+recordings with a known health record (7 %) have a dementia code, so the head has learned a low base rate.
+It ranks people; it does not diagnose them.
+
+### Table 4.1. Area under the ROC curve per measure (`score_auc.csv`)
+
+$A$ of Eq. (4.3) with its interval, for 36 / 23 / 59 patients against 29 controls. Age gap: Eq. (2.1);
+theta / alpha ratio: Eq. (2.12); scores: Eq. (4.1).
+
+| measure | Alzheimer's against controls | frontotemporal against controls | all patients against controls |
+|---|---:|---:|---:|
+| age gap, P4Fens + REVEens | 0.68 [0.55, 0.81] | 0.75 [0.61, 0.88] | 0.71 [0.59, 0.81] |
+| age gap, P4FC fold 0 | 0.67 [0.53, 0.80] | 0.74 [0.60, 0.88] | 0.70 [0.58, 0.80] |
+| age gap, P4FCT fold 0 | 0.64 [0.50, 0.78] | 0.73 [0.59, 0.87] | 0.67 [0.55, 0.78] |
+| ln(theta / alpha) | 0.80 [0.68, 0.90] | 0.76 [0.63, 0.88] | 0.78 [0.67, 0.88] |
+| dementia score, P4FC fold 0 | 0.75 [0.63, 0.86] | 0.72 [0.57, 0.85] | 0.74 [0.62, 0.84] |
+| dementia score, P4FCT fold 0 | 0.76 [0.64, 0.87] | 0.77 [0.63, 0.88] | 0.76 [0.65, 0.86] |
+| abnormal-report score, P4FC fold 0 | 0.88 [0.79, 0.96] | 0.78 [0.64, 0.91] | 0.85 [0.75, 0.92] |
+| abnormal-report score, P4FCT fold 0 | 0.87 [0.78, 0.95] | 0.78 [0.64, 0.91] | 0.84 [0.74, 0.91] |
+
+### Table 4.2. Difference between two measures' areas on the same people (`score_auc_difference.csv`)
+
+First minus second measure, Eq. (4.3), with a paired bootstrap interval.
+
+| difference of two areas | Alzheimer's against controls | frontotemporal against controls | all patients against controls |
+|---|---:|---:|---:|
+| abnormal-report score − own age gap, P4FC fold 0 | +0.22 [+0.06, +0.37] | +0.04 [−0.17, +0.24] | +0.15 [+0.01, +0.29] |
+| dementia score − own age gap, P4FC fold 0 | +0.08 [−0.05, +0.21] | −0.02 [−0.16, +0.11] | +0.04 [−0.06, +0.14] |
+| abnormal-report score − dementia score, P4FC fold 0 | +0.13 [−0.01, +0.28] | +0.06 [−0.14, +0.26] | +0.11 [−0.04, +0.25] |
+| abnormal-report score − ln(theta / alpha), P4FC fold 0 | +0.09 [−0.00, +0.17] | +0.02 [−0.11, +0.15] | +0.06 [−0.03, +0.16] |
+| dementia score − ln(theta / alpha), P4FC fold 0 | −0.05 [−0.21, +0.11] | −0.04 [−0.23, +0.16] | −0.05 [−0.20, +0.10] |
+| abnormal-report score − own age gap, P4FCT fold 0 | +0.23 [+0.07, +0.39] | +0.06 [−0.16, +0.26] | +0.16 [+0.02, +0.31] |
+| dementia score − own age gap, P4FCT fold 0 | +0.12 [−0.01, +0.25] | +0.04 [−0.12, +0.19] | +0.09 [−0.02, +0.19] |
+| abnormal-report score − dementia score, P4FCT fold 0 | +0.11 [−0.04, +0.26] | +0.02 [−0.18, +0.22] | +0.07 [−0.07, +0.22] |
+| abnormal-report score − ln(theta / alpha), P4FCT fold 0 | +0.07 [−0.01, +0.15] | +0.02 [−0.12, +0.15] | +0.05 [−0.04, +0.14] |
+| dementia score − ln(theta / alpha), P4FCT fold 0 | −0.04 [−0.20, +0.12] | +0.00 [−0.17, +0.18] | −0.02 [−0.17, +0.12] |
+
+### Figure 4.1. Area under the ROC curve per measure
+
+$A$ of Eq. (4.3) for Alzheimer's disease and for frontotemporal dementia against the 29 controls; points are
+estimates, lines 95 % intervals. The vertical line marks chance.
+
+![Figure 4.1](figures/ahepa_severity/auc_per_measure.png)
+
+### Table 4.3. Every class of the pathology head (`score_classes.csv`)
+
+Per run: mean probability in the controls / Alzheimer's disease / frontotemporal dementia, and $A$ of
+Eq. (4.3) for all patients against the controls. Sorted by the first run's area.
+
+| class | mean probability, P4FC fold 0 | area, P4FC fold 0 | mean probability, P4FCT fold 0 | area, P4FCT fold 0 |
+|---|---:|---:|---:|---:|
+| status abnormal | 0.17 / 0.67 / 0.53 | 0.85 [0.75, 0.92] | 0.15 / 0.68 / 0.52 | 0.84 [0.74, 0.91] |
+| dementia | 0.03 / 0.09 / 0.08 | 0.74 [0.62, 0.84] | 0.03 / 0.09 / 0.09 | 0.76 [0.65, 0.86] |
+| stroke | 0.05 / 0.07 / 0.08 | 0.63 [0.51, 0.75] | 0.06 / 0.07 / 0.08 | 0.58 [0.46, 0.71] |
+| electrographic seizure | 0.04 / 0.05 / 0.05 | 0.54 [0.42, 0.67] | 0.05 / 0.04 / 0.06 | 0.50 [0.37, 0.63] |
+| other | 0.02 / 0.03 / 0.04 | 0.52 [0.40, 0.64] | 0.02 / 0.03 / 0.04 | 0.51 [0.39, 0.63] |
+| movement and cerebellar disorders | 0.11 / 0.11 / 0.13 | 0.49 [0.38, 0.61] | 0.11 / 0.09 / 0.13 | 0.44 [0.33, 0.56] |
+| depression | 0.10 / 0.08 / 0.13 | 0.44 [0.32, 0.56] | 0.09 / 0.08 / 0.12 | 0.44 [0.32, 0.56] |
+| epilepsy | 0.11 / 0.09 / 0.12 | 0.43 [0.31, 0.55] | 0.10 / 0.07 / 0.10 | 0.39 [0.27, 0.51] |
+| headache disorders | 0.19 / 0.16 / 0.20 | 0.41 [0.30, 0.53] | 0.19 / 0.14 / 0.18 | 0.37 [0.25, 0.49] |
+| clinical seizure | 0.14 / 0.11 / 0.13 | 0.40 [0.29, 0.52] | 0.12 / 0.08 / 0.12 | 0.32 [0.21, 0.43] |
+| schizophrenia | 0.10 / 0.09 / 0.07 | 0.39 [0.27, 0.51] | 0.09 / 0.11 / 0.09 | 0.50 [0.38, 0.63] |
+| intracranial and spinal tumors | 0.07 / 0.03 / 0.05 | 0.35 [0.23, 0.47] | 0.07 / 0.03 / 0.06 | 0.35 [0.23, 0.46] |
+| sleep disorders | 0.21 / 0.16 / 0.19 | 0.33 [0.22, 0.45] | 0.21 / 0.14 / 0.20 | 0.31 [0.20, 0.42] |
+| ms | 0.03 / 0.02 / 0.02 | 0.28 [0.19, 0.39] | 0.03 / 0.01 / 0.02 | 0.29 [0.18, 0.40] |
+| substance | 0.23 / 0.13 / 0.19 | 0.28 [0.17, 0.39] | 0.21 / 0.15 / 0.15 | 0.39 [0.27, 0.52] |
+| bipolar | 0.14 / 0.07 / 0.09 | 0.25 [0.15, 0.37] | 0.20 / 0.08 / 0.12 | 0.20 [0.11, 0.31] |
+| tbi | 0.19 / 0.10 / 0.12 | 0.21 [0.13, 0.31] | 0.20 / 0.09 / 0.10 | 0.20 [0.12, 0.30] |
+| anxiety | 0.29 / 0.13 / 0.16 | 0.17 [0.10, 0.26] | 0.26 / 0.15 / 0.16 | 0.28 [0.17, 0.40] |
+
+### 4.3 Relation to the MMSE score
+
+Neither score follows the MMSE score inside the patients (Table 4.4, Figure 4.2). The slopes are between
+−0.02 and +0.02 standard deviations per point lost, the partial correlations between −0.07 and +0.03, and
+the more severe tier does not differ from the milder one.
+
+Unlike the age gap, the scores are precise enough for the joint model of Eq. (2.8) to decide between the
+two readings (Table 4.5). For all four scores the slope expected under a proportional growth lies outside
+the interval of the slope, and the step at an MMSE of 30 is positive: +1.06 [+0.15, +1.97] and
++1.14 [+0.18, +2.11] standard deviations for the dementia score. In this cohort the head's outputs are
+raised with the diagnosis and do not rise further with the points lost. The smallest slope the cohort could
+have found is 0.10 standard deviations per point for the dementia score and 0.17 for the abnormal-report
+score (Eq. (2.5), `score_severity_slope.csv`).
+
+### Table 4.4. The scores against the controls and against severity (`score_group_gap.csv`, `score_severity_slope.csv`, `score_tiers.csv`)
+
+As Table 3.9: Eqs. (2.2), (2.3), (2.4) and (2.7) with the score of Eq. (4.2) as the outcome, in standard
+deviations of the controls and standard deviations per point.
+
+| score | Alzheimer's − controls | frontotemporal − controls | slope per point lost, all patients | r all patients | p | r Alzheimer's | r frontotemporal | more severe − milder |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| abnormal-report score, P4FC fold 0 | +2.40 [+1.58, +3.23] | +1.74 [+0.70, +2.78] | +0.015 [−0.103, +0.133] | +0.03 | 0.80 | +0.03 | +0.07 | +0.50 [−0.59, +1.58] |
+| dementia score, P4FC fold 0 | +1.11 [+0.56, +1.67] | +0.89 [+0.26, +1.53] | −0.021 [−0.092, +0.050] | −0.07 | 0.55 | −0.03 | −0.11 | −0.29 [−0.96, +0.38] |
+| abnormal-report score, P4FCT fold 0 | +2.50 [+1.62, +3.37] | +1.86 [+0.77, +2.95] | −0.005 [−0.129, +0.120] | −0.01 | 0.94 | −0.02 | +0.06 | +0.48 [−0.66, +1.61] |
+| dementia score, P4FCT fold 0 | +1.20 [+0.61, +1.78] | +1.14 [+0.51, +1.77] | −0.006 [−0.081, +0.068] | −0.02 | 0.87 | +0.05 | −0.20 | −0.11 [−0.82, +0.60] |
+
+### Table 4.5. Step and slope for the scores (`score_step_or_slope.csv`)
+
+As Table 3.7, in standard deviations of the controls.
+
+| score | patients at an MMSE of 30 − controls | slope per point lost | slope if proportional | inside |
+|---|---:|---:|---:|---:|
+| abnormal-report score, P4FC fold 0 | +1.54 [+0.28, +2.81] | +0.057 [−0.040, +0.154] | +0.202 | no |
+| dementia score, P4FC fold 0 | +1.06 [+0.15, +1.97] | −0.003 [−0.068, +0.061] | +0.098 | no |
+| abnormal-report score, P4FCT fold 0 | +1.83 [+0.50, +3.16] | +0.041 [−0.064, +0.146] | +0.214 | no |
+| dementia score, P4FCT fold 0 | +1.14 [+0.18, +2.11] | +0.002 [−0.072, +0.075] | +0.110 | no |
+
+### Figure 4.2. The two scores against the MMSE score
+
+(a) Abnormal-report score and (b) dementia score of P4FC fold 0, Eq. (4.2), in standard deviations of the
+controls. Points, lines and sideways shift as in Figure 3.2; 88 people.
+
+![Figure 4.2](figures/ahepa_severity/scores_against_mmse.png)
+
+### 4.4 What the two scores read
+
+The abnormal-report score goes with slowing. Its partial correlation with the theta / alpha ratio is +0.41
+and +0.33 inside the controls and +0.79 and +0.78 inside the patients, and it is unrelated to the age gap
+(Table 4.6). With the theta / alpha ratio held fixed its difference between patients and controls falls by
+more than half and stays positive (from +2.13 to +0.91 and from +2.25 to +1.02 standard deviations;
+Table 4.7): it reads slowing and something beyond this one ratio.
+
+The dementia score goes with apparent age. At a given age, the people the head rates as dementia-like are
+those the age head rates as old: the partial correlation with the model's own age gap is +0.80 and +0.67
+inside the controls and +0.44 inside the patients, and it is unrelated to the theta / alpha ratio
+(Table 4.6). In these two models the age head is given the pathology head's probabilities, so such a
+relation could come from that wiring. It does not: the same holds for the age gap of P4Fens + REVEens,
+which has no pathology head (+0.79 and +0.71 inside the controls, +0.40 inside the patients).
+
+The two are not equivalent, though (Table 4.7). With the dementia score held fixed, the patients' age gap
+is no longer distinguishable from the controls': +0.7 years [−3.1, +4.5] and −0.2 years [−4.4, +4.0], from
++5.5 and +5.0 for the models' own gaps, and +1.1 and +0.8 years, from +5.3, for the gap of
+P4Fens + REVEens. With the age gap held fixed, two thirds to three quarters of the dementia score's
+difference remain (+0.68 and +0.88 standard deviations, intervals exclude 0). The dementia score holds what
+the age gap says about these patients and more; beyond the score, the gap no longer separates the groups.
+
+### Table 4.6. Partial correlation of the scores with the age gap and with slowing (`score_relations.csv`)
+
+Correlation of the residuals of the score, Eq. (4.1), and of the other measure after a fit on age and sex
+(and the patient group, for the patients), with p in brackets; 29 controls, 59 patients. Own age gap: the
+gap of the model the score comes from; P4Fens + REVEens has no pathology head.
+
+| score | own age gap, controls | own age gap, patients | age gap of P4Fens + REVEens, controls | age gap of P4Fens + REVEens, patients | ln(theta / alpha), controls | ln(theta / alpha), patients |
+|---|---:|---:|---:|---:|---:|---:|
+| abnormal-report score, P4FC fold 0 | −0.10 (0.63) | +0.16 (0.22) | −0.14 (0.48) | +0.22 (0.10) | +0.41 (0.036) | +0.79 (< 0.001) |
+| dementia score, P4FC fold 0 | +0.80 (< 0.001) | +0.44 (< 0.001) | +0.79 (< 0.001) | +0.40 (0.002) | +0.01 (0.98) | +0.10 (0.46) |
+| abnormal-report score, P4FCT fold 0 | −0.06 (0.76) | +0.07 (0.58) | −0.12 (0.54) | +0.16 (0.24) | +0.33 (0.091) | +0.78 (< 0.001) |
+| dementia score, P4FCT fold 0 | +0.67 (< 0.001) | +0.44 (< 0.001) | +0.71 (< 0.001) | +0.40 (0.002) | +0.03 (0.89) | +0.18 (0.18) |
+
+### Table 4.7. Patients against controls with another measure held fixed (`score_adjusted.csv`)
+
+$b_1$ of Eq. (4.4) for all 59 patients against the 29 controls; "–" = Eq. (2.2). Scores and held-fixed
+measures in standard deviations of the controls, the age gap in years. The last five rows take the age gap
+of P4Fens + REVEens as the outcome and hold a score of either run fixed.
+
+| measure | held fixed | all patients − controls | p |
+|---|---:|---:|---:|
+| abnormal-report score, P4FC fold 0 (SD) | – | +2.13 [+1.44, +2.81] | < 0.001 |
+| abnormal-report score, P4FC fold 0 (SD) | own age gap | +1.99 [+1.27, +2.71] | < 0.001 |
+| abnormal-report score, P4FC fold 0 (SD) | ln(theta / alpha) | +0.91 [+0.26, +1.56] | 0.007 |
+| abnormal-report score, P4FC fold 0 (SD) | own age gap + ln(theta / alpha) | +0.75 [+0.15, +1.35] | 0.015 |
+| dementia score, P4FC fold 0 (SD) | – | +1.03 [+0.55, +1.51] | < 0.001 |
+| dementia score, P4FC fold 0 (SD) | own age gap | +0.68 [+0.32, +1.05] | < 0.001 |
+| dementia score, P4FC fold 0 (SD) | ln(theta / alpha) | +0.94 [+0.42, +1.46] | < 0.001 |
+| dementia score, P4FC fold 0 (SD) | own age gap + ln(theta / alpha) | +0.58 [+0.20, +0.96] | 0.003 |
+| age gap, P4FC fold 0 (years) | – | +5.45 [+1.21, +9.70] | 0.012 |
+| age gap, P4FC fold 0 (years) | abnormal-report score | +3.78 [−1.04, +8.61] | 0.12 |
+| age gap, P4FC fold 0 (years) | dementia score | +0.72 [−3.08, +4.51] | 0.71 |
+| abnormal-report score, P4FCT fold 0 (SD) | – | +2.25 [+1.52, +2.97] | < 0.001 |
+| abnormal-report score, P4FCT fold 0 (SD) | own age gap | +2.20 [+1.45, +2.94] | < 0.001 |
+| abnormal-report score, P4FCT fold 0 (SD) | ln(theta / alpha) | +1.02 [+0.31, +1.73] | 0.005 |
+| abnormal-report score, P4FCT fold 0 (SD) | own age gap + ln(theta / alpha) | +0.93 [+0.24, +1.63] | 0.009 |
+| dementia score, P4FCT fold 0 (SD) | – | +1.16 [+0.67, +1.65] | < 0.001 |
+| dementia score, P4FCT fold 0 (SD) | own age gap | +0.88 [+0.48, +1.28] | < 0.001 |
+| dementia score, P4FCT fold 0 (SD) | ln(theta / alpha) | +1.01 [+0.43, +1.58] | < 0.001 |
+| dementia score, P4FCT fold 0 (SD) | own age gap + ln(theta / alpha) | +0.70 [+0.25, +1.14] | 0.003 |
+| age gap, P4FCT fold 0 (years) | – | +5.02 [+0.50, +9.53] | 0.030 |
+| age gap, P4FCT fold 0 (years) | abnormal-report score | +4.22 [−0.80, +9.25] | 0.098 |
+| age gap, P4FCT fold 0 (years) | dementia score | −0.16 [−4.36, +4.03] | 0.94 |
+| age gap of P4Fens + REVEens (years) | – | +5.34 [+1.19, +9.50] | 0.012 |
+| age gap of P4Fens + REVEens (years) | abnormal-report score, P4FC fold 0 | +3.23 [−1.59, +8.05] | 0.19 |
+| age gap of P4Fens + REVEens (years) | dementia score, P4FC fold 0 | +1.06 [−3.06, +5.17] | 0.61 |
+| age gap of P4Fens + REVEens (years) | abnormal-report score, P4FCT fold 0 | +3.81 [−1.01, +8.63] | 0.12 |
+| age gap of P4Fens + REVEens (years) | dementia score, P4FCT fold 0 | +0.78 [−3.36, +4.91] | 0.71 |
+
+## 5. Reading
 
 What the check shows:
 
@@ -445,6 +701,18 @@ What the check shows:
 4. **The recordings themselves show little grading.** Slowing is clearly present in the patients and is not
    related to their score. Part of the reason may be the cohort: 52 of the 59 patients score between 14
    and 24, a single MMSE score is a coarse measure of the disease stage, and there are 59 patients.
+5. **A diagnosis output reads these patients better than the age gap.** The abnormal-report score of the
+   pathology head separates them from the controls better than the same model's age gap (Table 4.2); it
+   reads slowing and something beyond the theta / alpha ratio. The dementia score separates them about as
+   well as that ratio. It accounts for the whole difference in age gap between patients and controls, while
+   the gap accounts for a quarter to a third of the score's difference (Table 4.7).
+6. **The dementia output and the age gap are close relatives.** At a given age, the people the head rates
+   as dementia-like are the people the age models rate as old, in the healthy controls too (partial
+   correlation 0.7 to 0.8; Table 4.6). This fits the finding on the hospital data that an age head treats a
+   dementia code as information about age (`docs/status_cascade.md`, Section 6).
+7. **No read-out is graded by the MMSE score here.** This holds for the gap, the slowing measures and both
+   scores. For the scores the cohort is large enough to reject a growth in proportion to the points lost
+   (Table 4.5): they say whether a person is a patient, not how far the disease has gone.
 
 What it does not show:
 
@@ -453,20 +721,31 @@ What it does not show:
   gap of zero" does not hold in this cohort; only the difference between its groups is interpretable.
 - The patients and controls may differ in more than the disease (alertness, medication). A comparison
   inside one clinic removes the recording chain, not these.
+- An area of 0.85 against the healthy controls of one clinic is not a diagnostic accuracy. The
+  abnormal-report score cannot tell a dementia from another cause of an abnormal EEG, and the dementia
+  probability stays below 0.1 on average in the patients.
+- The two models with a pathology head share recipe, training fold and head design. They are a repeat of
+  each other, not independent evidence, and no ensemble or other model with a pathology head was scored.
 
-## 5. Decision and next steps
+## 6. Decision and next steps
 
 - **No training run follows.** Nothing here supports another variant of training for a larger dementia
   gap, and the healthy-trained model stays not adopted.
 - **The severity question stays open for lack of data, not for lack of a model.** Deciding it needs
   roughly 350 patients with a severity score, or a cohort with ordered stages.
 
-Proposed, none started:
+- **For a pathology read-out, the pathology head goes next to the age gap.** On this cohort the head's
+  scores hold what the gap says about the patients and more (Section 4). This is the first test of the
+  "diagnosis score next to the age gap" left open in `docs/healthy_scale_followup.md`, and it supports it.
+  It rests on one cohort of 88 people and two fold-0 models.
 
-1. **The diagnosis score on AHEPA.** The status head of the multi-task models gives a dementia probability
-   per recording. Scoring it on AHEPA (inference only) would say whether an EEG diagnosis score separates
-   these patients better than the gap and whether it is graded by MMSE. It is the first test of the
-   "diagnosis score next to the age gap" left open in `docs/healthy_scale_followup.md`.
+Done:
+
+1. **The diagnosis score on AHEPA** (16 Dec, Section 4, inference only). The scores separate the patients
+   better than the gap and are not graded by the MMSE score.
+
+Proposed, not started:
+
 2. **A larger dementia cohort with severity information.** Two candidates, both found on PubMed and not yet
    checked for access terms or recording details: the BrainLat dataset, 780 participants with Alzheimer's
    disease, behavioural-variant frontotemporal dementia and other diseases and 250 controls, with cognitive
@@ -476,23 +755,27 @@ Proposed, none started:
    [doi:10.1016/j.neuroimage.2023.120054](https://doi.org/10.1016/j.neuroimage.2023.120054)). Either would
    go through the onboarding steps of the `onboard-eeg-dataset` skill as a test-only cohort.
 
-## 6. Reproduction
+## 7. Reproduction
 
-Table 6.1 lists the files.
+Table 7.1 lists the files.
 
 ```bash
-scripts/external_runs/ahepa_severity.sh score     # ten fold models + P4FR / P4FH on AHEPA, about 2 min on the GPU
+scripts/external_runs/ahepa_severity.sh score     # ten fold models + P4FR / P4FH, then the two models with a
+                                                  # pathology head (--class-probs); about 3 min on the GPU
 scripts/external_runs/ahepa_severity.sh tables    # scripts/ahepa_severity.py: tables, figures, tables.md
 pytest tests/test_ahepa_severity.py               # the estimators on a synthetic cohort with a planted slope
+pytest tests/test_external_eval.py -k class_probabilities   # class probabilities of a recording-level model
 ```
 
-### Table 6.1. Files
+### Table 7.1. Files
 
 | file | content |
 |---|---|
-| `scripts/ahepa_severity.py` | Eqs. (2.1)–(2.14), the tables and the two figures |
+| `scripts/ahepa_severity.py` | Eqs. (2.1)–(2.14) and (4.1)–(4.4), the tables and the four figures |
+| `scripts/eval_age_by_cohort.py --class-probs` | the class probabilities of a multi-task model per recording, for window and recording-level models |
 | `scripts/external_runs/ahepa_severity.sh` | scoring and the analysis in one runner |
-| `tests/test_ahepa_severity.py` | planted slope, step and model difference are recovered; band powers; the command line |
-| `docs/data/external_eval/ahepa/severity/*.csv` | one file per table, named in the table headings; `tables.md` = the tables as shown here |
-| `docs/figures/ahepa_severity/*.png` | Figures 3.1 and 3.2 |
+| `tests/test_ahepa_severity.py` | planted slope, step, model difference and score separation are recovered; band powers; Eq. (4.3); the command line |
+| `docs/data/external_eval/ahepa/severity/*.csv` | one file per table, named in the table headings (`score_*.csv` = Section 4); `tables.md` = the tables as shown here |
+| `docs/figures/ahepa_severity/*.png` | Figures 3.1, 3.2, 4.1 and 4.2 |
 | `/data/runs/heedb/external_eval/ahepa_severity_models.json` | predictions of every model per recording (outside git) |
+| `/data/runs/heedb/external_eval/ahepa_all_status.json` | age predictions and class probabilities of the two models with a pathology head (outside git) |

@@ -29,6 +29,23 @@ intervals from the t distribution:
 ``gap_marker.csv``      partial correlation of each model's gap with that marker;
 ``cohort.csv``, ``levels.csv``  the groups, and each model's error and mean gap per group.
 
+With ``--class-probs`` (the output of ``eval_age_by_cohort.py --class-probs`` for runs with a pathology head) the
+head's probability of an abnormal report and of dementia are treated the same way, as a diagnosis score = the
+logit of the probability in units of the controls' standard deviation:
+
+``score_auc.csv``       how well each measure separates a patient group from the controls (area under the ROC
+                        curve, bootstrap interval over people): the two scores, the age gap of the same model
+                        and of the primary model, and the theta / alpha ratio; ``score_auc_difference.csv`` =
+                        the difference between two measures' areas on the same people;
+``score_group_gap.csv``, ``score_severity_slope.csv``, ``score_tiers.csv``, ``score_step_or_slope.csv``
+                        the estimates above with a score as the outcome;
+``score_classes.csv``   every class of the head: mean probability per group and the area for patients against
+                        controls;
+``score_relations.csv`` partial correlation of each score with the model's own age gap and with the theta /
+                        alpha ratio;
+``score_adjusted.csv``  the patients' difference from the controls in one measure with another held fixed: a
+                        score given the age gap and / or the theta / alpha ratio, the age gap given a score.
+
 Nothing is fitted for the models: ages and scores only score.
 
     python scripts/ahepa_severity.py --cohort <cohort dir> --eval <eval json> --out docs/data/external_eval/ahepa/severity \\
@@ -46,7 +63,9 @@ from scipy import signal, stats
 MODELS = ["P4ens", "P4Fens", "REVEens", "P4Fens+REVEens", "P4F_LN_L1_f0", "P4FR_LN_L1_f0", "P4FH_LN_L1_f0"]
 PRIMARY = "P4Fens+REVEens"
 LABEL = {"P4Fens+REVEens": "P4Fens + REVEens", "P4F_LN_L1_f0": "P4F fold 0", "P4FR_LN_L1_f0": "P4FR fold 0",
-         "P4FH_LN_L1_f0": "P4FH fold 0"}
+         "P4FH_LN_L1_f0": "P4FH fold 0", "P4FC_LN_L1_f0": "P4FC fold 0", "P4FCT_LN_L1_f0": "P4FCT fold 0"}
+SCORES = {"status_abnormal": "abnormal-report score", "dementia": "dementia score"}   # class of the head -> name
+N_BOOT = 2000
 PAIRS = [("P4FH_LN_L1_f0", "P4FR_LN_L1_f0", "healthy-like − random draw (population)"),
          ("P4FR_LN_L1_f0", "P4F_LN_L1_f0", "random draw − all recordings (amount)"),
          ("P4FH_LN_L1_f0", "P4F_LN_L1_f0", "healthy-like − all recordings (total)"),
@@ -144,11 +163,12 @@ def _covariates(x: pd.DataFrame, group_term: bool) -> np.ndarray:
     return np.column_stack(cols)
 
 
-def group_gap(d: pd.DataFrame, y: pd.Series, group: str) -> dict:
-    """Eq. (2.2): the group against the controls at the same age and sex."""
+def group_gap(d: pd.DataFrame, y: pd.Series, group: str, given=()) -> dict:
+    """Eq. (2.2): the group against the controls at the same age and sex; ``given`` = further measures held
+    fixed as linear terms (Eq. (4.4))."""
     x = d[_mask(d, group) | (d["group"] == "control")]
     flag = (x["group"] != "control").to_numpy(float)
-    X = np.column_stack([flag, _covariates(x, False)])
+    X = np.column_stack([flag, _covariates(x, False)] + [g.loc[x.index].to_numpy(float) for g in given])
     beta, cov = ols(y.loc[x.index].to_numpy(float), X)
     out = contrast(beta, cov, np.eye(X.shape[1])[0], len(x) - X.shape[1])
     return {"n": int(flag.sum()), "controls": int((1 - flag).sum()), **out}
@@ -282,6 +302,200 @@ def gap_marker_table(d: pd.DataFrame, models: list) -> pd.DataFrame:
                 rows.append({"model": model, "marker": marker, "set": g, "n": len(x), "partial_r": r,
                              "p": float(2 * stats.t.sf(abs(t), dof))})
     return pd.DataFrame(rows)
+
+
+# ------------------------------------------------------------------------------------ diagnosis score
+def class_probabilities(d: pd.DataFrame, class_json: str) -> dict:
+    """``{model: (probabilities [person x class], age prediction)}`` of every run with class probabilities."""
+    out = {}
+    for model, res in json.load(open(class_json)).items():
+        test = res["splits"]["test"]
+        if "class_probs" not in test:
+            continue
+        names = [str(n).split("/")[-1] for n in res["class_names"]]
+        prob = pd.DataFrame.from_dict(test["class_probs"], orient="index", columns=names)
+        if not d.index.isin(prob.index).all():
+            raise ValueError(f"{model}: {int((~d.index.isin(prob.index)).sum())} recordings without class probabilities")
+        missing = [c for c in SCORES if c not in prob]
+        if missing:
+            raise ValueError(f"{model}: the head has no class {missing}")
+        out[model] = (prob.reindex(d.index), pd.Series(test["predictions"], dtype=float).reindex(d.index))
+    return out
+
+
+def logit(p):
+    p = np.clip(np.asarray(p, float), 1e-6, 1 - 1e-6)
+    return np.log(p / (1 - p))
+
+
+def auc(a: np.ndarray, b: np.ndarray) -> float:
+    """Eq. (4.3): the probability that a value of ``a`` exceeds a value of ``b``, ties counted half."""
+    rank = stats.rankdata(np.concatenate([a, b]))
+    return float((rank[:len(a)].sum() - len(a) * (len(a) + 1) / 2) / (len(a) * len(b)))
+
+
+def auc_ci(d: pd.DataFrame, y: pd.Series, group: str, n_boot: int = N_BOOT, seed: int = 0) -> dict:
+    """Area for a patient group against the controls, with a percentile interval from resampled people."""
+    a, b = y[_mask(d, group)].to_numpy(float), y[d["group"] == "control"].to_numpy(float)
+    rng = np.random.default_rng(seed)
+    boot = [auc(rng.choice(a, len(a)), rng.choice(b, len(b))) for _ in range(n_boot)]
+    lo, hi = np.percentile(boot, [2.5, 97.5])
+    return {"n": len(a), "controls": len(b), "est": auc(a, b), "lo": float(lo), "hi": float(hi)}
+
+
+def auc_difference(d: pd.DataFrame, y1: pd.Series, y2: pd.Series, group: str, n_boot: int = N_BOOT, seed: int = 0) -> dict:
+    """Area of ``y1`` minus area of ``y2`` on the same people; the interval resamples people, the same for both."""
+    pat, con = np.flatnonzero(_mask(d, group).to_numpy()), np.flatnonzero((d["group"] == "control").to_numpy())
+    v1, v2 = y1.to_numpy(float), y2.to_numpy(float)
+    rng = np.random.default_rng(seed)
+    boot = []
+    for _ in range(n_boot):
+        i, j = rng.choice(pat, len(pat)), rng.choice(con, len(con))
+        boot.append(auc(v1[i], v1[j]) - auc(v2[i], v2[j]))
+    lo, hi = np.percentile(boot, [2.5, 97.5])
+    return {"n": len(pat), "controls": len(con), "est": auc(v1[pat], v1[con]) - auc(v2[pat], v2[con]),
+            "lo": float(lo), "hi": float(hi)}
+
+
+def _partials(d: pd.DataFrame, a: pd.Series, b: pd.Series) -> list:
+    """Partial correlation of two measures given age and sex inside the controls, and given age, sex and group
+    inside the patients."""
+    rows = []
+    for name, x in [("controls", d[d["group"] == "control"]), ("patients", d[_mask(d, "patients")])]:
+        Z = _covariates(x, name == "patients")
+        r = partial_corr(a.loc[x.index].to_numpy(float), b.loc[x.index].to_numpy(float), Z)
+        dof = len(x) - Z.shape[1] - 1
+        t = r * np.sqrt(dof / max(1 - r ** 2, 1e-12))
+        rows.append({"set": name, "n": len(x), "partial_r": r, "p": float(2 * stats.t.sf(abs(t), dof))})
+    return rows
+
+
+def build_scores(d: pd.DataFrame, class_json: str, primary: str = PRIMARY, n_boot: int = N_BOOT) -> dict:
+    """Every ``score_*`` table; also adds the standardised scores to ``d`` as ``z_<class>_<model>``."""
+    probs = class_probabilities(d, class_json)
+    if not probs:
+        raise ValueError(f"{class_json}: no run with class probabilities (eval_age_by_cohort.py --class-probs)")
+    kinds, outcomes, classes, relations, adjusted, diffs = {}, {}, [], [], [], []
+    z_theta = standardise(d, "theta_alpha")
+    # the gap of a model without a pathology head: in the cascade the age head is given the class probabilities,
+    # so a relation between a score and the same model's gap could be one of construction
+    other_gap = {}
+    if f"pred_{primary}" in d:
+        other_gap[f"age gap of {_name(primary)}"] = d[f"pred_{primary}"] - d["age"]
+        kinds.setdefault("age gap", {})[f"age gap, {_name(primary)}"] = d[f"pred_{primary}"] - d["age"]
+    kinds.setdefault("slowing", {})[MARKERS["theta_alpha"]] = d["theta_alpha"]
+    for model, (prob, pred) in probs.items():
+        gap = pred - d["age"]
+        kinds.setdefault("age gap", {})[f"age gap, {_name(model)}"] = gap
+        raw = {cls: pd.Series(logit(prob[cls]), index=d.index) for cls in SCORES}     # Eq. (4.1)
+        pairs = [(SCORES["status_abnormal"], raw["status_abnormal"], "own age gap", gap),
+                 (SCORES["dementia"], raw["dementia"], "own age gap", gap),
+                 (SCORES["status_abnormal"], raw["status_abnormal"], SCORES["dementia"], raw["dementia"]),
+                 (SCORES["status_abnormal"], raw["status_abnormal"], MARKERS["theta_alpha"], d["theta_alpha"]),
+                 (SCORES["dementia"], raw["dementia"], MARKERS["theta_alpha"], d["theta_alpha"])]
+        diffs += [{"model": model, "first": a, "second": b, "group": g, **auc_difference(d, ya, yb, g, n_boot)}
+                  for a, ya, b, yb in pairs for g in GROUPS]
+        for cls, label in SCORES.items():
+            score = raw[cls]
+            kinds.setdefault(cls, {})[f"{label}, {_name(model)}"] = score
+            d[f"z_{cls}_{model}"] = standardise(d.assign(score=score), "score")        # Eq. (4.2)
+            outcomes[f"{label}, {_name(model)}"] = d[f"z_{cls}_{model}"]
+            for other, series in [("own age gap", gap), *other_gap.items(), (MARKERS["theta_alpha"], d["theta_alpha"])]:
+                relations += [{"model": model, "score": label, "with": other, **row} for row in _partials(d, score, series)]
+        z_gap = standardise(d.assign(gap=gap), "gap")
+        z = {cls: d[f"z_{cls}_{model}"] for cls in SCORES}
+        cases = [(SCORES[cls], z[cls], "SD", given) for cls in SCORES
+                 for given in [{}, {"own age gap": z_gap}, {MARKERS["theta_alpha"]: z_theta},
+                               {"own age gap": z_gap, MARKERS["theta_alpha"]: z_theta}]]
+        cases += [(name, y, "years", given) for name, y in [("age gap", gap), *other_gap.items()]
+                  for given in [{}] + [{SCORES[cls]: z[cls]} for cls in SCORES]]
+        for outcome, y, unit, given in cases:                                        # Eq. (4.4)
+            adjusted += [{"model": model, "outcome": outcome, "unit": unit, "given": " + ".join(given) or "–",
+                          "group": g, **group_gap(d, y, g, list(given.values()))} for g in GROUPS]
+        for cls in prob:
+            row = {"model": model, "class": cls}
+            row.update({f"mean_{g}": float(prob.loc[d["group"] == g, cls].mean()) for g in ["control", "alzheimer", "ftd"]})
+            classes.append({**row, **auc_ci(d, prob[cls], "patients", n_boot)})
+    measures = {name: y for kind in ["age gap", "slowing", "dementia", "status_abnormal"]
+                for name, y in kinds.get(kind, {}).items()}
+    rows = [{"measure": name, "group": g, **auc_ci(d, y, g, n_boot)} for name, y in measures.items() for g in GROUPS]
+    tables = {"score_auc": pd.DataFrame(rows), "score_auc_difference": pd.DataFrame(diffs),
+              "score_classes": pd.DataFrame(classes),
+              "score_relations": pd.DataFrame(relations), "score_adjusted": pd.DataFrame(adjusted)}
+    tables.update({f"score_{k}": v for k, v in analyse(d, outcomes, "score").items()})
+    return tables
+
+
+def _auc_cell(row) -> str:
+    return f"{row['est']:.2f} [{row['lo']:.2f}, {row['hi']:.2f}]"
+
+
+def markdown_scores(tables: dict) -> str:
+    out = []
+    a = tables["score_auc"]
+    out.append("score auc\n\n" + _md(
+        ["measure", "Alzheimer's against controls", "frontotemporal against controls", "all patients against controls"],
+        [[m] + [_auc_cell(a[(a["measure"] == m) & (a["group"] == g)].iloc[0]) for g in GROUPS]
+         for m in a["measure"].unique()]))
+    df = tables["score_auc_difference"]
+    rows = []
+    for (model, first, second), x in df.groupby(["model", "first", "second"], sort=False):
+        x = x.set_index("group")
+        rows.append([f"{first} − {second}, {_name(model)}"] + [_ci(x.loc[g]) for g in GROUPS])
+    out.append("score auc difference\n\n" + _md(
+        ["difference of two areas", "Alzheimer's against controls", "frontotemporal against controls",
+         "all patients against controls"], rows))
+    gg, ss, tt = tables["score_group_gap"], tables["score_severity_slope"], tables["score_tiers"]
+    rows = []
+    for score in gg["score"].unique():
+        g, s = gg[gg["score"] == score].set_index("group"), ss[ss["score"] == score].set_index("group")
+        t = tt[(tt["score"] == score) & (tt["group"] == "patients")].set_index("contrast")
+        rows.append([score, _ci(g.loc["alzheimer"]), _ci(g.loc["ftd"]), _ci(s.loc["patients"], 3),
+                     f"{s.loc['patients', 'partial_r']:+.2f}", _p(s.loc["patients", "p"]),
+                     f"{s.loc['alzheimer', 'partial_r']:+.2f}", f"{s.loc['ftd', 'partial_r']:+.2f}",
+                     _ci(t.loc["more severe − milder"])])
+    out.append("score severity\n\n" + _md(
+        ["score", "Alzheimer's − controls", "frontotemporal − controls", "slope per point lost, all patients",
+         "r all patients", "p", "r Alzheimer's", "r frontotemporal", "more severe − milder"], rows))
+    js = tables["score_step_or_slope"].set_index("score")
+    out.append("score step or slope\n\n" + _md(
+        ["score", "patients at an MMSE of 30 − controls", "slope per point lost", "slope if proportional", "inside"],
+        [[m, _ci(js.loc[m], prefix="step_"), _ci(js.loc[m], 3, prefix="slope_"),
+          f"{js.loc[m, 'proportional_slope']:+.3f}", "yes" if js.loc[m, "proportional_inside"] else "no"]
+         for m in js.index]))
+    c = tables["score_classes"]
+    models = list(c["model"].unique())
+    order = c[c["model"] == models[0]].sort_values("est", ascending=False)["class"]
+    rows = []
+    for cls in order:
+        row = [cls.replace("_", " ")]
+        for model in models:
+            x = c[(c["model"] == model) & (c["class"] == cls)].iloc[0]
+            row += [f"{x['mean_control']:.2f} / {x['mean_alzheimer']:.2f} / {x['mean_ftd']:.2f}", _auc_cell(x)]
+        rows.append(row)
+    out.append("score classes\n\n" + _md(
+        ["class"] + [f"{h}, {_name(m)}" for m in models for h in ("mean probability", "area")], rows))
+    adj = tables["score_adjusted"]
+    adj = adj[adj["group"] == "patients"]
+    rows, other = [], {}
+    for (model, outcome, unit), x in adj.groupby(["model", "outcome", "unit"], sort=False):
+        if outcome.startswith("age gap of "):          # another model's gap: one "–" row, then the scores of each run
+            for _, g in x.iterrows():
+                held = g["given"] if g["given"] == "–" else f"{g['given']}, {_name(model)}"
+                other.setdefault((f"{outcome} ({unit})", held), [f"{outcome} ({unit})", held, _ci(g), _p(g["p"])])
+            continue
+        rows += [[f"{outcome}, {_name(model)} ({unit})", g["given"], _ci(g), _p(g["p"])] for _, g in x.iterrows()]
+    rows += list(other.values())
+    out.append("score adjusted\n\n" + _md(["measure", "held fixed", "all patients − controls", "p"], rows))
+    r = tables["score_relations"]
+    withs = list(r["with"].unique())
+    rows = []
+    for (model, score), x in r.groupby(["model", "score"], sort=False):
+        x = x.set_index(["with", "set"])
+        rows.append([f"{score}, {_name(model)}"] + [f"{x.loc[(w, s), 'partial_r']:+.2f} ({_p(x.loc[(w, s), 'p'])})"
+                                                   for w in withs for s in ["controls", "patients"]])
+    out.append("score relations\n\n" + _md(["score"] + [f"{w}, {s}" for w in withs for s in ["controls", "patients"]], rows))
+    return re.sub(r"(?<![0-9A-Za-z])-(?=[0-9])", "−", "\n".join(out))
 
 
 # ------------------------------------------------------------------------------------------- markdown
@@ -501,6 +715,62 @@ def figure_forest(tables, models, path):
     plt.close(fig)
 
 
+def figure_scores(d, tables, model, path):
+    """The two diagnosis scores of ``model`` against the MMSE score, as Figure 3.2."""
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    from labram.eval.age_plots import assert_max_columns, panel_labels
+
+    fig, axes = plt.subplots(1, 2, figsize=(14, 5.2))
+    ss = tables["score_severity_slope"]
+    for ax, (cls, label) in zip(axes, SCORES.items()):
+        slope = ss[(ss["score"] == f"{label}, {_name(model)}") & (ss["group"] == "patients")].iloc[0]
+        _scatter(ax, d, d[f"z_{cls}_{model}"], slope, f"{label}, SD of the controls", "SD")
+        ax.set_title(f"{label[0].upper()}{label[1:]}, {_name(model)}", fontsize=12, color="#222222")
+    fig.tight_layout(rect=(0, 0.07, 1, 1))
+    handles, labels = axes[0].get_legend_handles_labels()
+    fig.legend(handles, labels, frameon=False, fontsize=10, loc="lower center", ncol=5)
+    panel_labels(list(axes))
+    assert_max_columns(fig)
+    os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
+    fig.savefig(path, dpi=160)
+    plt.close(fig)
+
+
+def figure_auc(tables, path):
+    """Area under the ROC curve of every measure, Alzheimer's and frontotemporal dementia against the controls."""
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    from labram.eval.age_plots import assert_max_columns
+
+    a = tables["score_auc"]
+    measures = list(a["measure"].unique())
+    fig, ax = plt.subplots(figsize=(10, 0.62 * len(measures) + 1.9))
+    names = {"alzheimer": "Alzheimer's against controls", "ftd": "frontotemporal against controls"}
+    for k, g in enumerate(names):
+        x = a[a["group"] == g].set_index("measure").loc[measures]
+        yy = np.arange(len(measures)) + (k - 0.5) * 0.3
+        ax.hlines(yy, x["lo"], x["hi"], color=COLOR[g], linewidth=2, zorder=2)
+        ax.scatter(x["est"], yy, s=52, marker=SHAPE[g], color=COLOR[g], edgecolor="white", linewidth=1.0, zorder=3,
+                   label=names[g])
+    ax.axvline(0.5, color="#777777", linewidth=1)
+    ax.text(0.493, -0.62, "chance", fontsize=9.5, color="#555555", ha="right", va="center")
+    ax.set_yticks(np.arange(len(measures)), measures, fontsize=10.5, color="#222222")
+    ax.set_ylim(len(measures) - 0.4, -0.9)
+    ax.set_xlim(0.25, 1.0)
+    ax.set_xlabel("area under the ROC curve, Eq. (4.3)", fontsize=11, color="#333333")
+    ax.legend(frameon=False, fontsize=10, loc="upper center", bbox_to_anchor=(0.5, -0.13), ncol=2)
+    _style(ax)
+    ax.grid(axis="y", visible=False)
+    fig.tight_layout()
+    assert_max_columns(fig)
+    os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
+    fig.savefig(path, dpi=160)
+    plt.close(fig)
+
+
 # ----------------------------------------------------------------------------------------------- main
 def build(cohort: str, eval_json: str, models: list, pairs: list, trim_windows: int = TRIM_WINDOWS,
           primary: str = PRIMARY):
@@ -534,12 +804,17 @@ def main():
     ap.add_argument("--out", required=True)
     ap.add_argument("--figure", help="PNG of the gap and the slowing marker against MMSE; a forest plot goes next to it")
     ap.add_argument("--markdown")
+    ap.add_argument("--class-probs", help="eval_age_by_cohort.py --class-probs output of the runs with a pathology "
+                                          "head: adds the score_* tables and two figures")
+    ap.add_argument("--n-boot", type=int, default=N_BOOT)
     args = ap.parse_args()
     have = set(json.load(open(args.eval)))
     pairs = [p for p in PAIRS if p[0] in have and p[1] in have]
     if args.primary not in args.models:
         raise SystemExit(f"--primary {args.primary} must be one of --models")
     d, tables = build(args.cohort, args.eval, args.models, pairs, args.trim_windows, args.primary)
+    scores = build_scores(d, args.class_probs, args.primary, args.n_boot) if args.class_probs else {}
+    tables.update(scores)
     os.makedirs(args.out, exist_ok=True)
     for name, frame in tables.items():
         frame.round(4).to_csv(os.path.join(args.out, f"{name}.csv"), index=False)
@@ -548,6 +823,12 @@ def main():
         figure_scatter(d, tables, args.primary, args.figure)
         figure_forest(tables, args.models, os.path.join(os.path.dirname(args.figure), "gap_and_slope_per_model.png"))
     text = markdown(tables, args.models)
+    if scores:
+        text += "\n" + markdown_scores(scores)
+        if args.figure:
+            folder = os.path.dirname(args.figure)
+            figure_scores(d, scores, scores["score_classes"]["model"].iloc[0], os.path.join(folder, "scores_against_mmse.png"))
+            figure_auc(scores, os.path.join(folder, "auc_per_measure.png"))
     if args.markdown:
         open(args.markdown, "w").write(text)
     print(text)
