@@ -204,6 +204,11 @@ declare -A JOBS=(
   # covariances and the layer-normalised feature part; RECC adds the complexity block.
   [P4F_REC_L1]="$P4ARGS mil.feature_families=[\"bins\",\"covariance\",\"connectivity\"] mil.feature_extra=[\"green\"] mil.feature_norm=layernorm"
   [P4F_RECC_L1]="$P4ARGS mil.feature_families=[\"bins\",\"covariance\",\"connectivity\"] mil.feature_extra=[\"green\",\"complexity\"] mil.feature_norm=layernorm"
+  # Ablation of P4F_LN_L1: the LaBraM encoder frozen at labram-base, only the age head, the attention
+  # pool and the feature projection train (0.29 M of 6.1 M weights); same schedule, phases and split.
+  # Its counterpart without LaBraM weights (P4F_LN_SCR_L1) runs locally: run_local_p4f_ablation.sh.
+  #   ONLY=P4F_LN_FRZ_L1 FOLD=0 SPOT=false WORKERS=24 scripts/mil_runs/submit_grid.sh
+  [P4F_LN_FRZ_L1]="$P4ARGS mil.feature_norm=layernorm model.trainable_prefixes=[\"head.\",\"mil.\",\"window_feat.\"]"
   [W0]="${WARM[*]} ${WINDOW[*]}"
   [W1]="${WARM[*]} ${BAG[*]} mil.pool=mean mil.freeze_encoder_epochs=1"
   [W2]="${WARM[*]} ${BAG[*]} mil.pool=gated mil.score_input=q mil.freeze_encoder_epochs=1"
