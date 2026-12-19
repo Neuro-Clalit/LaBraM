@@ -1,0 +1,5 @@
+key,run,start_weights,encoder,feature_norm,layer_decay,trainable_weights,trained_on,train_hours,best_epoch,val_mae,test_mae
+P4F,P4F_L1,labram-base,all layers,none,0.65,6.1 M (all),local A10G,14.4,15,6.39,5.91
+P4F_LN,P4F_LN_L1 (reference),labram-base,all layers,layer norm,0.65,6.1 M (all),"SageMaker ml.g5.2xlarge, spot",22.3,15,6.38,5.87
+SCR,P4F_LN_SCR_L1,random (no LaBraM weights),all layers,layer norm,1.0 (off),6.1 M (all),local A10G,13.7,16,6.96,6.44
+FRZ,P4F_LN_FRZ_L1,labram-base,"frozen: only head, pool, feature projection train",layer norm,0.65,0.29 M of 6.1 M,SageMaker ml.g5.4xlarge,14.3,16,7.44,6.97

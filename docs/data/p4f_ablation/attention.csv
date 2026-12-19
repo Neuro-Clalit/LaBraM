@@ -1,0 +1,5 @@
+key,run,epoch,recordings,windows,eff_windows,eff_share,entropy,max_weight,top_weight_x_uniform,mae_attention,mae_uniform,rho_alpha_err,share_neg_rho,window_spread,attention_gain
+P4F,P4F_L1,15,7612,30,25.2,84,0.967,0.065,1.94,5.91,6.54,-0.17,62,6.75,0.63
+P4F_LN,P4F_LN_L1 (reference),15,7612,30,25.3,84,0.968,0.063,1.89,5.87,6.5,-0.15,60,6.62,0.63
+SCR,P4F_LN_SCR_L1,16,7612,30,23.5,78,0.954,0.072,2.17,6.44,7.53,-0.24,63,7.11,1.09
+FRZ,P4F_LN_FRZ_L1,16,7612,30,24.0,80,0.957,0.069,2.06,6.97,8.13,-0.25,65,6.92,1.16
