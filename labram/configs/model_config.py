@@ -213,7 +213,15 @@ class MultiTaskHeadConfig(ConfigBase):
     input is the known label instead of the predicted probability (unknown
     labels keep the prediction). At evaluation the status input is always the
     predicted probability, unless ``head.intervene(...)`` sets it
-    (``scripts/status_counterfactual.py``)."""
+    (``scripts/status_counterfactual.py``).
+
+    ``anchor`` (needs ``cascade``; healthy-anchored brain age,
+    ``docs/healthy_anchored_brain_age.md``): the linear age head becomes the
+    brain age on the healthy scale and the status term a correction to the
+    calendar age, switched by the class ``anchor_class`` of the targets
+    (1 = outside the healthy reference: abnormal report or a diagnosis;
+    ``multitask_targets_v3.npz``). Recordings outside the reference do not
+    train the linear age head; ``head.intervene(0.0)`` returns its output."""
     shared_dims: List[int] = field(default_factory=lambda: [256])
     age_dims: List[int] = field(default_factory=lambda: [128])
     abnormal_dims: List[int] = field(default_factory=lambda: [64])
@@ -223,6 +231,8 @@ class MultiTaskHeadConfig(ConfigBase):
     status_embed_dim: int = 16
     detach_status: bool = True
     teacher_forcing: float = 0.0
+    anchor: bool = False
+    anchor_class: str = "reference/outside"
 
 
 @dataclass
@@ -401,6 +411,8 @@ class FinetuneModelConfig(ConfigBase):
             mh = self.multitask_head
             if mh.cascade and self.age_input != "off":
                 raise ValueError("model.multitask_head.cascade is not supported with model.age_input")
+            if mh.anchor and not mh.cascade:
+                raise ValueError("model.multitask_head.anchor needs model.multitask_head.cascade=true")
             if mh.status_embed_dim < 1 or not 0.0 <= mh.teacher_forcing <= 1.0:
                 raise ValueError("model.multitask_head needs status_embed_dim >= 1 and "
                                  "teacher_forcing in [0, 1]")

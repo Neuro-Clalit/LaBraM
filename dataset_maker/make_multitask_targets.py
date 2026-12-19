@@ -37,6 +37,20 @@ which are per-patient ICD-10 codes:
         --extra-clinical /data/datasets/HEEDB/v4.1/cohorts/heedb_routine_v1/labels.parquet \\
         --extra-groups headache_disorders sleep_disorders intracranial_and_spinal_tumors \\
                        movement_and_cerebellar_disorders --name multitask_targets_v2.npz
+
+``--reference-class <file>`` instead copies an existing target file of the root
+and appends the class ``reference/outside``, the gate of the healthy-anchored
+head (``model.multitask_head.anchor``, ``docs/healthy_anchored_brain_age.md``):
+
+* 1 = outside the healthy reference: abnormal report, or a positive label in
+  any diagnosis group;
+* 0 = the healthy reference: normal report and no positive diagnosis group
+  (an unknown group does not count as positive, as in
+  ``scripts/age_by_pathology.py``);
+* NaN = unknown: no report and no positive diagnosis group.
+
+    python -m dataset_maker.make_multitask_targets /data/datasets/HEEDB/v4.1/cohorts/tuh_heedb_v1 \
+        --reference-class multitask_targets_v2.npz --name multitask_targets_v3.npz
 """
 import argparse
 import json
@@ -51,6 +65,38 @@ from dataset_maker.make_condition_features import DEFAULT_INDEX, DEFAULT_SHEET, 
 
 DEFAULT_NAME = "multitask_targets_v1.npz"
 GROUPS = [k for k in PATHOLOGY if k != "healthy_or_not_available"]
+REFERENCE_CLASS = "reference/outside"       # labram.layers.mlp_head.ANCHOR_CLASS
+
+
+def reference_class(targets, neutral=()):
+    """``[N]`` float32: 1 = outside the healthy reference (abnormal report or a
+    positive diagnosis group), 0 = inside (normal report, no positive group),
+    NaN = unknown (no report, no positive group). ``targets`` is ``[N, 1 + G]``
+    with the status first; ``neutral`` = column indices of diagnosis groups that
+    do not take a recording out of the reference."""
+    t = np.asarray(targets, np.float32)
+    cols = [k for k in range(t.shape[1]) if k not in set(neutral)]
+    positive = (np.nan_to_num(t[:, cols], nan=0.0) > 0).any(axis=1)
+    return np.where(positive, 1.0, np.where(t[:, 0] == 0, 0.0, np.nan)).astype(np.float32)
+
+
+def add_reference_class(root, source, out_name, neutral=()):
+    """``<root>/<source>`` with the class :data:`REFERENCE_CLASS` appended, written
+    as ``<root>/<out_name>`` (see the module doc). ``neutral`` = short names of
+    diagnosis groups that keep a recording in the reference."""
+    with np.load(os.path.join(root, source)) as z:
+        stems, targets, names = z["stems"], z["targets"].astype(np.float32), [str(n) for n in z["names"]]
+    if REFERENCE_CLASS in names:
+        raise ValueError(f"{source} already has the class {REFERENCE_CLASS}")
+    short = [n.split("/")[-1] for n in names]
+    unknown = sorted(set(neutral) - set(short[1:]))
+    if unknown:
+        raise ValueError(f"--reference-neutral: no diagnosis group {unknown} in {source} ({short[1:]})")
+    gate = reference_class(targets, [short.index(g) for g in neutral])
+    out = os.path.join(root, out_name)
+    targets = np.concatenate([targets, gate[:, None]], axis=1)
+    np.savez(out, stems=stems, targets=targets, names=np.array(names + [REFERENCE_CLASS]))
+    return out, targets
 
 
 def targets_for(stems, meta, clinical):
@@ -129,11 +175,22 @@ def main(argv=None):
                    help="a HEEDB cohort's labels.parquet, for the HEEDB recordings of a joint cohort")
     p.add_argument("--extra-groups", nargs="*", default=[],
                    help="HEEDB ICD-10 groups (icd_<name> columns) added as targets")
+    p.add_argument("--reference-class", default=None, metavar="FILE",
+                   help="append the class reference/outside to this target file of the root "
+                        "(written as --name); nothing else is rebuilt")
+    p.add_argument("--reference-neutral", nargs="*", default=[],
+                   help="with --reference-class: diagnosis groups that keep a recording in the reference")
     args = p.parse_args(argv)
-    clinical = tc.join_index(pd.read_parquet(args.index), tc.load_sheet(args.sheet))
-    extra = pd.read_parquet(args.extra_clinical) if args.extra_clinical else None
+    if args.reference_class and args.name == args.reference_class:
+        p.error("--reference-class needs another --name for the output")
+    if not args.reference_class:
+        clinical = tc.join_index(pd.read_parquet(args.index), tc.load_sheet(args.sheet))
+        extra = pd.read_parquet(args.extra_clinical) if args.extra_clinical else None
     for root in args.roots:
-        out, t = build(root, clinical, args.name, extra, tuple(args.extra_groups))
+        if args.reference_class:
+            out, t = add_reference_class(root, args.reference_class, args.name, tuple(args.reference_neutral))
+        else:
+            out, t = build(root, clinical, args.name, extra, tuple(args.extra_groups))
         names = list(np.load(out)["names"])
         known = np.isfinite(t)
         print(f"{out}: {len(t)} recordings")

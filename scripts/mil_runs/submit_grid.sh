@@ -116,6 +116,13 @@ CASC=(model.head_type=multitask data.multitask_targets=multitask_targets_v2.npz
   model.multitask_head.cascade=true 'model.multitask_head.shared_dims=[]' 'model.multitask_head.age_dims=[64]'
   'model.multitask_head.abnormal_dims=[128]' model.multitask_head.status_embed_dim=16
   loss.abnormal_weight=0.5 loss.pathology_weight=0.5 loss.pathology_reduction=present)
+# Healthy-anchored brain age (HABA, docs/healthy_anchored_brain_age.md): P4FCT_LN_L1 with the age
+# head split into b = the linear layer, trained as the brain age of the healthy reference (normal
+# report, no diagnosis), and d = the status term, a correction to the calendar age that only the
+# recordings outside the reference train: age = b + g * d, g = the class reference/outside of
+# multitask_targets_v3.npz (predicted where unknown). head.intervene(0) returns b.
+#   ONLY=P4FA_LN_L1 FOLD=0 SPOT=false WORKERS=24 scripts/mil_runs/submit_grid.sh
+ANCHOR=(model.multitask_head.anchor=true data.multitask_targets=multitask_targets_v3.npz)
 # P4 + one auxiliary codebook term (codebook_aux, labram/models/codebook_aux.py): the
 # encoder's patch tokens go through a frozen projection layer, the frozen VQNSP codebook
 # and (P4R) its frozen decoder, in the window phase and the joint phase. The projection
@@ -214,6 +221,7 @@ declare -A JOBS=(
   [P4F_LN_L1]="$P4ARGS mil.feature_norm=layernorm"
   [P4FC_LN_L1]="$P4ARGS mil.feature_norm=layernorm ${CASC[*]}"
   [P4FCT_LN_L1]="$P4ARGS mil.feature_norm=layernorm ${CASC[*]} model.multitask_head.teacher_forcing=0.5"
+  [P4FA_LN_L1]="$P4ARGS mil.feature_norm=layernorm ${CASC[*]} model.multitask_head.teacher_forcing=0.5 ${ANCHOR[*]}"
   # The recommended combination after the fold-0 candidate round: the handcrafted families the
   # trained model relies on (1 Hz bins, band covariances, connectivity), learned filter-bank
   # covariances and the layer-normalised feature part; RECC adds the complexity block.

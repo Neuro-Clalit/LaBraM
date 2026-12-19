@@ -1,0 +1,15 @@
+band,n,people,group
+18-29,883.0,835.0,reference
+30-39,414.0,397.0,reference
+40-49,341.0,330.0,reference
+50-59,375.0,367.0,reference
+60-69,377.0,363.0,reference
+70-79,286.0,273.0,reference
+80+,139.0,136.0,reference
+18-29,123.0,120.0,strict reference
+30-39,48.0,48.0,strict reference
+40-49,38.0,36.0,strict reference
+50-59,38.0,37.0,strict reference
+60-69,30.0,30.0,strict reference
+70-79,26.0,26.0,strict reference
+80+,16.0,15.0,strict reference

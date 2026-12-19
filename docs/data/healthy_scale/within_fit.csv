@@ -1,0 +1,21 @@
+readout,run,fit,people,alpha,unit
+within,P4F_f0,cross-fit,1409.6,0.1,8.284053170311921
+within,P4F_f0,whole fold,1762.0,1.0,10.908408407461504
+within,P4F_f1,cross-fit,1436.8,1.0,8.938317566250115
+within,P4F_f1,whole fold,1796.0,1.0,9.5021733655574
+within,P4F_f2,cross-fit,1437.6,1.0,8.732782843306927
+within,P4F_f2,whole fold,1797.0,0.1,6.567773133944269
+within,P4F_f3,cross-fit,1451.2,1.0,8.765410061812924
+within,P4F_f3,whole fold,1814.0,1.0,9.352729227013928
+within,P4F_f4,cross-fit,1498.4,0.1,8.777013271487403
+within,P4F_f4,whole fold,1873.0,0.1,7.223248158949691
+within_healthy,P4F_f0,cross-fit,98.4,10.0,81.40625767448176
+within_healthy,P4F_f0,whole fold,123.0,0.1,4.7802001615594785
+within_healthy,P4F_f1,cross-fit,94.4,0.1,9.587005419283773
+within_healthy,P4F_f1,whole fold,118.0,0.1,4.0947020991484715
+within_healthy,P4F_f2,cross-fit,92.8,1.0,7.434988717355521
+within_healthy,P4F_f2,whole fold,116.0,1.0,9.340417489558462
+within_healthy,P4F_f3,cross-fit,101.6,1.0,8.371824922165844
+within_healthy,P4F_f3,whole fold,127.0,1.0,11.741252077124123
+within_healthy,P4F_f4,cross-fit,104.8,1.0,7.2206181310188615
+within_healthy,P4F_f4,whole fold,131.0,1.0,8.733553478752608
