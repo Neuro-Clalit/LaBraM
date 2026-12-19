@@ -1926,7 +1926,7 @@ Twelve cohorts were converted with the training pipeline and scored. Cohorts wer
 \begin{table}[t]
 \centering
 \small
-\caption{Every scored cohort and its status. n: adult units (recordings, or sessions for TDBRAIN and Dortmund). MAE: P4F ensemble, years, all adults (MIPDB: P4 ensemble, not rescored). The numbers of the rejected cohorts are given as the evidence for the rejection, not as results.}
+\caption{Every scored cohort and its status. n: adult units (recordings, or sessions for TDBRAIN and Dortmund). MAE: P4F ensemble, years, all adults. The numbers of the rejected cohorts are given as the evidence for the rejection, not as results.}
 \resizebox{\textwidth}{!}{%
 \begin{tabular}{llllll}
 \toprule
@@ -1942,7 +1942,7 @@ NMT & 1,362 & 38.0 & 17.93 & rejected as an age benchmark & released band-limite
 AHEPA & 88 & 66.2 & 10.23 & rejected as an age benchmark & the 29 controls are predicted 8.8 years too young, cause unknown; fewer than 100 units; kept for the patient / control contrast (Table 36) \\
 Iowa Parkinson's & 149 & 69.3 & 10.64 & rejected as an age benchmark & the 49 controls are predicted 10.3 years too young, cause unknown; kept for the patient / control contrast (Table 36) \\
 Tel Aviv Parkinson's & 144 & 65.1 & 7.86 & rejected as an age benchmark & the 28 controls are predicted 5.9 years too young, cause unknown; kept for the patient / control contrast (Table 36) \\
-MIPDB, adults & 31 & 27.5 & 7.36 & rejected & too few: the 95 \% interval of the MAE is more than 4 years wide \\
+MIPDB, adults & 31 & 27.5 & 7.58 & rejected & too few: the 95 \% interval of the MAE is more than 4 years wide (5.75--9.87); every model predicts these young adults 5 to 10 years too old, and predicting their mean age gives 5.85 (\texttt{mipdb\_models.csv}) \\
 HBN, adults & — & — & — & rejected & a paediatric study whose adults span only 18--22 years; kept out of every report \\
 \bottomrule
 \end{tabular}

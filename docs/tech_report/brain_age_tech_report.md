@@ -1274,7 +1274,7 @@ Three things can be read from Table 40. First, the correction removes the trend 
 
 Twelve cohorts were converted with the training pipeline and scored. Cohorts were rejected as age benchmarks for three kinds of reason: (i) too few adult units for a stable estimate, (ii) a released signal whose band or scale differs from the training data in a way no model variant corrects, and (iii) healthy or normal-report subjects predicted with a cohort-wide offset of unknown cause. Table 41 lists every cohort with its status. Only adults are scored in every cohort: the training data has almost no patients under 18, and children are over-predicted by 10 years or more.
 
-**Table 41.** Every scored cohort and its status. n: adult units (recordings, or sessions for TDBRAIN and Dortmund). MAE: P4F ensemble, years, all adults (MIPDB: P4 ensemble, not rescored). The numbers of the rejected cohorts are given as the evidence for the rejection, not as results.
+**Table 41.** Every scored cohort and its status. n: adult units (recordings, or sessions for TDBRAIN and Dortmund). MAE: P4F ensemble, years, all adults. The numbers of the rejected cohorts are given as the evidence for the rejection, not as results.
 
 | cohort | n | age, mean | MAE | status | reason |
 |---|---|---|---|---|---|
@@ -1288,7 +1288,7 @@ Twelve cohorts were converted with the training pipeline and scored. Cohorts wer
 | AHEPA | 88 | 66.2 | 10.23 | rejected as an age benchmark | the 29 controls are predicted 8.8 years too young, cause unknown; fewer than 100 units; kept for the patient / control contrast (Table 36) |
 | Iowa Parkinson's | 149 | 69.3 | 10.64 | rejected as an age benchmark | the 49 controls are predicted 10.3 years too young, cause unknown; kept for the patient / control contrast (Table 36) |
 | Tel Aviv Parkinson's | 144 | 65.1 | 7.86 | rejected as an age benchmark | the 28 controls are predicted 5.9 years too young, cause unknown; kept for the patient / control contrast (Table 36) |
-| MIPDB, adults | 31 | 27.5 | 7.36 | rejected | too few: the 95 % interval of the MAE is more than 4 years wide |
+| MIPDB, adults | 31 | 27.5 | 7.58 | rejected | too few: the 95 % interval of the MAE is more than 4 years wide (5.75–9.87); every model predicts these young adults 5 to 10 years too old, and predicting their mean age gives 5.85 (`mipdb_models.csv`) |
 | HBN, adults | — | — | — | rejected | a paediatric study whose adults span only 18–22 years; kept out of every report |
 
 The three elderly disease cohorts share one failure: their healthy controls, 61 to 71 years old on average, are predicted 6 to 10 years too young, more than the age compression of Table 39 explains at that age (about −2 to −4 years). The cause has not been found, so the cohorts cannot measure accuracy; the difference between patients and controls of one cohort is not affected by a cohort-wide offset and remains usable (Section 6.4). NMT fails for a known reason, the band limit of the release: the same 1–35 Hz limit applied to Temple and Harvard recordings takes E2L from 5.3 to 12.6 years. The public datasets that were surveyed but not downloaded are listed in the project notes (`docs/tdbrain_onboarding.md`, Section 23).
