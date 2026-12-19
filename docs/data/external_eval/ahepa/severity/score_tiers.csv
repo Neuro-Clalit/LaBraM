@@ -1,0 +1,25 @@
+score,group,contrast,n,est,lo,hi,p,se
+"abnormal-report score, P4FC fold 0",patients,milder − controls,23,1.8466,0.9661,2.7271,0.0001,0.4427
+"abnormal-report score, P4FC fold 0",patients,more severe − controls,36,2.342,1.4702,3.2139,0.0,0.4383
+"abnormal-report score, P4FC fold 0",patients,more severe − milder,59,0.4954,-0.5892,1.5801,0.3662,0.5453
+"abnormal-report score, P4FC fold 0",alzheimer,milder − controls,8,2.3457,0.7701,3.9213,0.0042,0.7877
+"abnormal-report score, P4FC fold 0",alzheimer,more severe − controls,28,2.4237,1.4197,3.4277,0.0,0.5019
+"abnormal-report score, P4FC fold 0",alzheimer,more severe − milder,36,0.078,-1.7986,1.9546,0.934,0.9381
+"dementia score, P4FC fold 0",patients,milder − controls,23,1.1919,0.5681,1.8156,0.0003,0.3136
+"dementia score, P4FC fold 0",patients,more severe − controls,36,0.8987,0.3406,1.4568,0.0019,0.2806
+"dementia score, P4FC fold 0",patients,more severe − milder,59,-0.2931,-0.9627,0.3764,0.3864,0.3366
+"dementia score, P4FC fold 0",alzheimer,milder − controls,8,1.4891,0.5904,2.3877,0.0016,0.4493
+"dementia score, P4FC fold 0",alzheimer,more severe − controls,28,0.989,0.3524,1.6256,0.0029,0.3182
+"dementia score, P4FC fold 0",alzheimer,more severe − milder,36,-0.5001,-1.5291,0.529,0.335,0.5145
+"abnormal-report score, P4FCT fold 0",patients,milder − controls,23,1.9796,1.0421,2.9171,0.0001,0.4714
+"abnormal-report score, P4FCT fold 0",patients,more severe − controls,36,2.4582,1.5504,3.3661,0.0,0.4565
+"abnormal-report score, P4FCT fold 0",patients,more severe − milder,59,0.4787,-0.6576,1.615,0.4045,0.5713
+"abnormal-report score, P4FCT fold 0",alzheimer,milder − controls,8,2.3836,0.7348,4.0324,0.0053,0.8243
+"abnormal-report score, P4FCT fold 0",alzheimer,more severe − controls,28,2.5354,1.4817,3.5892,0.0,0.5268
+"abnormal-report score, P4FCT fold 0",alzheimer,more severe − milder,36,0.1518,-1.7902,2.0938,0.8763,0.9708
+"dementia score, P4FCT fold 0",patients,milder − controls,23,1.2203,0.6072,1.8334,0.0002,0.3083
+"dementia score, P4FCT fold 0",patients,more severe − controls,36,1.1119,0.5091,1.7146,0.0004,0.303
+"dementia score, P4FCT fold 0",patients,more severe − milder,59,-0.1084,-0.8202,0.6034,0.7627,0.3579
+"dementia score, P4FCT fold 0",alzheimer,milder − controls,8,1.2731,0.5525,1.9938,0.0008,0.3603
+"dementia score, P4FCT fold 0",alzheimer,more severe − controls,28,1.1724,0.4597,1.8851,0.0017,0.3563
+"dementia score, P4FCT fold 0",alzheimer,more severe − milder,36,-0.1007,-1.0264,0.8249,0.8284,0.4628

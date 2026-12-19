@@ -113,14 +113,16 @@ def _predict(model, dataset, ch_names, device, batch_size, to_scalar=None, sessi
 
 
 def _predict_bags(model, dataset, ch_names, device, mil_cfg, batch_size=12, channel_drop=None,
-                  num_workers=8, windows_out=None):
+                  num_workers=8, windows_out=None, logits_out=None):
     """Recording predictions of a MIL (bag) model: every recording's selected
     windows form one bag, pooled by the model's attention as in training's
     evaluation (``labram/train/train_mil.py::evaluate_bags``). Returns one
     (prediction, target, recording) per recording. ``windows_out`` (a dict of
     lists), when given, receives every window's ``recording``, ``slot``,
     ``minute``, attention weight ``alpha`` and own prediction ``window_pred``
-    (the head on its embedding; z-scored), as ``evaluate_bags`` saves them."""
+    (the head on its embedding; z-scored), as ``evaluate_bags`` saves them.
+    ``logits_out`` (a list), when given, receives the head's full output per
+    recording: ``[age, class logits]`` for a multi-task head."""
     from labram.data.bags import RecordingBagDataset, collate_bags
     from labram.train.train_mil import prepare
     if utils.get_world_size() > 1:
@@ -146,6 +148,8 @@ def _predict_bags(model, dataset, ch_names, device, mil_cfg, batch_size=12, chan
                 windows_out.setdefault("window_pred", []).extend(
                     wout.float().reshape(len(b_idx), -1)[:, 0].tolist())
             preds.append(out.float().reshape(len(y), -1)[:, 0].cpu())
+            if logits_out is not None:
+                logits_out.append(out.float().reshape(len(y), -1).cpu())
             targets.append(y.reshape(len(y), -1)[:, 0].float().cpu().clone())
             recs.extend(str(s) for s in stems)
     return torch.cat(preds).numpy(), torch.cat(targets).numpy(), recs
@@ -214,6 +218,14 @@ def _mean_by_recording(values, recs):
     return list(idx), [values[i].mean(axis=0) for i in idx.values()]
 
 
+def json_ready(result):
+    """``evaluate_run``'s result with the class probabilities as lists (JSON has no arrays)."""
+    for split in result.get("splits", {}).values():
+        if "class_probs" in split:
+            split["class_probs"] = {r: [float(v) for v in row] for r, row in split["class_probs"].items()}
+    return result
+
+
 def train_target_stats(cfg, train_data_path):
     """(mean, std) of the training targets of the run, rebuilt from its own
     training data with its own window selection (older run configs do not
@@ -254,8 +266,9 @@ def evaluate_run(run_dir, data_path, checkpoint, splits, device, batch_size, dat
     (``data``), so callers can re-aggregate on a subset of windows. With
     ``class_probs`` a multi-task run's splits also carry ``class_probs``:
     recording -> the mean sigmoid probability of its windows per class column
-    (status, diagnosis groups; as training's per-recording metrics), and the
-    result its ``class_names``. ``pred_stats`` (mean, std) de-normalizes the
+    (status, diagnosis groups; as training's per-recording metrics; for a bag
+    run the probability the head gives the pooled recording), and the result
+    its ``class_names``. ``pred_stats`` (mean, std) de-normalizes the
     predictions (default: from ``train_data_path``, else the scored data's own).
     ``trim_start_sec`` / ``trim_end_sec`` override the run's trims (short
     external recordings, e.g. TDBRAIN's 2-min files, would otherwise lose
@@ -339,7 +352,7 @@ def evaluate_run(run_dir, data_path, checkpoint, splits, device, batch_size, dat
     for split in splits:
         logits = [] if keep_logits else None
         if getattr(cfg, "mil", None) is not None and cfg.mil.enabled:
-            if return_windows or keep_logits or session:
+            if return_windows or session:
                 raise ValueError("bag (mil.enabled) runs are scored per recording only")
             if recenter:
                 n_ref = _recenter_features(model, getattr(bundle, split), bundle.ch_names, device, cfg.mil,
@@ -352,7 +365,7 @@ def evaluate_run(run_dir, data_path, checkpoint, splits, device, batch_size, dat
             pred, true, recs = _predict_bags(model, getattr(bundle, split), bundle.ch_names, device,
                                              cfg.mil, batch_size=bb,
                                              channel_drop=getattr(cfg, "channel_drop", None),
-                                             num_workers=num_workers, windows_out=win)
+                                             num_workers=num_workers, windows_out=win, logits_out=logits)
             if win:
                 import pandas as pd
                 wdf = pd.DataFrame(win)
@@ -461,6 +474,9 @@ def main():
     ap.add_argument("--bag-encode-chunk", type=int, default=0,
                     help="windows encoded per pass for bag runs (0 = the model's default, 256); "
                          "windows are encoded independently, so the result does not change")
+    ap.add_argument("--class-probs", action="store_true",
+                    help="multi-task runs: also save each recording's class probabilities (status, diagnosis "
+                         "groups) and the class names; the class names come from --train-data-path's targets file")
     ap.add_argument("--recenter", choices=RECENTER, default=None,
                     help="bag runs with mil.window_features: re-centre the handcrafted features on the scored "
                          "data, label-free (cov = covariance references of the scored split, cov+mean = also "
@@ -498,13 +514,15 @@ def main():
                                      windows_path=(os.path.join(args.save_windows, f"{name}_{{split}}.parquet")
                                                    if args.save_windows else None),
                                      bag_batch_size=args.bag_batch_size, num_workers=args.num_workers,
-                                     cv_fold=args.cv_fold, recenter=args.recenter)
+                                     cv_fold=args.cv_fold, recenter=args.recenter,
+                                     class_probs=args.class_probs)
         if not utils.is_main_process():
             continue
+        json_ready(results[name])
         for split, cohorts in results[name]["splits"].items():
             print(f"{name:14s} {split:4s} " + "  ".join(
                 f"{c}: n={v['n']} MAE={v['mae']:.2f} R2={v['r2']:.2f}" for c, v in cohorts.items()
-                if c != "predictions"))
+                if isinstance(v, dict) and "mae" in v))
     if args.out and utils.is_main_process():
         with open(args.out, "w") as fh:
             json.dump(results, fh, indent=2)

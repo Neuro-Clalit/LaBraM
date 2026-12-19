@@ -164,7 +164,10 @@ def main(config: FinetuneRunConfig, bundle=None):
             bundle = apply_data_split(bundle, load_data_split_json(config.data.split_json))
     # Case filter / start-end trimming / longer inputs / per-recording eval
     # budget. Idempotent, so it is safe on a reused split or a CV fold bundle.
-    bundle = apply_window_selection(bundle, WindowSelection.from_data_config(config.data))
+    # data.train_filter_targets narrows the training split only (val / test keep every
+    # recording); in training its target file must exist.
+    bundle = apply_window_selection(bundle, WindowSelection.from_data_config(config.data),
+                                    strict_train_filter=True)
     if config.data.drop_channels:
         from labram.data.channel_selection import drop_channels
         drop_channels(bundle, config.data.drop_channels)

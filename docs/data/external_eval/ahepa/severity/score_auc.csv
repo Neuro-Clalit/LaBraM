@@ -1,0 +1,25 @@
+measure,group,n,controls,est,lo,hi
+"age gap, P4Fens + REVEens",alzheimer,36,29,0.682,0.5489,0.8132
+"age gap, P4Fens + REVEens",ftd,23,29,0.7496,0.6072,0.8816
+"age gap, P4Fens + REVEens",patients,59,29,0.7084,0.5932,0.8147
+"age gap, P4FC fold 0",alzheimer,36,29,0.6676,0.5325,0.8027
+"age gap, P4FC fold 0",ftd,23,29,0.7421,0.6012,0.8786
+"age gap, P4FC fold 0",patients,59,29,0.6967,0.5845,0.8019
+"age gap, P4FCT fold 0",alzheimer,36,29,0.6398,0.4981,0.7807
+"age gap, P4FCT fold 0",ftd,23,29,0.7271,0.5877,0.8666
+"age gap, P4FCT fold 0",patients,59,29,0.6739,0.5546,0.7838
+ln(theta / alpha),alzheimer,36,29,0.7979,0.6829,0.9042
+ln(theta / alpha),ftd,23,29,0.7631,0.6281,0.8831
+ln(theta / alpha),patients,59,29,0.7843,0.6698,0.882
+"dementia score, P4FC fold 0",alzheimer,36,29,0.7495,0.6341,0.8602
+"dementia score, P4FC fold 0",ftd,23,29,0.7226,0.5742,0.8471
+"dementia score, P4FC fold 0",patients,59,29,0.739,0.6233,0.8428
+"dementia score, P4FCT fold 0",alzheimer,36,29,0.7596,0.6379,0.8659
+"dementia score, P4FCT fold 0",ftd,23,29,0.7661,0.6281,0.8831
+"dementia score, P4FCT fold 0",patients,59,29,0.7621,0.6534,0.8627
+"abnormal-report score, P4FC fold 0",alzheimer,36,29,0.8841,0.7893,0.9646
+"abnormal-report score, P4FC fold 0",ftd,23,29,0.7841,0.6372,0.9116
+"abnormal-report score, P4FC fold 0",patients,59,29,0.8451,0.7487,0.9246
+"abnormal-report score, P4FCT fold 0",alzheimer,36,29,0.8697,0.7758,0.954
+"abnormal-report score, P4FCT fold 0",ftd,23,29,0.7826,0.6371,0.9071
+"abnormal-report score, P4FCT fold 0",patients,59,29,0.8358,0.7376,0.9141

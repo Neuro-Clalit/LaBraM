@@ -219,6 +219,10 @@ declare -A JOBS=(
   [P4F_CPLX_L1]="$P4ARGS mil.feature_extra=[\"complexity\"]"
   [P4F_ALL_L1]="$P4ARGS mil.feature_extra=[\"green\",\"microstates\",\"aec\",\"complexity\"] mil.recording_features=slow_dynamics_v1.npz"
   [P4F_LN_L1]="$P4ARGS mil.feature_norm=layernorm"
+  # P4F_LN_L1 trained on healthy-like recordings only (docs/healthy_trained_age.md): no abnormal report and no
+  # diagnosis group except headache; recordings without a report or a health record stay. Val / test unchanged.
+  #   ONLY=P4FH_LN_L1 FOLD=0 SPOT=false scripts/mil_runs/submit_grid.sh
+  [P4FH_LN_L1]="$P4ARGS mil.feature_norm=layernorm data.train_filter_targets=multitask_targets_v2.npz data.train_filter_allow=[\"headache_disorders\"]"
   [P4FC_LN_L1]="$P4ARGS mil.feature_norm=layernorm ${CASC[*]}"
   [P4FCT_LN_L1]="$P4ARGS mil.feature_norm=layernorm ${CASC[*]} model.multitask_head.teacher_forcing=0.5"
   [P4FA_LN_L1]="$P4ARGS mil.feature_norm=layernorm ${CASC[*]} model.multitask_head.teacher_forcing=0.5 ${ANCHOR[*]}"

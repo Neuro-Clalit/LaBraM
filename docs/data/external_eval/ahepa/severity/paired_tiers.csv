@@ -1,0 +1,25 @@
+pair,group,contrast,n,est,lo,hi,p,se
+healthy-like − random draw (population),patients,milder − controls,23,0.7025,-1.162,2.5671,0.4557,0.9374
+healthy-like − random draw (population),patients,more severe − controls,36,-0.8228,-2.4827,0.837,0.327,0.8345
+healthy-like − random draw (population),patients,more severe − milder,59,-1.5254,-3.4786,0.4279,0.1242,0.982
+healthy-like − random draw (population),alzheimer,milder − controls,8,-0.2215,-2.9198,2.4768,0.8701,1.3489
+healthy-like − random draw (population),alzheimer,more severe − controls,28,-0.3445,-2.2262,1.5373,0.7155,0.9407
+healthy-like − random draw (population),alzheimer,more severe − milder,36,-0.123,-3.022,2.776,0.9327,1.4493
+random draw − all recordings (amount),patients,milder − controls,23,-0.2976,-2.8481,2.2529,0.817,1.2823
+random draw − all recordings (amount),patients,more severe − controls,36,-0.8592,-2.7679,1.0496,0.3732,0.9597
+random draw − all recordings (amount),patients,more severe − milder,59,-0.5615,-3.374,2.251,0.6923,1.4141
+random draw − all recordings (amount),alzheimer,milder − controls,8,-0.7162,-4.9376,3.5053,0.7355,2.1104
+random draw − all recordings (amount),alzheimer,more severe − controls,28,-1.3918,-3.7598,0.9762,0.2444,1.1838
+random draw − all recordings (amount),alzheimer,more severe − milder,36,-0.6756,-5.299,3.9477,0.7711,2.3113
+healthy-like − all recordings (total),patients,milder − controls,23,0.4049,-1.4236,2.2334,0.6608,0.9193
+healthy-like − all recordings (total),patients,more severe − controls,36,-1.682,-3.2387,-0.1253,0.0345,0.7827
+healthy-like − all recordings (total),patients,more severe − milder,59,-2.0869,-4.1232,-0.0506,0.0447,1.0238
+healthy-like − all recordings (total),alzheimer,milder − controls,8,-0.9377,-3.6392,1.7638,0.4902,1.3505
+healthy-like − all recordings (total),alzheimer,more severe − controls,28,-1.7363,-3.4645,-0.0081,0.049,0.864
+healthy-like − all recordings (total),alzheimer,more severe − milder,36,-0.7986,-3.7073,2.1101,0.5849,1.4541
+REVEens − P4Fens (encoder),patients,milder − controls,23,0.7605,-1.5033,3.0242,0.5059,1.1382
+REVEens − P4Fens (encoder),patients,more severe − controls,36,1.2856,-1.2562,3.8274,0.3174,1.278
+REVEens − P4Fens (encoder),patients,more severe − milder,59,0.5251,-2.2348,3.2851,0.7061,1.3876
+REVEens − P4Fens (encoder),alzheimer,milder − controls,8,2.1373,-0.0877,4.3623,0.0594,1.1123
+REVEens − P4Fens (encoder),alzheimer,more severe − controls,28,1.1615,-1.7306,4.0535,0.4249,1.4458
+REVEens − P4Fens (encoder),alzheimer,more severe − milder,36,-0.9758,-3.8831,1.9315,0.5046,1.4534

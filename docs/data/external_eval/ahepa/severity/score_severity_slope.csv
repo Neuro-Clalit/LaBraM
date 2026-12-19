@@ -1,0 +1,13 @@
+score,group,n,est,lo,hi,p,se,partial_r,partial_rho,detectable_slope,detectable_r
+"abnormal-report score, P4FC fold 0",alzheimer,36,0.0116,-0.11,0.1332,0.8471,0.0597,0.028,-0.0022,0.1725,0.4646
+"abnormal-report score, P4FC fold 0",ftd,23,0.057,-0.4779,0.5919,0.826,0.2556,0.0706,0.0691,0.7549,0.5786
+"abnormal-report score, P4FC fold 0",patients,59,0.0153,-0.1028,0.1333,0.7965,0.0589,0.0317,0.0194,0.1679,0.3669
+"dementia score, P4FC fold 0",alzheimer,36,-0.0085,-0.09,0.073,0.8339,0.04,-0.032,-0.004,0.1156,0.4646
+"dementia score, P4FC fold 0",ftd,23,-0.0531,-0.3624,0.2562,0.7234,0.1478,-0.1098,-0.1118,0.4365,0.5786
+"dementia score, P4FC fold 0",patients,59,-0.0211,-0.0921,0.05,0.555,0.0354,-0.0705,-0.083,0.1011,0.3669
+"abnormal-report score, P4FCT fold 0",alzheimer,36,-0.0078,-0.1403,0.1247,0.9056,0.0651,-0.0177,-0.0491,0.188,0.4646
+"abnormal-report score, P4FCT fold 0",ftd,23,0.0511,-0.5103,0.6124,0.851,0.2682,0.0614,0.0564,0.7922,0.5786
+"abnormal-report score, P4FCT fold 0",patients,59,-0.0046,-0.1293,0.1201,0.9411,0.0622,-0.0091,-0.0089,0.1775,0.3669
+"dementia score, P4FCT fold 0",alzheimer,36,0.0128,-0.0669,0.0926,0.7455,0.0392,0.0467,0.118,0.1132,0.4646
+"dementia score, P4FCT fold 0",ftd,23,-0.0997,-0.4059,0.2066,0.504,0.1463,-0.1997,-0.1522,0.4322,0.5786
+"dementia score, P4FCT fold 0",patients,59,-0.0062,-0.0809,0.0684,0.8678,0.0372,-0.0201,0.0297,0.1063,0.3669
