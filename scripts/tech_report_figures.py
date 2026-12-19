@@ -3,13 +3,13 @@
 
 * ``fig_pipeline.png``: the recording-level brain-age pipeline of this work
   (Sections 4.1-4.6): the fine-tuned LaBraM encoder, the handcrafted window
-  features joined to its class token, attention pooling, the fold ensemble
-  and its mean with the REVE ensemble.
+  features joined to its class token, attention pooling and the fold
+  ensemble (P4F).
 * ``fig_attention_example.png``: attention pooling over the windows of one
-  recording of an open cohort (LEMON, CC BY), P4 ensemble: window predictions
+  recording of an open cohort (LEMON, CC BY), P4F ensemble: window predictions
   and relative attention weights over time, weight against the deviation from
   the pooled prediction, and the EEG of the highest- and the lowest-weighted
-  window. Ensemble window quantities as Eq. (29) of the report: ``p_i`` the
+  window. Ensemble window quantities as Eq. (28) of the report: ``p_i`` the
   fold mean of the window predictions, ``w_i = (n/K) sum_k alpha_ik``; the
   pooled prediction is the fold mean of ``sum_i alpha_ik p_ik``.
 
@@ -57,6 +57,9 @@ def arrow(ax, x0, y0, x1, y1, label=None, color=INK, rad=0.0):
                 style="italic")
 
 
+MODEL_GLOB, MODEL_NAME = "P4F_LN_L1*_test.parquet", "P4F ensemble"   # --model-glob / --model-name
+
+
 def pipeline(path, labram_png="labram.png"):
     """The report's pipeline figure (fig_pipeline.png): this work's fine-tuning and inference path,
     drawn in the visual language of the original LaBraM figure (temporal encoder, temporal & spatial
@@ -99,11 +102,12 @@ def pipeline(path, labram_png="labram.png"):
     # two axes over the whole figure with the same scale: ``at`` holds the fine-tuning row and is
     # shifted up by 14 units against ``ax``, which holds the feature branch, the pooling row and the
     # second encoder (a point (x, y) of ``at`` lies at (x, y + 14) of ``ax``)
-    fig = plt.figure(figsize=(14, 13.8))
+    span = 75.0                                       # y units shown; 89 / 13.8 units per inch as before
+    fig = plt.figure(figsize=(14, 13.8 * span / 89.0))
     ax, at = fig.add_axes([0, 0, 1, 1]), fig.add_axes([0, 0, 1, 1])
-    for a_, lo in ((ax, -13.0), (at, -27.0)):
+    for a_, lo in ((ax, 1.0), (at, -13.0)):
         a_.set_xlim(0, 100)
-        a_.set_ylim(lo, lo + 89.0)
+        a_.set_ylim(lo, lo + span)
         a_.axis("off")
         a_.patch.set_alpha(0)
     at.text(0.5, 60.5, "Fine-tuning", fontsize=13, fontweight="bold", color=INK, va="top", family="serif")
@@ -182,7 +186,7 @@ def pipeline(path, labram_png="labram.png"):
     at.annotate("", xy=(93.0, 49.2), xytext=(tx + tw + 4.6, 54.95),
                 arrowprops=dict(arrowstyle="-|>", color=CLS_C[1], lw=2.2, mutation_scale=15,
                                 connectionstyle="arc3,rad=-0.35"))
-    at.text(94.6, 53.2, "readout from\n[CLS] only", ha="left", va="center", fontsize=8.5, color=CLS_C[1], linespacing=1.1)
+    at.text(93.4, 53.2, "readout from\n[CLS] only", ha="left", va="center", fontsize=8.5, color=CLS_C[1], linespacing=1.1)
     # middle row: the handcrafted features of the same windows, joined to the class token
     ax.text(0.5, 44.6, "Window features", fontsize=13, fontweight="bold", color=INK, va="top", family="serif")
     arrow(ax, 26.6, 50.2, 26.6, 44.5)
@@ -240,44 +244,31 @@ def pipeline(path, labram_png="labram.png"):
     arrow(ax, 34.0, 21.0, 32.8, 21.0)
     # ensemble and confidence
     box(ax, 2.0, 11.4, 30.2, 16.0, *OURS, lw=2.0, r=1.2)
-    ax.text(17.1, 26.0, "LaBraM ensemble (P4F), confidence", ha="center", va="top", fontsize=11.5, fontweight="bold")
+    ax.text(17.1, 26.0, "P4F ensemble, confidence", ha="center", va="top", fontsize=11.5, fontweight="bold")
     ax.text(17.1, 22.6, "$\\hat y_r = \\frac{1}{5}\\sum_k \\hat y_{r,k}$, Eq. (20)\n"
             "fold disagreement $d_r$, window spread $s_{r,k}$\n"
-            "$\\rightarrow$ uncertainty $u_r$, Eq. (23)\n"
+            "$\\rightarrow$ uncertainty $u_r$, Eq. (22)\n"
             "brain-age gap $\\hat y_r - y_r$; 20 % least\nconfident recordings set aside",
             ha="center", va="top", fontsize=10.5, linespacing=1.45)
-    # row 3: the second encoder and the mean of the two ensembles
-    arrow(ax, 17.1, 11.0, 17.1, 6.9)
-    box(ax, 2.0, -3.4, 30.2, 9.8, *OURS, lw=2.0, r=1.2)
-    ax.text(17.1, 5.2, "best model: P4F + REVE ensemble", ha="center", va="top", fontsize=11.5, fontweight="bold")
-    ax.text(17.1, 2.2, "$\\hat y_r = \\frac{1}{2}\\,(\\hat y^{P4F}_r + \\hat y^{REVE}_r)$, Eq. (21)\n"
-            "10 models, one age per recording", ha="center", va="top", fontsize=10.5, linespacing=1.5)
-    box(ax, 38.0, -3.4, 60.6, 9.8, "#ffffff", "#2f5597", ls=(0, (5, 3)), lw=1.6, r=1.2)
-    ax.text(68.3, 5.2, "second encoder: REVE ensemble", ha="center", va="top", fontsize=11.5, fontweight="bold",
-            color="#2f5597")
-    ax.text(68.3, 2.4, "the same windows, attention pooling, head, folds and test split; encoder REVE-base\n"
-            "(69 M parameters, pre-trained weights, fine-tuned with its authors' protocol), no window\n"
-            "features; mean of its 5 fold models", ha="center", va="top", fontsize=9.8, linespacing=1.35)
-    arrow(ax, 37.4, 1.5, 32.8, 1.5)
     # training note and legend
-    ax.text(50.0, -6.4, "Training (17 epochs, one run per fold): window phase (class token and features into the head, per"
+    ax.text(50.0, 8.2, "Training (17 epochs, one run per fold): window phase (class token and features into the head, per"
             " window) → attention only → joint; Huber loss on the z-scored age, Eq. (11).", ha="center", fontsize=10,
             color=MUTED, style="italic")
     hand = [(LB["block"], "-", "LaBraM components (as in Figure 1)"), (OURS, "-", "this work"), (("#ffffff", "#2f5597"), (0, (5, 3)), "pre-trained weights, fine-tuned")]
     for k, ((fc, ec), ls, lbl) in enumerate(hand):
         xx = 10 + k * 31
-        ax.add_patch(Rectangle((xx, -11.4), 2.6, 1.8, fc=fc, ec=ec, ls=ls, lw=1.6))
-        ax.text(xx + 3.4, -10.5, lbl, va="center", fontsize=11)
+        ax.add_patch(Rectangle((xx, 3.0), 2.6, 1.8, fc=fc, ec=ec, ls=ls, lw=1.6))
+        ax.text(xx + 3.4, 3.9, lbl, va="center", fontsize=11)
     fig.savefig(path, dpi=150, bbox_inches="tight")
     plt.close(fig)
     print(path)
 
 
-def attention_example(path, wdir, cohort, stem, trim, model_glob="P4_L1_f*_test.parquet"):
+def attention_example(path, wdir, cohort, stem, trim, model_glob=None):
     import matplotlib.pyplot as plt
     from labram.data.tuh_metadata import TUH_CHANNELS
     from labram.eval.age_plots import assert_max_columns, panel_labels
-    files = sorted(glob.glob(os.path.join(wdir, model_glob)))
+    files = sorted(glob.glob(os.path.join(wdir, model_glob or MODEL_GLOB)))
     d = pd.concat([pd.read_parquet(f).assign(fold=k) for k, f in enumerate(files)])
     d = d[d.recording == stem].copy()
     if d.empty:
@@ -286,8 +277,8 @@ def attention_example(path, wdir, cohort, stem, trim, model_glob="P4_L1_f*_test.
     pooled = (d.a * d.window_pred).groupby(d.fold).sum().mean()             # Eq. (20) of the fold models' Eq. (10)
     w = d.groupby("slot").agg(p=("window_pred", "mean"), a=("a", "mean"), minute=("minute", "first")).reset_index()
     n, K = len(w), len(files)
-    w["wrel"] = w.a * n                                                      # Eq. (29): 1 = uniform weight
-    w["dev"] = (w.p - pooled).abs()                                          # Eq. (30)
+    w["wrel"] = w.a * n                                                      # Eq. (28): 1 = uniform weight
+    w["dev"] = (w.p - pooled).abs()                                          # Eq. (29)
     age = float(d.age.iloc[0])
     plain = w.p.mean()
     meta = {r["stem"]: r for r in json.load(open(os.path.join(cohort, "manifest.json")))["recordings"]}[stem]
@@ -307,7 +298,7 @@ def attention_example(path, wdir, cohort, stem, trim, model_glob="P4_L1_f*_test.
     ax_a.axhline(plain, color=MUTED, lw=1.6, ls="--", label=f"plain mean of the windows {plain:.1f}")
     ax_a.set_xlabel("time in the recording (min)")
     ax_a.set_ylabel("window prediction $p_i$ (y)")
-    ax_a.set_title(f"window predictions of one LEMON recording, P4 ensemble ({n} windows of 10 s)", fontsize=14)
+    ax_a.set_title(f"window predictions of one LEMON recording, {MODEL_NAME} ({n} windows of 10 s)", fontsize=14)
     ax_a.set_ylim(w.p.min() - 6, w.p.max() + 1.5)                         # room for the legend below the points
     ax_a.legend(frameon=True, facecolor="white", edgecolor="none", framealpha=0.9, fontsize=12, loc="lower left", ncol=3)
     cb = fig.colorbar(sc, ax=ax_a, pad=0.01)
@@ -365,14 +356,14 @@ def attention_example(path, wdir, cohort, stem, trim, model_glob="P4_L1_f*_test.
     print(path, f"n={n} pooled={pooled:.2f} plain={plain:.2f} age={age} rho={rho:.2f} hi={hi} lo={lo}")
 
 
-def attention_heatmaps(path, wdir, cohort, cases, trim, model_glob="P4_L1_f*_test.parquet"):
+def attention_heatmaps(path, wdir, cohort, cases, trim, model_glob=None):
     """Attention over whole recordings: per case, (top) relative attention weight of every
     window for each fold model and their mean, (middle) the window predictions with the true
     age and the pooled prediction, (bottom) the window's median channel SD after CAR."""
     import matplotlib.pyplot as plt
     from labram.eval.age_plots import assert_max_columns, panel_labels
     plt.rcParams.update({"font.size": 12, "axes.titlesize": 13, "axes.labelsize": 12})
-    files = sorted(glob.glob(os.path.join(wdir, model_glob)))
+    files = sorted(glob.glob(os.path.join(wdir, model_glob or MODEL_GLOB)))
     d = pd.concat([pd.read_parquet(f).assign(fold=k) for k, f in enumerate(files)])
     meta = {r["stem"]: r for r in json.load(open(os.path.join(cohort, "manifest.json")))["recordings"]}
     eeg19 = [i for i in range(23) if i not in (16, 17, 21, 22)]
@@ -383,7 +374,7 @@ def attention_heatmaps(path, wdir, cohort, cases, trim, model_glob="P4_L1_f*_tes
         r = d[d.recording == stem].copy()
         r["a"] = r.alpha / r.groupby("fold").alpha.transform("sum")
         n = r[r.fold == 0].shape[0]
-        r["w"] = r.a * n                                                     # Eq. (29): 1 = uniform weight
+        r["w"] = r.a * n                                                     # Eq. (28): 1 = uniform weight
         pooled = (r.a * r.window_pred).groupby(r.fold).sum().mean()          # Eq. (20)
         W = r.pivot(index="fold", columns="slot", values="w")
         P = r.pivot(index="fold", columns="slot", values="window_pred").mean(axis=0)
@@ -434,7 +425,7 @@ def attention_heatmaps(path, wdir, cohort, cases, trim, model_glob="P4_L1_f*_tes
     print(path)
 
 
-def attention_on_eeg(path, wdir, cohort, cases, trim, model_glob="P4_L1_f*_test.parquet",
+def attention_on_eeg(path, wdir, cohort, cases, trim, model_glob=None,
                      full_channels=("FP1", "C3", "O1", "FP2", "C4", "O2"),
                      zoom_channels=("FP1", "F3", "C3", "O1", "FP2", "F4", "C4", "O2"), zoom_windows=9):
     """The EEG itself with every 10 s window's background coloured by its relative attention
@@ -448,7 +439,7 @@ def attention_on_eeg(path, wdir, cohort, cases, trim, model_glob="P4_L1_f*_test.
     from labram.data.tuh_metadata import TUH_CHANNELS
     from labram.eval.age_plots import assert_max_columns, panel_labels
     plt.rcParams.update({"font.size": 11, "axes.titlesize": 11.5})
-    files = sorted(glob.glob(os.path.join(wdir, model_glob)))
+    files = sorted(glob.glob(os.path.join(wdir, model_glob or MODEL_GLOB)))
     d = pd.concat([pd.read_parquet(f).assign(fold=k) for k, f in enumerate(files)])
     meta = {r["stem"]: r for r in json.load(open(os.path.join(cohort, "manifest.json")))["recordings"]}
     names = list(TUH_CHANNELS)
@@ -461,7 +452,7 @@ def attention_on_eeg(path, wdir, cohort, cases, trim, model_glob="P4_L1_f*_test.
         r = d[d.recording == stem].copy()
         r["a"] = r.alpha / r.groupby("fold").alpha.transform("sum")
         n = r[r.fold == 0].shape[0]
-        w = (r.a * n).groupby(r.slot).mean()                                  # Eq. (29)
+        w = (r.a * n).groupby(r.slot).mean()                                  # Eq. (28)
         p = r.groupby("slot").window_pred.mean()
         pooled = (r.a * r.window_pred).groupby(r.fold).sum().mean()          # Eq. (20)
         age = float(r.age.iloc[0])
@@ -792,7 +783,10 @@ def main():
                     help="recordings drawn as EEG with the attention weight as background (fig_attention_on_eeg.png)")
     ap.add_argument("--heatmap-cases", nargs="*", default=[], metavar="STEM=LABEL",
                     help="recordings for the whole-recording attention heatmaps (fig_attention_heatmaps.png)")
+    ap.add_argument("--model-glob", default=MODEL_GLOB, help="window parquets of the fold models of the attention figures")
+    ap.add_argument("--model-name", default=MODEL_NAME)
     args = ap.parse_args()
+    globals().update(MODEL_GLOB=args.model_glob, MODEL_NAME=args.model_name)
     import matplotlib
     matplotlib.use("Agg")
     os.makedirs(args.out_dir, exist_ok=True)

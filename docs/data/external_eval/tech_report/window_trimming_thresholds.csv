@@ -1,5 +1,5 @@
 level,rule,tau
-low,validation quantile 0.1,0.5269916546434916
-medium,validation quantile 0.25,0.8038154297714064
-high,validation quantile 0.5,1.0015809040327015
-selected,lowest validation MAE on confidence_thresholds.ATT_GRID,0.45
+low,validation quantile 0.1,0.5127390711971214
+medium,validation quantile 0.25,0.7952319991296306
+high,validation quantile 0.5,0.9971605800621104
+selected,lowest validation MAE on confidence_thresholds.ATT_GRID,0.5
