@@ -114,6 +114,15 @@ PHASED4=(optimizer.lr=0.00028 optimizer.warmup_epochs=3 trainer.epochs=17
 #         Job capped at 24 h (P4R/P4Q sat in SageMaker's final upload for hours).
 AUX=(codebook_aux.enabled=true codebook_aux.freq_fraction=0.5
   codebook_aux.tokenizer_weight=${AUX_WEIGHT:-s3://eeg-data-public/HEEDB/v4.1/derived/models/codebook_aux/vqnsp_proj_labram_base_cls19_fold0.pth})
+# P4 one-change ablations (fold 0): where P4's extra memorisation comes from (val -
+# train-eval gap 2.96 y vs P3's 2.33 at equal accuracy), and whether a standard
+# regulariser of the joint phase shrinks it without costing accuracy.
+#   P4B: no per-window age loss in the joint phase      P4T: + retention 0.1 (as P3)
+#   P4D: drop path 0.2 (0.1)                            P4G: device + hemisphere augmentation
+#   P4P2: 2 attention-only epochs instead of 1 (18 epochs; joint phase keeps its 8)
+P4GAIN=(augment.enabled=true augment.hemisphere_flip_prob=0.5 augment.sign_flip_prob=0.0
+  augment.ft_surrogate_prob=0.0 augment.channel_dropout_prob=0.0 augment.time_mask_prob=0.0
+  augment.gain_prob=0.5 augment.lowpass_prob=0.3 augment.highpass_prob=0.3)
 # The window phase streams (FastFile) recording by recording: random single-window
 # reads ran ~95 windows/s on g5.2xlarge (W0), clustered bag reads ~370-570/s. File
 # mode is not possible: the 894 GB cohort exceeds g5's fixed local storage (450-600 GB).
@@ -153,6 +162,11 @@ declare -A JOBS=(
   [P4RB_L1]="${PHASED4[*]} ${CV[*]} ${BAG[*]} mil.pool=gated mil.gated=false mil.score_input=h ${AUX[*]} codebook_aux.amplitude_weight=1.0 codebook_aux.freq_band_hz=[1.0,45.0] sagemaker.max_run_sec=86400"
   [P4RB0_L1]="${PHASED4[*]} ${CV[*]} ${BAG[*]} mil.pool=gated mil.gated=false mil.score_input=h ${AUX[*]} codebook_aux.amplitude_weight=1.0 codebook_aux.freq_band_hz=[0.0,45.0] sagemaker.max_run_sec=86400"
   [P4Q_L1]="${PHASED4[*]} ${CV[*]} ${BAG[*]} mil.pool=gated mil.gated=false mil.score_input=h ${AUX[*]} codebook_aux.embedding_weight=10.0"
+  [P4B_L1]="${PHASED4[*]} ${CV[*]} ${BAG[*]} mil.pool=gated mil.gated=false mil.score_input=h mil.window_loss_weight=0.0"
+  [P4T_L1]="${PHASED4[*]} ${CV[*]} ${BAG[*]} mil.pool=gated mil.gated=false mil.score_input=h mil.retention_weight=0.1"
+  [P4D_L1]="${PHASED4[*]} ${CV[*]} ${BAG[*]} mil.pool=gated mil.gated=false mil.score_input=h model.drop_path=0.2"
+  [P4G_L1]="${PHASED4[*]} ${CV[*]} ${BAG[*]} mil.pool=gated mil.gated=false mil.score_input=h ${P4GAIN[*]}"
+  [P4P2_L1]="${PHASED4[*]} ${CV[*]} ${BAG[*]} mil.pool=gated mil.gated=false mil.score_input=h mil.freeze_encoder_epochs=2 trainer.epochs=18"
   [P_L1_K4]="${PHASED[*]} ${CV[*]} ${BAG[*]} mil.pool=gated mil.gated=false mil.score_input=h mil.bag_size=4 trainer.batch_size=64"
   [F0]="${SCRATCH[*]} ${WINDOW[*]}"
   [F1]="${SCRATCH[*]} ${BAG[*]} mil.pool=mean"
