@@ -3,13 +3,15 @@
 
 Drawn from the tables that ``scripts/tech_report_fm_tables.py`` writes (aggregates only):
 
-* ``fig_final_mae.png`` (Section 2.3, Figure 4): MAE per cohort of the window model E2L, the P4, P4F and
-  REVE ensembles and the P4F + REVE ensemble, with 95 % intervals over people, next to the best
-  published MAE (hatched).
+* ``fig_final_mae.png`` (Section 2.3, Figure 4): MAE per cohort of the window model E2L, the P4 ensemble
+  and the P4F ensemble (the report's model), with 95 % intervals over people, next to the best published
+  MAE (hatched).
 * ``fig_final_pred_vs_age.png`` (Section 2.3, Figure 5): mean predicted age per age bin and cohort for the
-  four ensembles (``binned.csv``; a bin needs 30 units of 10 people, 10 units in the open cohorts).
-* ``fig_sota.png`` (Section 2.2, Figure 3): the P4F + REVE ensemble against every published result on the
+  P4 and P4F ensembles (``binned.csv``; a bin needs 30 units of 10 people, 10 units in the open cohorts).
+* ``fig_sota.png`` (Section 2.2, Figure 3): the P4F ensemble against every published result on the
   same cohorts (``PUBLISHED`` of the table script), MAE and R^2.
+
+Six cohorts: Temple and Harvard (in-domain test) and TDBRAIN, LEMON, Dortmund, SRM (zero-shot).
 
     python scripts/tech_report_final_figures.py --tables docs/data/external_eval/tech_report/fm_encoders \\
         --model-table docs/data/external_eval/tech_report/model_table.csv --out-dir docs/tech_report
@@ -35,18 +37,17 @@ from labram.eval.age_plots import assert_max_columns, panel_labels  # noqa: E402
 INK, MUTED, GRID = "#1f1f1e", "#6b6a64", "#e4e3df"
 COLORS = {"E2L": "#a6a59f", fc.P4ENS: "#9cc3ee", fc.P4FENS: "#2a78d6", fc.REVEENS: "#1baf7a", fc.BOTHF: "#eb6834"}
 LABELS = {"E2L": "E2L (window model)", fc.P4ENS: "P4 ensemble", fc.P4FENS: "P4F ensemble (P4 + window features)",
-          fc.REVEENS: "REVE ensemble", fc.BOTHF: "P4F + REVE ensemble (best)"}
+          fc.REVEENS: "REVE ensemble", fc.BOTHF: "P4F + REVE ensemble"}
+BEST = fc.P4FENS                               # the report's model
 # cohort key of model_table.csv / binned.csv, row of main.csv, display name, setting, unit
 COHORTS = [("temple", "Temple, all", "Temple (TUH)", "in-domain", "rec."),
            ("harvard", "Harvard, all", "Harvard (HEEDB)", "in-domain", "rec."),
            ("tdbrain", "TDBRAIN", "TDBRAIN", "zero-shot", "sessions"), ("lemon", "LEMON", "LEMON", "zero-shot", "rec."),
-           ("dortmund", "Dortmund", "Dortmund", "zero-shot", "sessions"), ("srm", "SRM", "SRM", "zero-shot", "rec."),
-           ("chbp", "CHBP", "CHBP", "zero-shot", "rec.")]
+           ("dortmund", "Dortmund", "Dortmund", "zero-shot", "sessions"), ("srm", "SRM", "SRM", "zero-shot", "rec.")]
 # best published MAE per whole cohort, as in the earlier version of the figure: (kind, MAE). Temple: Gemein et
 # al. report 6.60 (normal) and 12.85 (abnormal) on the TUAB evaluation set, 9.45 weighted by its 150 / 126 recordings
 COHORT_PUBLISHED = {"temple": [("within", 9.45)], "tdbrain": [("within", 5.96), ("zero-shot", 8.36)],
-                    "lemon": [("within", 7.75), ("zero-shot", 9.91)], "dortmund": [("zero-shot", 7.69)],
-                    "chbp": [("within", 6.48)]}
+                    "lemon": [("within", 7.75), ("zero-shot", 9.91)], "dortmund": [("zero-shot", 7.69)]}
 PUBLISHED_STYLE = {"within": ("published, trained on the cohort", "#eda100", "s"),
                    "zero-shot": ("published, zero-shot", "#e87ba4", "^"),
                    "unclear": ("published, protocol not stated", "#8e7cc3", "D"),
@@ -63,10 +64,10 @@ def clean(ax):
 
 
 def mae_bars(path, main, e2l, top=11.0):
-    """MAE per cohort: five of our models and the best published values."""
-    models = ["E2L", fc.P4ENS, fc.P4FENS, fc.REVEENS, fc.BOTHF]
+    """MAE per cohort: three of our models and the best published values."""
+    models = ["E2L", fc.P4ENS, BEST]
     fig, ax = plt.subplots(figsize=(14, 6.2))
-    width = 0.118
+    width = 0.16
     x = np.arange(len(COHORTS))
     for j, m in enumerate(models):
         if m == "E2L":
@@ -74,16 +75,16 @@ def mae_bars(path, main, e2l, top=11.0):
             mae, lo, hi = (np.array([r[k] for r in rows]) for k in ("mae", "mae_lo", "mae_hi"))
         else:
             mae, lo, hi = (np.array([main.loc[r, f"MAE {m}{s}"] for _, r, *_ in COHORTS]) for s in ("", " lo", " hi"))
-        xs = x + (j - 3) * width
+        xs = x + (j - 2) * width
         ax.bar(xs, mae, width - 0.02, color=COLORS[m], label=LABELS[m], zorder=2)
         ax.errorbar(xs, mae, yerr=[mae - lo, hi - mae], fmt="none", ecolor=INK, elinewidth=1, capsize=2, zorder=3)
         for xi, v in zip(xs, mae):
             ax.text(xi, 0.2, f"{v:.2f}", ha="center", va="bottom", fontsize=7.5, rotation=90, zorder=4,
-                    color="white" if m in (fc.P4FENS, fc.BOTHF, fc.REVEENS) else INK, fontweight="bold")
+                    color="white" if m == BEST else INK, fontweight="bold")
     for j, kind in enumerate(("within", "zero-shot")):
         label, color, _ = PUBLISHED_STYLE[kind]
         pts = [(i, v) for i, (c, *_) in enumerate(COHORTS) for k, v in COHORT_PUBLISHED.get(c, []) if k == kind]
-        xs = np.array([i for i, _ in pts]) + (j + 2) * width
+        xs = np.array([i for i, _ in pts]) + (j + 1) * width
         ax.bar(xs, [v for _, v in pts], width - 0.02, color=color, hatch="///", edgecolor="white", linewidth=0,
                label=label, zorder=2)
         for xi, (_, v) in zip(xs, pts):
@@ -93,7 +94,7 @@ def mae_bars(path, main, e2l, top=11.0):
     for i, (c, r, name, setting, unit) in enumerate(COHORTS):
         base = main.loc[r, "mae_predict_mean"]
         if base < top:
-            ax.hlines(base, i - 3.5 * width, i + 3.5 * width, colors=MUTED, linestyles="--", lw=1.4, zorder=5)
+            ax.hlines(base, i - 2.5 * width, i + 2.5 * width, colors=MUTED, linestyles="--", lw=1.4, zorder=5)
         ticks.append(f"{name}\n{setting}, n = {int(main.loc[r, 'n']):,} {unit}\nmean age {main.loc[r, 'age_mean']:.0f} y\n"
                      f"predicting the mean: {base:.1f} y")
     ax.set_xticks(x, ticks, fontsize=8.6, color=INK)
@@ -116,21 +117,21 @@ def with_gaps(v):
 
 
 def pred_vs_age(path, binned):
-    """Mean prediction per age bin of each cohort for the four ensembles; band: +- 1 SD of the best."""
-    models = [fc.P4ENS, fc.P4FENS, fc.REVEENS, fc.BOTHF]
-    fig = plt.figure(figsize=(14, 19))
-    gs = fig.add_gridspec(4, 2)
+    """Mean prediction per age bin of each cohort for the P4 and P4F ensembles; band: +- 1 SD of P4F."""
+    models = [fc.P4ENS, BEST]
+    fig = plt.figure(figsize=(14, 15.5))
+    gs = fig.add_gridspec(3, 2)
     axes = [fig.add_subplot(gs[i // 2, i % 2]) for i in range(len(COHORTS))]
     for ax, (c, _, name, setting, unit) in zip(axes, COHORTS):
         d = binned[binned.cohort == c]
-        best = with_gaps(d[d.model == fc.BOTHF])
-        ax.fill_between(best.age, best.pred - best.sd, best.pred + best.sd, color=COLORS[fc.BOTHF], alpha=0.16, lw=0)
+        best = with_gaps(d[d.model == BEST])
+        ax.fill_between(best.age, best.pred - best.sd, best.pred + best.sd, color=COLORS[BEST], alpha=0.16, lw=0)
         lim = (15, 92) if c in ("temple", "harvard", "tdbrain") else (15, 80)
         ax.plot(lim, lim, color=MUTED, ls=":", lw=1.2)
         for m in models:
             v = with_gaps(d[d.model == m])
-            ax.plot(v.age, v.pred, color=COLORS[m], marker="o", ms=4 if m != fc.BOTHF else 5.5,
-                    lw=1.3 if m != fc.BOTHF else 2.2, zorder=3 if m != fc.BOTHF else 4)
+            ax.plot(v.age, v.pred, color=COLORS[m], marker="o", ms=4 if m != BEST else 5.5,
+                    lw=1.3 if m != BEST else 2.2, zorder=3 if m != BEST else 4)
         ax.set_xlim(*lim)
         ax.set_ylim(*lim)
         ax.set_xlabel("true age (years)")
@@ -138,14 +139,12 @@ def pred_vs_age(path, binned):
         width = int(best["width"].dropna().iloc[0])
         ax.set_title(f"{name}, {setting} ({width}-year bins)")
         clean(ax)
-    legend = fig.add_subplot(gs[3, 1])
-    legend.axis("off")
-    handles = [plt.Line2D([], [], color=COLORS[m], marker="o", lw=2.2 if m == fc.BOTHF else 1.3, label=LABELS[m])
+    handles = [plt.Line2D([], [], color=COLORS[m], marker="o", lw=2.2 if m == BEST else 1.3, label=LABELS[m])
                for m in models]
-    handles += [plt.Rectangle((0, 0), 1, 1, color=COLORS[fc.BOTHF], alpha=0.16, label="± 1 SD of the P4F + REVE ensemble"),
+    handles += [plt.Rectangle((0, 0), 1, 1, color=COLORS[BEST], alpha=0.16, label="± 1 SD of the P4F ensemble"),
                 plt.Line2D([], [], color=MUTED, ls=":", lw=1.2, label="identity")]
-    legend.legend(handles=handles, loc="center", frameon=False, fontsize=11)
-    fig.tight_layout()
+    fig.tight_layout(rect=(0, 0, 1, 0.965))
+    fig.legend(handles=handles, loc="upper center", frameon=False, fontsize=11, ncol=4)
     panel_labels(axes)
     assert_max_columns(fig)
     fig.savefig(path, dpi=130)
@@ -159,13 +158,13 @@ def sota(path, main):
     fig, axes = plt.subplots(2, 1, figsize=(14, 12.5))
     for ax, (col, label) in zip(axes, (("MAE", "MAE (years); lower is better"), ("R2", "$R^2$; higher is better"))):
         for r, name, setting in rows:
-            v = main.loc[r, f"{col} {fc.BOTHF}"]
+            v = main.loc[r, f"{col} {BEST}"]
             if col == "MAE":
-                lo, hi = main.loc[r, f"MAE {fc.BOTHF} lo"], main.loc[r, f"MAE {fc.BOTHF} hi"]
-                ax.errorbar([v], [y[r]], xerr=[[v - lo], [hi - v]], fmt="none", ecolor=COLORS[fc.BOTHF], elinewidth=2.2,
+                lo, hi = main.loc[r, f"MAE {BEST} lo"], main.loc[r, f"MAE {BEST} hi"]
+                ax.errorbar([v], [y[r]], xerr=[[v - lo], [hi - v]], fmt="none", ecolor=COLORS[BEST], elinewidth=2.2,
                             capsize=4, zorder=3)
-            ax.scatter([v], [y[r]], s=120, color=COLORS[fc.BOTHF], edgecolor=INK, linewidth=0.8, zorder=4)
-            ax.text(v, y[r] - 0.27, f"{v:.2f}", ha="center", va="bottom", fontsize=9.5, color=COLORS[fc.BOTHF],
+            ax.scatter([v], [y[r]], s=120, color=COLORS[BEST], edgecolor=INK, linewidth=0.8, zorder=4)
+            ax.text(v, y[r] - 0.27, f"{v:.2f}", ha="center", va="bottom", fontsize=9.5, color=COLORS[BEST],
                     fontweight="bold")
         points = sorted((r, mae if col == "MAE" else r2, study, key, kind)
                         for r, study, key, _, mae, kind, r2 in tr.PUBLISHED if (mae if col == "MAE" else r2) is not None)
@@ -189,13 +188,13 @@ def sota(path, main):
             ax.spines[side].set_visible(False)
         ax.tick_params(colors=MUTED)
         ax.set_title("Mean absolute error" if col == "MAE" else "Coefficient of determination")
-    handles = [plt.Line2D([], [], color=COLORS[fc.BOTHF], marker="o", ms=10, mec=INK, lw=2.2,
-                          label="this work: P4F + REVE ensemble, 95 % interval")]
+    handles = [plt.Line2D([], [], color=COLORS[BEST], marker="o", ms=10, mec=INK, lw=2.2,
+                          label="this work: P4F ensemble, 95 % interval")]
     handles += [plt.Line2D([], [], color="none", marker=m, ms=9, mfc=c, mec=INK, label=lab)
                 for lab, c, m in PUBLISHED_STYLE.values()]
     axes[0].legend(handles=handles, frameon=False, fontsize=9, loc="lower right")
     axes[0].set_xlim(1.5, 14.0)
-    axes[1].set_xlim(-0.2, 1.0)
+    axes[1].set_xlim(0.5, 1.0)
     fig.tight_layout()
     panel_labels(list(axes))
     assert_max_columns(fig)

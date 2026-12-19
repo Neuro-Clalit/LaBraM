@@ -35,7 +35,6 @@ COHORTS = [
     ("lemon", "LEMON", f"{E}/LEMON/cohorts/lemon_v1", f"{RUNS}/domain_shift_lemon/features.parquet", "lemon"),
     ("dortmund", "Dortmund", f"{E}/DORTMUND/cohorts/dortmund_v1", f"{RUNS}/domain_shift_dortmund/features.parquet", "dortmund"),
     ("srm", "SRM", f"{E}/SRM/cohorts/srm_v1", f"{RUNS}/domain_shift_open3/features.parquet", "srm"),
-    ("chbp", "CHBP", f"{E}/CHBP/cohorts/chbp_v1", f"{RUNS}/domain_shift/features.parquet", "chbp"),
 ]
 FEATURES = [  # column, label, scale
     ("std_uv", "channel SD (µV)", 1.0),
@@ -48,7 +47,7 @@ FEATURES = [  # column, label, scale
     ("alpha_peak_hz", "occipital alpha peak (Hz)", 1.0),
     ("aperiodic_exponent", "aperiodic exponent", 1.0),
 ]
-TRIMMED = {"lemon", "chbp"}                 # external cohorts scored after the 60 s trims
+TRIMMED = {"lemon"}                 # external cohorts scored after the 60 s trims
 COLORS = ["#2a78d6", "#eb6834", "#1baf7a", "#eda100", "#e87ba4", "#008300", "#6250d6"]
 
 

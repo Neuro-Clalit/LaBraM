@@ -13,7 +13,7 @@ only (TUH and HEEDB are under data use agreements): no per-patient row is writte
   Delta_pred = pred(last) - pred(first), against Delta_age; OLS slope of Delta_pred on
   Delta_age through the origin and Pearson r, mean change per Delta_age band. Sets: the
   Temple and Harvard test patients (first 5 minutes) and the external cohorts with repeat
-  sessions (TDBRAIN, Dortmund, SRM; every window), models E2L and P4ens.
+  sessions (TDBRAIN, Dortmund, SRM; every window), models E2L, P4ens and P4Fens.
 
     python scripts/repeat_recordings_analysis.py --out-dir docs/data/external_eval/tech_report \\
         --figure docs/tech_report/fig_repeat_recordings.png
@@ -33,19 +33,19 @@ from external_cohort_table import load_meta  # noqa: E402
 TRAIN = "/data/datasets/HEEDB/v4.1/cohorts/tuh_heedb_v1"
 OUT = "/data/runs/heedb/external_eval"
 E = "/data/datasets/EEG-public"
-# every report test cohort, for the EEGs-per-person figure (scored adults: recordings in the P4 ensemble's predictions)
+# every report test cohort, for the EEGs-per-person figure (scored adults: recordings in the ensembles' predictions)
 TEST_COHORTS = [("Temple test", TRAIN, f"{OUT}/own_5min_models.json", "temple", "recordings"),
                 ("Harvard test", TRAIN, f"{OUT}/own_5min_models.json", "harvard", "recordings"),
                 ("TDBRAIN", f"{E}/TDBRAIN/cohorts/tdbrain_v1", f"{OUT}/tdbrain_all_models.json", None, "sessions of 2 files"),
                 ("LEMON", f"{E}/LEMON/cohorts/lemon_v1", f"{OUT}/lemon_all_models.json", None, "recordings"),
                 ("Dortmund", f"{E}/DORTMUND/cohorts/dortmund_v1", f"{OUT}/dortmund_all_models.json", None, "sessions of 4 runs"),
-                ("SRM", f"{E}/SRM/cohorts/srm_v1", f"{OUT}/srm_all_models.json", None, "recordings"),
-                ("CHBP", f"{E}/CHBP/cohorts/chbp_v1", f"{OUT}/chbp_all_models.json", None, "recordings")]
-SETS = [("Temple test", TRAIN, f"{OUT}/own_5min_models.json", "temple"),
-        ("Harvard test", TRAIN, f"{OUT}/own_5min_models.json", "harvard"),
-        ("TDBRAIN", f"{E}/TDBRAIN/cohorts/tdbrain_v1", f"{OUT}/tdbrain_all_models.json", None),
-        ("Dortmund", f"{E}/DORTMUND/cohorts/dortmund_v1", f"{OUT}/dortmund_all_models.json", None),
-        ("SRM", f"{E}/SRM/cohorts/srm_v1", f"{OUT}/srm_all_models.json", None)]
+                ("SRM", f"{E}/SRM/cohorts/srm_v1", f"{OUT}/srm_all_models.json", None, "recordings")]
+# predictions of E2L, the P4 and the P4F ensemble (the *_p4fmodels.json files of tech_report.sh step p4f)
+SETS = [("Temple test", TRAIN, f"{OUT}/own_5min_p4fmodels.json", "temple"),
+        ("Harvard test", TRAIN, f"{OUT}/own_5min_p4fmodels.json", "harvard"),
+        ("TDBRAIN", f"{E}/TDBRAIN/cohorts/tdbrain_v1", f"{OUT}/tdbrain_all_p4fmodels.json", None),
+        ("Dortmund", f"{E}/DORTMUND/cohorts/dortmund_v1", f"{OUT}/dortmund_all_p4fmodels.json", None),
+        ("SRM", f"{E}/SRM/cohorts/srm_v1", f"{OUT}/srm_all_p4fmodels.json", None)]
 BANDS = [(1, 2, "1"), (2, 4, "2–3"), (4, 7, "4–6"), (7, 11, "7–10"), (11, 200, "11+")]
 # grid of patients with >= 2 recordings: EEGs per patient x age span (Figure 27(c), (d))
 N_BINS = [(2, 3, "2"), (3, 4, "3"), (4, 5, "4"), (5, 6, "5"), (6, 10, "6–9"), (10, 1000, "10+")]
@@ -106,7 +106,7 @@ def longitudinal():
                 pid = pd.read_parquet(os.path.join(cdir, "cohort.parquet")).set_index("stem")["patient_id"]
                 meta = meta.assign(subject=pid.reindex(meta.index).astype(str))
         res = json.load(open(ev))
-        for model in ("E2L", "P4ens"):
+        for model in ("E2L", "P4ens", "P4Fens"):
             pred = pd.Series(res[model]["splits"]["test"]["predictions"], dtype=float)
             d = meta[["subject", "age"] + (["session"] if "task" in meta else [])].join(pred.rename("pred"), how="inner")
             if "task" in meta:                                # sessions = mean of their files
@@ -271,7 +271,7 @@ def figure(path, spans, counts, curves, grids):
         ax.set_ylabel("age span, years (patients)")
         ax.set_title(f"{name}: {g.sum():,} patients with ≥ 2 EEGs")
         ax.grid(False)
-    for ax, model in ((a[4], "P4ens"), (a[5], "E2L")):
+    for ax, model in ((a[4], "P4Fens"), (a[5], "E2L")):
         for (name, m), pts in curves.items():
             if m != model or not pts:
                 continue
@@ -284,7 +284,7 @@ def figure(path, spans, counts, curves, grids):
         ax.set_xlim(0, lim)
         ax.set_xlabel("age difference, first to last recording (years)")
         ax.set_ylabel("change of predicted age (y)")
-        ax.set_title(f"{model}: predicted change against true change")
+        ax.set_title(f"{ {'P4Fens': 'P4F ensemble'}.get(model, model)}: predicted change against true change")
         ax.legend(frameon=False, fontsize=13)
     for ax in a[:2] + a[4:]:
         ax.grid(color="#e4e3df", lw=0.8)
