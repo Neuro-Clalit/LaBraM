@@ -38,7 +38,7 @@ from timm.layers import trunc_normal_
 
 from labram.configs.model_config import MLPHeadConfig, MultiTaskHeadConfig
 from labram.data.eeg_constants import standard_1020
-from labram.layers import MLPHead, MultiTaskHead
+from labram.layers import CascadeMultiTaskHead, MLPHead, MultiTaskHead, build_multitask_head
 from labram.models.backbones.base import EncoderBackbone
 from labram.models.bag_forward import BagForwardMixin
 
@@ -69,9 +69,7 @@ def _build_head(num_features: int, num_classes: int, head_type: str, mlp_head, m
     if head_type == "multitask":
         c = (MultiTaskHeadConfig(**multitask_head) if isinstance(multitask_head, dict)
              else (multitask_head or MultiTaskHeadConfig()))
-        return MultiTaskHead(num_features, num_classes, shared_dims=c.shared_dims,
-                             age_dims=c.age_dims, abnormal_dims=c.abnormal_dims, drop=c.drop,
-                             class_outputs=max(1, len(getattr(c, "class_names", []) or [])))
+        return build_multitask_head(num_features, num_classes, c)
     if head_type == "linear":
         return nn.Linear(num_features, num_classes)
     raise ValueError(f"head_type={head_type!r} is not supported with a foreign encoder "
@@ -227,15 +225,17 @@ class FoundationRegressor(BagForwardMixin, nn.Module):
     def forward(self, x, channel_indices=None, **kwargs):
         """``x``: ``[B, C, A, 200]`` (µV / 100). ``bag=`` -> the recording-level
         forward; ``return_features=True`` -> ``(output, head-input feature)``.
-        Other keyword arguments of the LaBraM model (``classify_only``, a
-        ``condition`` of None) are accepted and ignored."""
+        ``condition`` -> the known status labels of a
+        cascade multi-task head. Other keyword arguments of the LaBraM model
+        (``classify_only``, a ``condition`` of None) are accepted and ignored."""
         bag = kwargs.pop('bag', None)
         if bag is not None:
             return self.forward_bag(x, channel_indices, bag)
-        if kwargs.pop('condition', None) is not None:
+        condition = kwargs.pop('condition', None)
+        if condition is not None and not isinstance(self.head, CascadeMultiTaskHead):
             raise ValueError(f"{self.backbone.name}: conditioning inputs are not supported")
         return_features = kwargs.pop('return_features', False)
         feature = self.forward_features(x, channel_indices=channel_indices)
         # handcrafted features from the raw input x, not from the encoder's preprocessed copy
-        out = self.head(self.join_window_features(feature, x, channel_indices))
+        out = self.apply_head(self.join_window_features(feature, x, channel_indices), condition)
         return (out, feature) if return_features else out

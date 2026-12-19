@@ -160,7 +160,11 @@
                 64
             ],
             "drop": 0.0,
-            "class_names": []
+            "class_names": [],
+            "cascade": false,
+            "status_embed_dim": 16,
+            "detach_status": true,
+            "teacher_forcing": 0.0
         },
         "age_input": "off",
         "condition_on_abnormal": false,

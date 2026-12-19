@@ -520,7 +520,7 @@ def evaluate(
     if not regularized:
         abnormal_weight = criterion.abnormal_weight if multitask else None
         mt_extra = ((criterion.pathology_weight, criterion.class_names, criterion.pathology_reduction,
-                     criterion.age_weight, criterion.age_input)
+                     criterion.age_weight, criterion.age_input, criterion.status_input)
                     if multitask else None)
         criterion = build_downstream_criterion(
             task, 1 if is_binary else 2, loss_cfg if is_regression else None,

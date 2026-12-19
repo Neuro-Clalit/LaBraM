@@ -1,0 +1,13 @@
+split,dataset,target,known,positives,roc_auc,pr_auc,roc_auc_ref,pr_auc_ref,roc_auc_diff,run
+val,all,status_abnormal,12247,7320,0.8394,0.8703,0.84,0.8572,-0.0006,P4FC_LN_L1
+val,TUH,status_abnormal,5615,3320,0.7893,0.8162,0.8106,0.8127,-0.0213,P4FC_LN_L1
+val,HEEDB,status_abnormal,6632,4000,0.8868,0.9216,0.8759,0.9149,0.0109,P4FC_LN_L1
+test,all,status_abnormal,4045,2378,0.884,0.9126,0.8745,0.9076,0.0095,P4FC_LN_L1
+test,TUH,status_abnormal,274,125,0.9232,0.9236,0.8865,0.885,0.0367,P4FC_LN_L1
+test,HEEDB,status_abnormal,3771,2253,0.88,0.912,0.873,0.9092,0.007,P4FC_LN_L1
+val,all,status_abnormal,12247,7320,0.8417,0.8723,0.84,0.8572,0.0017,P4FCT_LN_L1
+val,TUH,status_abnormal,5615,3320,0.7961,0.824,0.8106,0.8127,-0.0145,P4FCT_LN_L1
+val,HEEDB,status_abnormal,6632,4000,0.8845,0.918,0.8759,0.9149,0.0086,P4FCT_LN_L1
+test,all,status_abnormal,4045,2378,0.8862,0.9143,0.8745,0.9076,0.0117,P4FCT_LN_L1
+test,TUH,status_abnormal,274,125,0.9243,0.9245,0.8865,0.885,0.0378,P4FCT_LN_L1
+test,HEEDB,status_abnormal,3771,2253,0.8822,0.9138,0.873,0.9092,0.0092,P4FCT_LN_L1

@@ -330,7 +330,7 @@ class MultiTaskAgeCriterion(nn.Module):
     def __init__(self, age_criterion: nn.Module, abnormal_weight: float = 0.5,
                  pathology_weight: float = 0.5, class_names: Optional[Sequence[str]] = None,
                  pathology_reduction: str = "known", age_weight: float = 1.0,
-                 age_input: bool = False):
+                 age_input: bool = False, status_input: bool = False):
         super().__init__()
         if pathology_reduction not in ("known", "present"):
             raise ValueError(f"loss.pathology_reduction must be known or present, got {pathology_reduction!r}")
@@ -343,8 +343,19 @@ class MultiTaskAgeCriterion(nn.Module):
         # (z-scored) age target column as its condition (model.age_input).
         self.age_weight = float(age_weight)
         self.age_input = bool(age_input)
+        # status_input: a cascade head (model.multitask_head.cascade) takes the
+        # known class labels (the target's class columns) as its condition.
+        self.status_input = bool(status_input)
+        if self.age_input and self.status_input:
+            raise ValueError("age_input and status_input cannot be combined")
         if self.age_input:
             self.condition = self._age_condition
+        elif self.status_input:
+            self.condition = self._status_condition
+
+    @staticmethod
+    def _status_condition(target: torch.Tensor) -> torch.Tensor:
+        return target[..., 1:]
 
     @staticmethod
     def _age_condition(target: torch.Tensor) -> torch.Tensor:

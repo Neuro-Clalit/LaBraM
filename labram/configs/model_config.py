@@ -201,12 +201,28 @@ class MultiTaskHeadConfig(ConfigBase):
     (default) = one normal/abnormal logit. With ``data.multitask_targets`` it is
     set from that file (``status_abnormal`` + one ``pathology/<group>`` per NEDC
     diagnosis group); the pathology logits are weighted by
-    ``loss.pathology_weight``."""
+    ``loss.pathology_weight``.
+
+    ``cascade``: :class:`labram.layers.CascadeMultiTaskHead` instead -- the
+    status / pathology head feeds the age head. The sigmoid of the class logits
+    -> ``Linear(status_embed_dim)`` is concatenated to the feature, and
+    ``age_dims`` are the hidden layers of the status term that is added to a
+    linear age head (``[]`` = one fixed shift in age per class).
+    ``detach_status``: the age loss sends no gradient into the status
+    probabilities. ``teacher_forcing``: share of training samples whose status
+    input is the known label instead of the predicted probability (unknown
+    labels keep the prediction). At evaluation the status input is always the
+    predicted probability, unless ``head.intervene(...)`` sets it
+    (``scripts/status_counterfactual.py``)."""
     shared_dims: List[int] = field(default_factory=lambda: [256])
     age_dims: List[int] = field(default_factory=lambda: [128])
     abnormal_dims: List[int] = field(default_factory=lambda: [64])
     drop: float = 0.0
     class_names: List[str] = field(default_factory=list)
+    cascade: bool = False
+    status_embed_dim: int = 16
+    detach_status: bool = True
+    teacher_forcing: float = 0.0
 
 
 @dataclass
@@ -382,6 +398,12 @@ class FinetuneModelConfig(ConfigBase):
             if self.codebook_reg.enabled or self.lora.enabled:
                 raise ValueError("model.head_type=multitask is not supported with "
                                  "model.codebook_reg or model.lora")
+            mh = self.multitask_head
+            if mh.cascade and self.age_input != "off":
+                raise ValueError("model.multitask_head.cascade is not supported with model.age_input")
+            if mh.status_embed_dim < 1 or not 0.0 <= mh.teacher_forcing <= 1.0:
+                raise ValueError("model.multitask_head needs status_embed_dim >= 1 and "
+                                 "teacher_forcing in [0, 1]")
         if self.age_input not in ("off", "tokens"):
             raise ValueError(f"model.age_input must be 'off' or 'tokens', got {self.age_input!r}")
         if self.age_input != "off" and (self.head_type != "multitask" or self.session_features != "off"):

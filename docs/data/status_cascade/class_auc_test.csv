@@ -1,0 +1,14 @@
+target,P4FC_LN_L1,P4FCT_LN_L1,known,positives,roc_auc_ref
+status_abnormal,0.884,0.8862,4045,2378,0.8745
+clinical_seizure,0.702,0.7002,6924,2364,0.6797
+electrographic_seizure,0.7219,0.721,6924,495,0.6856
+epilepsy,0.7033,0.702,6924,2355,0.6802
+stroke,0.7542,0.7604,6924,738,0.7361
+depression,0.653,0.6429,6924,1348,0.6171
+dementia,0.8337,0.8298,6924,518,0.7944
+ms,0.68,0.648,6924,99,0.6078
+other,0.6486,0.6495,6924,350,0.6192
+headache_disorders,0.6279,0.6252,6656,1781,0.6101
+sleep_disorders,0.6559,0.6577,6656,1405,0.6355
+intracranial_and_spinal_tumors,0.7948,0.7928,6656,414,0.7761
+movement_and_cerebellar_disorders,0.6643,0.6674,6656,1023,0.6456
